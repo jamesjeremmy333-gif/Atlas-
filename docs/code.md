@@ -68,16 +68,21 @@ After arrival the player stops for up to two seconds or until the drop disappear
 The route skips the visited point for 45 seconds.
 The local place snapshot is stored in local-data/3719762683.rbxl outside Git.
 
-In Toys > Blender, select a recipe, enter a positive whole amount and press
-Add to Queue. Repeat in craft order. Enable Auto Blender to start Auto Toys.
-Remove Last and Clear Waiting keep any active order. The queue lasts one session.
-Keep Auto Toys on. An unrelated active craft or missing ingredients block the queue.
-The script checks recipe time and server state before collecting a full batch.
-It waits for BlenderState to clear before moving on. It spends no tickets on speedups.
-After a restart, collect any prior order manually before starting a new queue.
+In Toys > Blender, choose one of 20 recipes and enter a whole amount from
+1 to 2147483647. Add to Queue saves the order in the current preset.
+Enable Auto Blender and keep Auto Toys on. Stop Everything pauses work.
+The Toys task checks the first order at most once every four seconds.
+The status shows completed items and time left, including offline progress.
 
-After placing an order, the queue waits up to 30 seconds for confirmation.
-If it stays unconfirmed, check the Blender before clearing waiting jobs.
+Previous and Next select an entry. Remove Selected and Clear Waiting only
+remove waiting orders. Stop Active requests cancellation of the tracked
+craft on the next worker pass. It requires the same recipe, count and start
+time. An unrelated craft blocks the queue.
+
+The queue saves placing, crafting, claim and cancel phases. A claim needs
+both an idle Blender and an inventory increase by the batch size. If a
+confirmation is lost, verify the result in game. Reset Unconfirmed discards
+the first started entry only after an idle refresh. It never sends an order.
 
 In Toys > Hive, Auto Level Up Hive uses Treats up to Target Level.
 Lowest Level First sorts by level before the usual bee priorities.

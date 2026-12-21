@@ -442,6 +442,7 @@ do
 					RBCUpgradeTypes = debug.getupvalue(require(ReplicatedStorage.RBCUpgrades).GetUpgrades, 2),
 					MemoryMatchGameTypes = require(ReplicatedStorage.MemoryMatchGameTypes),
 					WaxTypes = debug.getupvalue(require(ReplicatedStorage.WaxTypes).ByID, 1),
+					GetBlenderRecipe = require(ReplicatedStorage.BlenderRecipes).Get,
 					BlenderRecipes = debug.getupvalue(require(ReplicatedStorage.BlenderRecipes).Get, 1),
 					StickerTypes = debug.getupvalue(require(ReplicatedStorage.Stickers.StickerTypes).GetTypes, 1),
 					CosmeticTypes = debug.getupvalue(require(ReplicatedStorage.CosmeticTypes).GetTypes, 1),
@@ -1134,6 +1135,7 @@ do
 					toys = {
 						maploot = false,
 						autoblender = false,
+						blenderOrders = {},
 						enabled = false,
 						interrupt = true,
 						intwhitelist = false,
@@ -1193,7 +1195,16 @@ do
 								local v198 = v195[k2]
 
 								if v198 ~= nil then
-									if type_(v2) == "table" and type_(v198) == "table" then
+									if k == "toys" and k2 == "blenderOrders" then
+										v[k2] = {}
+										if type_(v198) == "table" then
+											for _, row in ipairs(v198) do
+												if type_(row) == "table" and type_(row.Recipe) == "string" and type_(row.Count) == "number" then
+													table.insert(v[k2], row)
+												end
+											end
+										end
+									elseif type_(v2) == "table" and type_(v198) == "table" then
 										for k3 in pairs(v2) do
 											local v200 = v198[k3]
 
@@ -39443,7 +39454,6 @@ do
 					end
 				}
 				t18 = {
-					blenderQueue = {},
 					treasureIds = {},
 					tokensmap = {},
 					field = {},
@@ -54425,124 +54435,181 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				return true
 			end
 
-			local function ready(stats, order, recipe)
-				local elapsed = stats.PlaytimeAtLoad + (stats.OfflineProgressTime or 0)
-					+ workspace:GetServerTimeNow() - stats.LoadTime - order.StartTime
-				return elapsed >= order.Count * recipe.Time
+			local blender = {}
+			t3.blender = blender
+			blender.names = {
+				"RedExtract", "BlueExtract", "Enzymes", "Oil", "Glue", "TropicalDrink",
+				"Gumdrops", "MoonCharm", "Glitter", "StarJelly", "PurplePotion", "SoftWax",
+				"HardWax", "SwirledWax", "CausticWax", "FieldDice", "SmoothDice",
+				"LoadedDice", "SuperSmoothie", "Turpentine"
+			}
+			table.sort(blender.names)
+
+			function blender.valid(row)
+				return type(row) == "table" and table.find(blender.names, row.Recipe) ~= nil
+					and type(row.Count) == "number" and row.Count >= 1 and row.Count <= 2147483647 and row.Count % 1 == 0
 			end
 
-			local function matches(order, job)
-				return order and order.Recipe == job.Recipe and order.Count == job.Count
-					and order.StartTime == job.started
+			function blender.save()
+				local ok = pcall(function()
+					writefile("atlas1/" .. u62 .. ".json", HttpService:JSONEncode(t12))
+				end)
+				blender.unsaved = not ok
+				return ok
+			end
+
+			local function definition(name)
+				return u60(t11.GetBlenderRecipe, name) or t11.BlenderRecipes[name]
+			end
+
+			function blender.progress(data, order)
+				if not order or not order.StartTime or not data.PlaytimeAtLoad or not data.LoadTime
+					or not order.Count or order.Count < 1 then return end
+				local recipe = definition(order.Recipe)
+				local seconds = recipe and recipe.Time
+				if not seconds or seconds <= 0 then return end
+				local elapsed = data.PlaytimeAtLoad + (data.OfflineProgressTime or 0)
+					+ workspace:GetServerTimeNow() - data.LoadTime - order.StartTime
+				return math.clamp(math.floor(elapsed / seconds), 0, order.Count),
+					math.max(0, math.ceil(order.Count * seconds - elapsed))
+			end
+
+			local function matches(row, order)
+				return order and order.StartTime and row.Recipe == order.Recipe and row.Count == order.Count
+					and (not row.started or row.started == order.StartTime)
+			end
+
+			local function command(action, ...)
+				local remote = Events.BlenderCommand
+				if remote:IsA("RemoteEvent") then return remote:FireServer(action, ...) end
+				return remote:InvokeServer(action, ...)
+			end
+
+			local function checkMaterials(stats, row)
+				local recipe = definition(row.Recipe)
+				if not recipe or not recipe.Ingredients then return "Unknown recipe" end
+				if recipe.Requirements and not u60(t11.StatReqs, stats, recipe.Requirements) then return "Requirements missing" end
+				for _, item in ipairs(recipe.Ingredients) do
+					local need = table.clone(item)
+					need.Amount *= row.Count
+					if not u60(t11.ItemPackages.PlayerHas, need, stats) then
+						return "Need " .. tostring(need.Type or need.Category) .. " x" .. need.Amount
+					end
+				end
+			end
+
+			local function tickBlender(ctx, queue, row)
+				local function active()
+					return u27 and not ctx.cancelled and t12 and t12.toys.enabled and t12.toys.autoblender
+						and t12.toys.blenderOrders == queue and queue[1] == row
+				end
+				if not blender.valid(row) then blender.note = "Invalid order" return end
+				local data = u60(ClientStatCache.Update)
+				if not active() then return end
+				if not data then blender.note = "Refresh failed" return end
+				local live = data.BlenderState
+				local phase = row.phase
+				if phase == "claim" or phase == "cancel" then
+					local collected = not live and data.Eggs and row.before and (data.Eggs[row.Recipe] or 0) >= row.before + row.Count
+					if phase == "cancel" and not live or phase == "claim" and collected then
+						table.remove(queue, 1)
+						blender.note = phase == "claim" and "Collected " .. row.Recipe or "Order stopped"
+						blender.save()
+					else
+						blender.note = "Waiting for " .. phase .. " confirmation"
+					end
+					return
+				end
+				if phase == "placing" then
+					if not matches(row, live) then blender.note = "Placement unconfirmed" return end
+					row.phase, row.started = "crafting", live.StartTime
+					blender.save()
+					phase = row.phase
+				end
+				if phase then
+					if phase ~= "crafting" or not row.started or not matches(row, live) then
+						blender.note = "Order changed - check Blender"
+						return
+					end
+					if not row.stop and blender.progress(data, live) ~= row.Count then blender.note = "Crafting" return end
+				else
+					if live then blender.note = "Other order in Blender" return end
+					local missing = checkMaterials(data, row)
+					if missing then blender.note = missing return end
+				end
+
+				local toy = workspace.Toys:FindFirstChild("Blender")
+				local platform = toy and toy:FindFirstChild("Platform")
+				if not platform then blender.note = "Platform unavailable" return end
+				if not active() then return end
+				if (platform.Position - HumanoidRootPart.Position).Magnitude > 7 then
+					blender.note = "Going to Blender"
+					if not v131(ctx, platform.Position) then return true end
+					local deadline = os.clock() + 2
+					repeat task.wait(0.1) until not active() or os.clock() >= deadline
+						or (platform.Position - HumanoidRootPart.Position).Magnitude <= 7
+				end
+				if not active() then return true end
+				data = u60(ClientStatCache.Update)
+				if not data or not active() then return true end
+				live = data.BlenderState
+				if phase then
+					if not matches(row, live) then blender.note = "Order changed" return true end
+					if not row.stop then
+						if blender.progress(data, live) ~= row.Count or not data.Eggs then return true end
+						row.before = data.Eggs[row.Recipe] or 0
+					end
+				else
+					if live then blender.note = "Blender busy" return true end
+					local missing = checkMaterials(data, row)
+					if missing then blender.note = missing return true end
+				end
+				if not active() then return true end
+				if (platform.Position - HumanoidRootPart.Position).Magnitude > 9 then
+					blender.note = "Blender out of reach"
+					return true
+				end
+				-- Save intent before sending. An ambiguous reply must not trigger a duplicate order.
+				row.phase = phase and (row.stop and "cancel" or "claim") or "placing"
+				if not blender.save() then row.phase = phase return true end
+				if not active() then
+					row.phase = phase
+					if t12 and t12.toys.blenderOrders == queue then blender.save() end
+					return true
+				end
+				blender.note = "Confirming " .. row.phase
+				local result
+				if phase then
+					result = command("StopOrder")
+				else
+					result = command("PlaceOrder", {Recipe = row.Recipe, Count = row.Count})
+				end
+				if not t12 or t12.toys.blenderOrders ~= queue or queue[1] ~= row then return true end
+				if result == false then
+					row.phase, row.stop = phase, nil
+					blender.note = "Command rejected"
+					blender.save()
+				elseif not phase and type(result) == "table" and matches(row, result) then
+					row.phase, row.started = "crafting", result.StartTime
+					blender.note = "Crafting"
+					blender.save()
+				end
+				return true
 			end
 
 			local function blend(ctx)
-				local queue = t18.blenderQueue
-				local job = queue[1]
-				if not job or job.pending or os.clock() < nextBlend then return end
-				if job.awaiting and os.clock() > job.awaiting then
-					t3.showBlender("Order unconfirmed - check Blender or remove job")
+				local queue = t12.toys.blenderOrders
+				if blender.busy or not queue[1] or os.clock() < nextBlend then return end
+				nextBlend = os.clock() + 4
+				blender.busy = true
+				local ok, result = pcall(tickBlender, ctx, queue, queue[1])
+				blender.busy = false
+				if not ok then
+					blender.note = "Blender interrupted"
+					warn(result)
 					return
 				end
-				nextBlend = os.clock() + 5
-				local recipe = t11.BlenderRecipes[job.Recipe]
-				local stats = u60(ClientStatCache.Get)
-				local order = stats.BlenderState
-				if job.awaiting then
-					local fresh = u60(ClientStatCache.Update)
-					if not fresh or queue[1] ~= job then return end
-					order = fresh.BlenderState
-					if order and order.Recipe == job.Recipe and order.Count == job.Count and order.StartTime then
-						job.started = order.StartTime
-						job.awaiting = nil
-						t3.showBlender("Crafting")
-					end
-					return
-				end
-				if job.started then
-					if not order then
-						local fresh = u60(ClientStatCache.Update)
-						if fresh and not fresh.BlenderState and queue[1] == job and job.claimSent then
-							table.remove(queue, 1)
-							t3.showBlender("Order ended")
-						end
-						return
-					end
-					if not matches(order, job) or not ready(stats, order, recipe) then return end
-				elseif order then
-					t3.showBlender("Blender busy")
-					return
-				else
-					if recipe.Requirements and not u60(t11.StatReqs, stats, recipe.Requirements) then
-						t3.showBlender("Requirements missing")
-						return
-					end
-					for _, ingredient in ipairs(recipe.Ingredients) do
-						local need = table.clone(ingredient)
-						need.Amount *= job.Count
-						if not u60(t11.ItemPackages.PlayerHas, need, stats) then
-							t3.showBlender("Missing " .. tostring(need.Type or need.Category))
-							return
-						end
-					end
-				end
-				local blender = workspace.Toys:FindFirstChild("Blender")
-				local platform = blender and blender:FindFirstChild("Platform")
-				if not platform then
-					t3.showBlender("Platform unavailable")
-					return
-				end
-				if (platform.Position - HumanoidRootPart.Position).Magnitude > 5 then
-					if not v131(ctx, platform.Position) then return true end
-					local deadline = os.clock() + 2
-					repeat
-						task.wait(0.1)
-					until ctx.cancelled or (platform.Position - HumanoidRootPart.Position).Magnitude <= 5 or os.clock() >= deadline
-				end
-				local fresh = u60(ClientStatCache.Update)
-				if not fresh or ctx.cancelled or not t12.toys.autoblender or not t12.toys.enabled or queue[1] ~= job
-					or (platform.Position - HumanoidRootPart.Position).Magnitude > 9 then return true end
-				local current = fresh.BlenderState
-				local claim = job.started ~= nil
-				if claim then
-					if not matches(current, job) or not ready(fresh, current, recipe) then return true end
-				elseif current then
-					return true
-				end
-				job.pending = true
-				local ok, result = pcall(function()
-					if claim then return Events.BlenderCommand:InvokeServer("StopOrder") end
-					return Events.BlenderCommand:InvokeServer("PlaceOrder", {Recipe = job.Recipe, Count = job.Count})
-				end)
-				nextBlend = os.clock() + 10
-				if not ok or result == false then
-					job.pending = nil
-					t3.showBlender("Command failed")
-					return true
-				end
-				job.pending = nil
-				if claim then job.claimSent = true else job.awaiting = os.clock() + 30 end
-				local updated = u60(ClientStatCache.Update)
-				if queue[1] ~= job then return true end
-				if claim then
-					if updated and not updated.BlenderState then
-						table.remove(queue, 1)
-						nextBlend = 0
-						t3.showBlender("Collected")
-					else
-						t3.showBlender("Waiting for claim")
-					end
-				else
-					local placed = updated and updated.BlenderState or result
-					if type(placed) == "table" and placed.Recipe == job.Recipe and placed.Count == job.Count and placed.StartTime then
-						job.awaiting = nil
-						job.started = placed.StartTime
-						t3.showBlender("Crafting")
-					else
-						t3.showBlender("Waiting for order confirmation")
-					end
-				end
-				return true
+				return result
 			end
 
 			t1:Add("toys", function(p420, p421)
@@ -66045,40 +66112,104 @@ do
 		local treasureFolder = v3816("Map Treasure", Toys)
 		toys.maploot = v3818("Map treasure loot", treasureFolder, enableToys, toys2, "maploot")
 		local folder = v3816("Blender", Toys)
-		local queue = t18.blenderQueue
-		local selected
+		local blender = t3.blender
+		local selected, index = nil, 1
+		local draw
 		toys.autoblender = v3818("Auto Blender", folder, enableToys, toys2, "autoblender")
-		local label = v3814("Blender Queue (0)", folder, true)
-		t3.showBlender = function(status)
-			local list = {}
-			for _, job in ipairs(queue) do
-				table.insert(list, job.Recipe .. " x" .. job.Count)
-			end
-			label.Text = "Blender Queue (" .. #queue .. ") " .. (status or "") .. " " .. table.concat(list, " > ")
-		end
-		v3820("Recipe", folder, t11.BlenderRecipes, true, function(name) selected = name end)
+		local status = v3814("Checking Blender", folder)
+		local note = v3814("Select recipe and amount", folder)
+		v3820("Recipe", folder, blender.names, false, function(name) selected = name end)
 		local amount = v3819("Amount", folder, nil, nil, nil, {Number = true})
 		t5.SetTextBox(amount, 1)
+		local function message(text)
+			blender.note = text
+			note.Text = blender.unsaved and "Queue save failed" or text
+		end
 		v3817("Add to Queue", folder, function()
-			local count = tonumber(amount.Instance.Text)
-			if not selected or not t11.BlenderRecipes[selected] or not count or count < 1 or count % 1 ~= 0 then
-				t3.showBlender("Select recipe and positive integer")
-				return
-			end
-			table.insert(queue, {Recipe = selected, Count = count})
-			t3.showBlender()
+			local row = {Recipe = selected, Count = tonumber(amount.Instance.Text)}
+			if not blender.valid(row) then message("Check recipe and amount") return end
+			local queue = toys2.blenderOrders
+			table.insert(queue, row)
+			index = #queue
+			draw()
+			blender.save()
+			message("Queued " .. selected)
 		end)
-		v3817("Remove Last", folder, function()
-			local last = queue[#queue]
-			if last and not last.started and not last.pending then table.remove(queue) end
-			t3.showBlender()
+		local selection = v3814("Queue empty", folder)
+		local displayed
+		draw = function()
+			local queue = toys2.blenderOrders
+			index = math.clamp(index, 1, math.max(1, #queue))
+			displayed = queue[index]
+			selection.Text = displayed and string.format("%d/%d  %s x%d  %s", index, #queue,
+				displayed.Recipe, displayed.Count, displayed.phase or "queued") or "Queue empty"
+		end
+		v3817("Previous", folder, function() index -= 1 draw() end)
+		v3817("Next", folder, function() index += 1 draw() end)
+		v3817("Remove Selected", folder, function()
+			local queue = toys2.blenderOrders
+			if not displayed or queue[index] ~= displayed then draw() return end
+			if index == 1 and blender.busy then message("Blender busy - retry") return end
+			if displayed.phase then message("Use Stop Active or Reset") return end
+			table.remove(queue, index)
+			blender.save()
+			draw()
+			message("Removed")
 		end)
 		v3817("Clear Waiting", folder, function()
-			while #queue > 0 and not queue[#queue].started and not queue[#queue].pending do
-				table.remove(queue)
+			local queue = toys2.blenderOrders
+			for i = #queue, 1, -1 do
+				if not queue[i].phase and not (i == 1 and blender.busy) then table.remove(queue, i) end
 			end
-			t3.showBlender()
+			blender.save()
+			draw()
+			message("Waiting orders cleared")
 		end)
+		v3817("Stop Active", folder, function()
+			local row = toys2.blenderOrders[1]
+			if not row or row.phase ~= "crafting" or not row.started then message("No owned craft") return end
+			row.stop = true
+			blender.save()
+			message(toys2.autoblender and "Stop requested" or "Enable Auto Blender to stop")
+		end)
+		v3817("Reset Unconfirmed", folder, function()
+			local queue = toys2.blenderOrders
+			local row = queue[1]
+			if blender.busy or not row or not row.phase then message("No stuck order or busy") return end
+			local ok, data = pcall(u60, ClientStatCache.Update)
+			if not ok or not data or data.BlenderState or blender.busy or queue ~= toys2.blenderOrders or queue[1] ~= row then
+				message("Check Blender first")
+				return
+			end
+			table.remove(queue, 1)
+			blender.save()
+			draw()
+			message("Queue entry removed")
+		end)
+		draw()
+		local elapsed, updating = 0, false
+		local function refresh()
+			local data = u60(ClientStatCache.Get)
+			local job = data and data.BlenderState
+			if job then
+				local done, left = blender.progress(data, job)
+				status.Text = done and string.format("%s %d/%d  %02d:%02d:%02d", job.Recipe, done, job.Count,
+					left // 3600, left // 60 % 60, left % 60) or "Timer unavailable"
+			else
+				status.Text = data and "Blender idle" or "Cache unavailable"
+			end
+			note.Text = blender.unsaved and "Queue save failed" or blender.note or "Select recipe and amount"
+			draw()
+		end
+		t10:Add("blenderStatus", RunService.Heartbeat:Connect(function(dt)
+			elapsed += dt
+			if updating or elapsed < 1 or not status.Parent then return end
+			elapsed, updating = 0, true
+			local ok = pcall(refresh)
+			updating = false
+			if not ok then status.Text = "Status unavailable" end
+		end))
+
 	end
 
 	toys.interrupt = v3818("Allow Gather Interrupt", Toys2, function(p730)

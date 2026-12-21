@@ -7,6 +7,9 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Atlas 1.2 Blender now saves orders per preset, shows progress and time left,
+  checks inventory after collection and supports stopping a tracked craft.
+
 - Atlas 1.2 waits for delayed Blender confirmation and platform arrival.
 - Map Treasure has its own Toys folder, a pickup pause and two attempts per point.
 - Auto Level Up Hive can prioritize lower levels and use partial Treat supplies.
