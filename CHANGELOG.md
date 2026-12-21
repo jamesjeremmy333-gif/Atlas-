@@ -7,6 +7,7 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Removed the homepage README and moved the docs index to docs/index.md.
 - Updated the loader and README for jamesjeremmy333-gif/Atlas-. Excluded local place files and environment settings.
 - Updated both rare lists with Ticket and Honey token. Excluded Choose-A-Mythic, Plastic and Photon Bee eggs.
 
