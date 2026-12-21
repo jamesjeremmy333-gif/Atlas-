@@ -45355,6 +45355,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							if name_3 then
 								v143(name_3)
 							end
+						elseif u27 and t3.blender and t3.blender.run and t12.toys.enabled and t12.toys.autoblender
+							and Humanoid.Health > 0 and not CameraTools.PlayerFrozen then
+							t3.blender.run({standalone = true})
 						end
 					end
 				end)
@@ -54501,6 +54504,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			local function tickBlender(ctx, queue, row)
 				local function active()
 					return u27 and not ctx.cancelled and t12 and t12.toys.enabled and t12.toys.autoblender
+						and (not ctx.standalone or not t12.autofarm.enabled)
 						and t12.toys.blenderOrders == queue and queue[1] == row
 				end
 				if not blender.valid(row) then blender.note = "Invalid order" return end
@@ -54544,7 +54548,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				if not active() then return end
 				if (platform.Position - HumanoidRootPart.Position).Magnitude > 7 then
 					blender.note = "Going to Blender"
-					if not v131(ctx, platform.Position) then return true end
+					if not v131(ctx, platform.Position) then blender.note = "Travel interrupted" return true end
 					local deadline = os.clock() + 2
 					repeat task.wait(0.1) until not active() or os.clock() >= deadline
 						or (platform.Position - HumanoidRootPart.Position).Magnitude <= 7
@@ -54601,6 +54605,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local queue = t12.toys.blenderOrders
 				if blender.busy or not queue[1] or os.clock() < nextBlend then return end
 				nextBlend = os.clock() + 4
+				blender.lastTick = os.clock()
 				blender.busy = true
 				local ok, result = pcall(tickBlender, ctx, queue, queue[1])
 				blender.busy = false
@@ -54611,6 +54616,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 				return result
 			end
+
+			blender.run = blend
 
 			t1:Add("toys", function(p420, p421)
 				local wealthClock, v2859, v2860, wealthClock2, v2862, v2863, v2864, wealthClock3, v2866, v2867
@@ -66113,78 +66120,150 @@ do
 		toys.maploot = v3818("Map treasure loot", treasureFolder, enableToys, toys2, "maploot")
 		local folder = v3816("Blender", Toys)
 		local blender = t3.blender
-		local selected, index = nil, 1
-		local draw
+		local recipe, selected, drag
+		local rows = {}
 		toys.autoblender = v3818("Auto Blender", folder, enableToys, toys2, "autoblender")
 		local status = v3814("Checking Blender", folder)
-		local note = v3814("Select recipe and amount", folder)
-		v3820("Recipe", folder, blender.names, false, function(name) selected = name end)
+		local note = v3814("Select a recipe", folder)
+		local height = 26
+		local function list(lines)
+			local frame = instanceNew("ScrollingFrame")
+			frame.Size = UDim2.new(1, -6, 0, height * lines)
+			frame.BackgroundTransparency = 1
+			frame.BorderSizePixel = 0
+			frame.ScrollBarThickness = 5
+			frame.ScrollingDirection = Enum.ScrollingDirection.Y
+			frame.Parent = folder.Box
+			return frame
+		end
+		local function item(frame, i)
+			local button = t7.button:Clone()
+			button.Size = UDim2.new(1, -7, 0, height - 2)
+			button.Position = UDim2.fromOffset(0, (i - 1) * height)
+			button.TextTruncate = Enum.TextTruncate.AtEnd
+			button.Parent = frame
+			return button
+		end
+		local recipes = list(3)
+		recipes.CanvasSize = UDim2.fromOffset(0, height * #blender.names)
+		local chosen
+		for i, name in ipairs(blender.names) do
+			local button = item(recipes, i)
+			button.Text = name
+			button.BackgroundTransparency = 0.6
+			button.Activated:Connect(function()
+				if chosen then chosen.BackgroundTransparency = 0.6 end
+				chosen, recipe = button, name
+				button.BackgroundTransparency = 0
+				blender.note = name .. " selected"
+				note.Text = blender.note
+			end)
+		end
 		local amount = v3819("Amount", folder, nil, nil, nil, {Number = true})
 		t5.SetTextBox(amount, 1)
-		local function message(text)
-			blender.note = text
-			note.Text = blender.unsaved and "Queue save failed" or text
+		local queueView = list(4)
+		local function firstMovable(queue)
+			return (blender.busy or (queue[1] and queue[1].phase)) and 2 or 1
+		end
+		local function draw()
+			local queue = toys2.blenderOrders
+			if selected and not table.find(queue, selected) then selected = nil end
+			for i = #rows, #queue + 1, -1 do
+				rows[i]:Destroy()
+				rows[i] = nil
+			end
+			queueView.CanvasSize = UDim2.fromOffset(0, height * #queue)
+			for i, row in ipairs(queue) do
+				if not rows[i] then
+					local button = item(queueView, i)
+					rows[i] = button
+					button.InputBegan:Connect(function(input)
+						local kind = input.UserInputType
+						if drag or (kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch) then return end
+						local current = toys2.blenderOrders
+						selected = current[i]
+						if selected and not selected.phase and i >= firstMovable(current) then
+							drag = {input = input, queue = current, row = selected, target = i, y = input.Position.Y}
+							queueView.ScrollingEnabled = false
+						end
+						draw()
+					end)
+				end
+				local target = drag and drag.target == i
+				rows[i].Text = (target and "> " or "") .. i .. ". " .. row.Recipe .. " x" .. row.Count .. (row.phase and " [" .. row.phase .. "]" or "")
+				rows[i].BackgroundTransparency = row == selected and 0 or target and 0.25 or 0.65
+			end
+		end
+		local function finish(commit)
+			if not drag then return end
+			local d = drag
+			drag = nil
+			queueView.ScrollingEnabled = true
+			local queue = toys2.blenderOrders
+			local from = table.find(queue, d.row)
+			if commit and d.moved and queue == d.queue and from and not d.row.phase
+				and from >= firstMovable(queue) and d.target >= firstMovable(queue) and d.target <= #queue and from ~= d.target then
+				table.remove(queue, from)
+				table.insert(queue, d.target, d.row)
+				blender.save()
+			end
+			draw()
+		end
+		t10:Add("blenderMove", UserInputService.InputChanged:Connect(function(input)
+			if not drag then return end
+			if input == drag.input or (drag.input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
+				drag.y = input.Position.Y
+				drag.moved = true
+			end
+		end))
+		t10:Add("blenderDrop", UserInputService.InputEnded:Connect(function(input)
+			if drag and (input == drag.input or (input.UserInputType == Enum.UserInputType.MouseButton1 and drag.input.UserInputType == input.UserInputType)) then
+				finish(input.UserInputState ~= Enum.UserInputState.Cancel)
+			end
+		end))
+		t10:Add("blenderFocus", UserInputService.WindowFocusReleased:Connect(function() finish(false) end))
+		local function move(dt)
+			if not drag then return end
+			if not folder.Open or drag.queue ~= toys2.blenderOrders or not table.find(drag.queue, drag.row) then finish(false) return end
+			if not drag.moved or queueView.AbsoluteSize.Y <= 0 then return end
+			local y = (drag.y - queueView.AbsolutePosition.Y) * (4 * height) / queueView.AbsoluteSize.Y
+			local speed = y < 10 and -150 or y > 4 * height - 10 and 150 or 0
+			if speed ~= 0 then
+				queueView.CanvasPosition = Vector2.new(0, math.clamp(queueView.CanvasPosition.Y + speed * dt, 0, math.max(0, (#drag.queue - 4) * height)))
+			end
+			local target = math.floor((queueView.CanvasPosition.Y + y) / height) + 1
+			target = math.min(#drag.queue, math.max(firstMovable(drag.queue), target))
+			if drag.target ~= target then drag.target = target draw() end
 		end
 		v3817("Add to Queue", folder, function()
-			local row = {Recipe = selected, Count = tonumber(amount.Instance.Text)}
-			if not blender.valid(row) then message("Check recipe and amount") return end
+			local row = {Recipe = recipe, Count = tonumber(amount.Instance.Text)}
+			if not blender.valid(row) then blender.note = "Check recipe and amount" return end
 			local queue = toys2.blenderOrders
 			table.insert(queue, row)
-			index = #queue
-			draw()
+			selected = row
 			blender.save()
-			message("Queued " .. selected)
+			blender.note = "Queued " .. recipe
+			draw()
+			queueView.CanvasPosition = Vector2.new(0, math.max(0, (#queue - 4) * height))
 		end)
-		local selection = v3814("Queue empty", folder)
-		local displayed
-		draw = function()
-			local queue = toys2.blenderOrders
-			index = math.clamp(index, 1, math.max(1, #queue))
-			displayed = queue[index]
-			selection.Text = displayed and string.format("%d/%d  %s x%d  %s", index, #queue,
-				displayed.Recipe, displayed.Count, displayed.phase or "queued") or "Queue empty"
-		end
-		v3817("Previous", folder, function() index -= 1 draw() end)
-		v3817("Next", folder, function() index += 1 draw() end)
 		v3817("Remove Selected", folder, function()
-			local queue = toys2.blenderOrders
-			if not displayed or queue[index] ~= displayed then draw() return end
-			if index == 1 and blender.busy then message("Blender busy - retry") return end
-			if displayed.phase then message("Use Stop Active or Reset") return end
-			table.remove(queue, index)
-			blender.save()
-			draw()
-			message("Removed")
-		end)
-		v3817("Clear Waiting", folder, function()
-			local queue = toys2.blenderOrders
-			for i = #queue, 1, -1 do
-				if not queue[i].phase and not (i == 1 and blender.busy) then table.remove(queue, i) end
+			local queue, row = toys2.blenderOrders, selected
+			local i = table.find(queue, row)
+			if not i then blender.note = "Select a queue item" return end
+			if i == 1 and blender.busy then blender.note = "Busy - try again" return end
+			if row.phase then
+				local ok, data = pcall(u60, ClientStatCache.Update)
+				if not ok or not data or blender.busy or queue ~= toys2.blenderOrders or queue[i] ~= row then
+					blender.note = "Check Blender first"
+					return
+				end
+				if data.BlenderState then blender.note = "Active order locked" return end
 			end
+			table.remove(queue, i)
+			selected = nil
 			blender.save()
+			blender.note = "Removed"
 			draw()
-			message("Waiting orders cleared")
-		end)
-		v3817("Stop Active", folder, function()
-			local row = toys2.blenderOrders[1]
-			if not row or row.phase ~= "crafting" or not row.started then message("No owned craft") return end
-			row.stop = true
-			blender.save()
-			message(toys2.autoblender and "Stop requested" or "Enable Auto Blender to stop")
-		end)
-		v3817("Reset Unconfirmed", folder, function()
-			local queue = toys2.blenderOrders
-			local row = queue[1]
-			if blender.busy or not row or not row.phase then message("No stuck order or busy") return end
-			local ok, data = pcall(u60, ClientStatCache.Update)
-			if not ok or not data or data.BlenderState or blender.busy or queue ~= toys2.blenderOrders or queue[1] ~= row then
-				message("Check Blender first")
-				return
-			end
-			table.remove(queue, 1)
-			blender.save()
-			draw()
-			message("Queue entry removed")
 		end)
 		draw()
 		local elapsed, updating = 0, false
@@ -66198,10 +66277,17 @@ do
 			else
 				status.Text = data and "Blender idle" or "Cache unavailable"
 			end
-			note.Text = blender.unsaved and "Queue save failed" or blender.note or "Select recipe and amount"
+			local reason
+			if toys2.autoblender and toys2.blenderOrders[1] then
+				if not u27 then reason = "Stop Everything is on"
+				elseif not toys2.enabled then reason = "Enable Auto Toys"
+				elseif not blender.busy and os.clock() - (blender.lastTick or 0) > 8 then reason = "Waiting for scheduler" end
+			end
+			note.Text = blender.unsaved and "Queue save failed" or reason or blender.note or "Select recipe and amount"
 			draw()
 		end
 		t10:Add("blenderStatus", RunService.Heartbeat:Connect(function(dt)
+			move(dt)
 			elapsed += dt
 			if updating or elapsed < 1 or not status.Parent then return end
 			elapsed, updating = 0, true

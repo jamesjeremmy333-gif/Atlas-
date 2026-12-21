@@ -7,6 +7,9 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Atlas 1.2 Blender runs with Autofarm off. Select recipes from a list and
+  drag waiting orders to reorder them. Active crafts stay locked.
+
 - Atlas 1.2 Blender now saves orders per preset, shows progress and time left,
   checks inventory after collection and supports stopping a tracked craft.
 
