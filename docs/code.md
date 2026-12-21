@@ -51,12 +51,21 @@ It stops on cancellation, removal, or a change of mode.
 Ticket and Honey token each match two icon variants from the local place snapshot.
 Both rare lists omit Choose-A-Mythic Egg, Plastic Egg and Photon Bee Egg.
 
+### Home in Atlas 1.2
+
+Home shows rendered frames per second and GetNetworkPing in milliseconds once per second.
+Server > Copy Join Link fills a text box and tries the clipboard. The link targets
+the current instance and does not grant private server access. Rejoin requests
+that same instance. A manual failure does not trigger the automatic retry.
+
 ### Toys in Atlas 1.2
 
-Map treasure loot enables Auto Toys. It checks visible sparkling drops in
+Toys > Map Treasure > Map treasure loot enables Auto Toys. It checks visible sparkling drops in
 Workspace.Collectibles within three studs of the 64 supplied positions.
 When a spawn supplies TreasureID, it checks the player's Treasures list too.
-The point numbers only index the route. A visit delays retries for 45 seconds.
+The point numbers only index the route. Each point gets up to two attempts.
+After arrival the player stops for up to two seconds or until the drop disappears.
+The route skips the visited point for 45 seconds.
 The local place snapshot is stored in local-data/3719762683.rbxl outside Git.
 
 In Toys > Blender, select a recipe, enter a positive whole amount and press
@@ -66,3 +75,11 @@ Keep Auto Toys on. An unrelated active craft or missing ingredients block the qu
 The script checks recipe time and server state before collecting a full batch.
 It waits for BlenderState to clear before moving on. It spends no tickets on speedups.
 After a restart, collect any prior order manually before starting a new queue.
+
+After placing an order, the queue waits up to 30 seconds for confirmation.
+If it stays unconfirmed, check the Blender before clearing waiting jobs.
+
+In Toys > Hive, Auto Level Up Hive uses Treats up to Target Level.
+Lowest Level First sorts by level before the usual bee priorities.
+A partial supply can be used when auto-buy is off or the full purchase is too expensive.
+Treat estimates use level thresholds and ignore progress within a level.

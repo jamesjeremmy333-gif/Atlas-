@@ -839,6 +839,7 @@ do
 						beetypes = false,
 						mutations2 = false,
 						lvlup = false,
+						lowestFirst = false,
 						buytreats = false,
 						buyall2 = false,
 						targetlvl = 10
@@ -40442,7 +40443,11 @@ do
 						TeleportService:Teleport(game.PlaceId, LocalPlayer)
 					end
 				end))
-				t10:Add("reconnect", TeleportService.TeleportInitFailed:Connect(function()
+				t10:Add("reconnect", TeleportService.TeleportInitFailed:Connect(function(player, result, _, placeId)
+					if player == LocalPlayer and placeId == game.PlaceId and t18.manualRejoinFailed then
+						t18.manualRejoinFailed(result.Name)
+						return
+					end
 					wait(3)
 					TeleportService:TeleportCancel()
 
@@ -47277,40 +47282,45 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 
 					table.sort(t126, function(p300, p301)
+						if t12.hive.lowestFirst and p300.lvl ~= p301.lvl then
+							return p300.lvl < p301.lvl
+						end
 						return p300.priority < p301.priority
 					end)
 
 					local TreatBondMultiplier = v1801.ModifierCaches.Value.TreatBondMultiplier
 					local _2 = TreatBondMultiplier and TreatBondMultiplier._ or 1
-					local n46 = 0
+					local treatsNeeded = 0
 
 					for _, v in ipairs(t126) do
 						if v.neededbond then
-							n46 += v.neededbond
+							treatsNeeded += math.ceil(v.neededbond / (10 * _2))
 						end
 					end
 
-					if n46 == 0 then
+					if treatsNeeded == 0 then
 						t5.ToggleSwitch(t8.toys.lvlup, false)
 
 						return p299 and 0 or nil
 					end
 
-					local v1818 = math.ceil(n46 / (10 * _2)) - (v1801.Eggs.Treat or 0)
+					local v1818 = treatsNeeded - (v1801.Eggs.Treat or 0)
 					local v1819 = v1818 * 10000
 
 					if p299 then
 						return v1818 > 0 and v1819 or 0
 					end
 
-					if not (v1818 > 0) then
+					local remaining = v1801.Eggs.Treat or 0
+					if remaining > 0 and (v1818 <= 0 or not t12.hive.buytreats or v1819 > LocalPlayer.CoreStats.Honey.Value) then
 						for _, v in ipairs(t126) do
 							if p298.cancelled then
 								return true
 							end
 
 							if v.neededbond then
-								local v1822 = math.ceil(v.neededbond / (10 * _2))
+								if remaining <= 0 then break end
+								local v1822 = math.min(remaining, math.ceil(v.neededbond / (10 * _2)))
 
 								t6.status(nil, "Feeding x" .. v1822, "treats to cell x" .. v.x .. " y" .. v.y)
 
@@ -47327,6 +47337,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 									return
 								end
 
+								remaining = math.min(remaining - v1822, tonumber(response) or 0)
 								v1801.Eggs.Treat = response
 								v1801.Honeycomb = v1825
 								v1801.DiscoveredBees = v1826
@@ -47336,7 +47347,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							end
 						end
 
-						return
+						return true
 					end
 
 					if t12.hive.buytreats and v1819 <= LocalPlayer.CoreStats.Honey.Value then
@@ -54392,11 +54403,25 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 				if not nearest then return end
-				retry[index] = os.clock() + 45
-				if not ctx.cancelled and nearest.Parent == folder then
-					v131(ctx, nearest.Position)
-					task.wait(0.4)
+				for attempt = 1, 2 do
+					if ctx.cancelled or not t12.toys.maploot or not t12.toys.enabled then return true end
+					if nearest.Parent ~= folder or nearest.Transparency >= 0.7 then break end
+					local arrived = v131(ctx, nearest.Position)
+					if ctx.cancelled or Humanoid.Health <= 0 then return true end
+					if arrived then
+						local deadline = os.clock() + 2
+						repeat
+							if ctx.cancelled or not t12.toys.maploot or not t12.toys.enabled then return true end
+							Humanoid:Move(Vector3.zero)
+							task.wait(0.1)
+						until nearest.Parent ~= folder or nearest.Transparency >= 0.7 or os.clock() >= deadline
+					end
+					if nearest.Parent ~= folder or nearest.Transparency >= 0.7 then break end
+					local id = t18.treasureIds[nearest.Position]
+					if id and table.find(u60(ClientStatCache.Get, nil, "Treasures") or {}, id) then break end
 				end
+				retry[index] = os.clock() + 45
+				nextScan = 0
 				return true
 			end
 
@@ -54415,10 +54440,25 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local queue = t18.blenderQueue
 				local job = queue[1]
 				if not job or job.pending or os.clock() < nextBlend then return end
+				if job.awaiting and os.clock() > job.awaiting then
+					t3.showBlender("Order unconfirmed - check Blender or remove job")
+					return
+				end
 				nextBlend = os.clock() + 5
 				local recipe = t11.BlenderRecipes[job.Recipe]
 				local stats = u60(ClientStatCache.Get)
 				local order = stats.BlenderState
+				if job.awaiting then
+					local fresh = u60(ClientStatCache.Update)
+					if not fresh or queue[1] ~= job then return end
+					order = fresh.BlenderState
+					if order and order.Recipe == job.Recipe and order.Count == job.Count and order.StartTime then
+						job.started = order.StartTime
+						job.awaiting = nil
+						t3.showBlender("Crafting")
+					end
+					return
+				end
 				if job.started then
 					if not order then
 						local fresh = u60(ClientStatCache.Update)
@@ -54448,10 +54488,16 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 				local blender = workspace.Toys:FindFirstChild("Blender")
 				local platform = blender and blender:FindFirstChild("Platform")
-				if not platform then return end
+				if not platform then
+					t3.showBlender("Platform unavailable")
+					return
+				end
 				if (platform.Position - HumanoidRootPart.Position).Magnitude > 5 then
 					if not v131(ctx, platform.Position) then return true end
-					task.wait(0.4)
+					local deadline = os.clock() + 2
+					repeat
+						task.wait(0.1)
+					until ctx.cancelled or (platform.Position - HumanoidRootPart.Position).Magnitude <= 5 or os.clock() >= deadline
 				end
 				local fresh = u60(ClientStatCache.Update)
 				if not fresh or ctx.cancelled or not t12.toys.autoblender or not t12.toys.enabled or queue[1] ~= job
@@ -54469,15 +54515,16 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					return Events.BlenderCommand:InvokeServer("PlaceOrder", {Recipe = job.Recipe, Count = job.Count})
 				end)
 				nextBlend = os.clock() + 10
-				if not ok then
+				if not ok or result == false then
 					job.pending = nil
 					t3.showBlender("Command failed")
 					return true
 				end
-				local updated = u60(ClientStatCache.Update)
 				job.pending = nil
+				if claim then job.claimSent = true else job.awaiting = os.clock() + 30 end
+				local updated = u60(ClientStatCache.Update)
+				if queue[1] ~= job then return true end
 				if claim then
-					job.claimSent = true
 					if updated and not updated.BlenderState then
 						table.remove(queue, 1)
 						nextBlend = 0
@@ -54488,10 +54535,11 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				else
 					local placed = updated and updated.BlenderState or result
 					if type(placed) == "table" and placed.Recipe == job.Recipe and placed.Count == job.Count and placed.StartTime then
+						job.awaiting = nil
 						job.started = placed.StartTime
 						t3.showBlender("Crafting")
 					else
-						t3.showBlender("Order unconfirmed")
+						t3.showBlender("Waiting for order confirmation")
 					end
 				end
 				return true
@@ -64573,6 +64621,20 @@ do
 
 		home.uptime = v3814("Uptime: 00:00:00", Home2)
 		home.server_uptime = v3814("Server Uptime: 00:00:00", Home2)
+		local metrics = v3814("FPS: --   Ping: -- ms", Home2)
+		local elapsed, frames = 0, 0
+		t10:Add("homeMetrics", RunService.RenderStepped:Connect(function(dt)
+			elapsed += dt
+			frames += 1
+			if elapsed < 1 then return end
+			local ok, seconds = pcall(function() return LocalPlayer:GetNetworkPing() end)
+			local ping = "--"
+			if ok and type(seconds) == "number" and seconds >= 0 and seconds < math.huge then
+				ping = tostring(math.round(seconds * 1000))
+			end
+			metrics.Text = string.format("FPS: %d   Ping: %s ms", math.round(frames / elapsed), ping)
+			elapsed, frames = 0, 0
+		end))
 		v3813(Home2)
 		home.session_honey = v3814("Session Honey: 0?", Home2)
 		home.honey_per_hour = v3814("Honey Per Hour: 0?", Home2)
@@ -64584,6 +64646,44 @@ do
 			end
 		end)
 		t5.ToggleFolder(Home2, true)
+		local server = v3816("Server", Home)
+		local status = v3814("Current server", server)
+		local linkBox = v3819("Join link", server, nil, nil, nil, {Size = 190}).Instance
+		linkBox.ClearTextOnFocus = false
+		v3817("Copy Join Link", server, function()
+			if game.JobId == "" or game.PlaceId <= 0 then
+				status.Text = "Server ID unavailable"
+				return
+			end
+			local link = "https://www.roblox.com/games/start?placeId=" .. game.PlaceId .. "&gameInstanceId=" .. game.JobId
+			linkBox.Text = link
+			local ok, result = pcall(function() return setclipboard(link) end)
+			status.Text = ok and result ~= false and "Link copied" or "Copy the link manually"
+		end)
+		v3817("Rejoin", server, function()
+			if t18.manualRejoinFailed then return end
+			if game.JobId == "" or game.PlaceId <= 0 then
+				status.Text = "Server ID unavailable"
+				return
+			end
+			local function failed(reason)
+				t18.manualRejoinFailed = nil
+				status.Text = "Rejoin: " .. reason
+			end
+			t18.manualRejoinFailed = failed
+			status.Text = "Rejoining..."
+			local ok = pcall(function()
+				game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+			end)
+			if not ok then
+				failed("failed")
+			else
+				task.delay(30, function()
+					if t18 and t18.manualRejoinFailed == failed and status.Parent then failed("timeout") end
+				end)
+			end
+		end)
+		t5.ToggleFolder(server, true)
 	end
 
 	local farming = {}
@@ -65942,7 +66042,8 @@ do
 		local function enableToys(on)
 			if on and not toys2.enabled then t5.ToggleSwitch(toys.enabled, true) end
 		end
-		toys.maploot = v3818("Map treasure loot", Toys2, enableToys, toys2, "maploot")
+		local treasureFolder = v3816("Map Treasure", Toys)
+		toys.maploot = v3818("Map treasure loot", treasureFolder, enableToys, toys2, "maploot")
 		local folder = v3816("Blender", Toys)
 		local queue = t18.blenderQueue
 		local selected
@@ -67119,6 +67220,7 @@ do
 	v3823("Configure Mutations", "Mutations", Hive, hive, "mutations2")
 	v3813(Hive, 10)
 	toys.lvlup = v3818("Auto Level Up Hive", Hive, v4822, hive, "lvlup")
+	toys.lowestFirst = v3818("Lowest Level First", Hive, v4822, hive, "lowestFirst")
 	toys.buytreats = v3818("Auto Buy Treats", Hive, v4822, hive, "buytreats")
 	toys.buyall2 = v3818("Buy All At Once", Hive, nil, hive, "buyall2")
 	toys.targetlvl = v3821("Target Level", Hive, v4822, 2, 25, hive, "targetlvl", {
@@ -69345,6 +69447,7 @@ if built ~= 1 then
 		t5.SetDropdown(toys3.feedtype, hive2.feedtype)
 		t5.SetSlider(toys3.feedamount, hive2.feedamount)
 		t5.SetDropdown(toys3.beetypes, hive2.beetypes)
+		t5.ToggleSwitch(toys3.lowestFirst, hive2.lowestFirst == true)
 		t5.ToggleSwitch(toys3.lvlup, hive2.lvlup)
 		t5.ToggleSwitch(toys3.buytreats, hive2.buytreats)
 		t5.SetSlider(toys3.targetlvl, hive2.targetlvl)
