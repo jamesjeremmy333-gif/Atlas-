@@ -1,0 +1,7 @@
+/local-data/
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+.env
+.env.*
