@@ -111,6 +111,10 @@ item and its sources. Inline hints wrap to fit the recipe branch.
 
 ### Session Info
 
+Only items gained during this session appear. Gain shows the amount received.
+Total shows current inventory and can drop to zero after spending.
+The header and rows share a 320-pixel width limit and shrink together.
+
 Items received starts at the first valid inventory snapshot and resets
 on script reload. It samples the local cache once per second, even while
 the tab is hidden. It uses numeric increases in Totals.EggsReceived when

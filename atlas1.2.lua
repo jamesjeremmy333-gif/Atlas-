@@ -65392,6 +65392,40 @@ do
 			local session = v3815("Session Info", "rbxassetid://10723415903")
 			local folder = v3816("Items received", session)
 			local summary = v3814("Reading inventory...", folder)
+			local green = Color3.fromRGB(107, 218, 166)
+			summary.TextColor3 = Color3.fromRGB(178, 191, 209)
+			local function columns(box, key)
+				local height = key and 36 or 28
+				local limit = instanceNew("UISizeConstraint")
+				limit.MaxSize = Vector2.new(320, height)
+				limit.Parent = box
+				local item = label(box, key and display(key) or "Item", 42, 0, 0, height)
+				item.Size = UDim2.new(0.52, -46, 0, height)
+				local function amount(title, left, width)
+					local field = label(box, key and "" or title, 0, 0, 0, height)
+					field.Position = UDim2.new(left, 0, 0, 0)
+					field.Size = UDim2.new(width, -4, 0, height)
+					field.TextXAlignment = Enum.TextXAlignment.Center
+					return field
+				end
+				local gain = amount("Gain", 0.52, 0.23)
+				local total = amount("Total", 0.75, 0.25)
+				gain.TextColor3 = green
+				if key then
+					icon(box, key, 6, 4, 28)
+				else
+					for _, field in ipairs({item, gain, total}) do field.Font = Enum.Font.GothamBold end
+				end
+				return {box = box, gain = gain, total = total}
+			end
+			local header = instanceNew("Frame")
+			header.Size = UDim2.new(1, -13, 0, 28)
+			header.BackgroundColor3 = color35
+			header.BackgroundTransparency = 0.58
+			header.BorderSizePixel = 0
+			instanceNew("UICorner").Parent = header
+			columns(header)
+			header.Parent = folder.Box
 			local view = instanceNew("ScrollingFrame")
 			view.Size = UDim2.new(1, -5, 0, 254)
 			view.BackgroundTransparency = 1
@@ -65410,31 +65444,24 @@ do
 				local names = {}
 				for key in pairs(gained) do table.insert(names, key) end
 				table.sort(names)
-				summary.Text = #names == 0 and "No items received yet" or "Items received: " .. #names .. " types"
+				summary.Text = #names == 0 and "No items received yet" or #names .. (#names == 1 and " item type" or " item types") .. " this session"
 				for i, key in ipairs(names) do
 					local cell = cells[key]
 					if not cell then
 						local box = instanceNew("Frame")
-						box.Size = UDim2.new(1, -8, 0, 34)
-						box.BackgroundTransparency = 1
+						box.Size = UDim2.new(1, -8, 0, 36)
+						box.BackgroundColor3 = color35
+						box.BorderSizePixel = 0
 						box.Parent = view
-						icon(box, key, 1, 2, 30)
-						label(box, display(key), 38, 0, 126, 34)
-						local count = label(box, "", 0, 0, 0, 34)
-						count.Size = UDim2.fromOffset(78, 34)
-						count.Position = UDim2.new(1, -84, 0, 0)
-						count.TextXAlignment = Enum.TextXAlignment.Right
-						count.TextColor3 = Color3.fromRGB(94, 216, 155)
-						cell = {box = box, count = count}
+						cell = columns(box, key)
 						cells[key] = cell
 					end
-					cell.box.BackgroundColor3 = color35
 					cell.box.BackgroundTransparency = i % 2 == 0 and 0.86 or 1
-					cell.box.BorderSizePixel = 0
-					cell.box.Position = UDim2.fromOffset(0, (i - 1) * 35)
-					cell.count.Text = "+" .. tostring(gained[key])
+					cell.box.Position = UDim2.fromOffset(0, (i - 1) * 37)
+					cell.gain.Text = "+" .. tostring(gained[key])
+					cell.total.Text = tostring(data.Eggs[key] or 0)
 				end
-				view.CanvasSize = UDim2.fromOffset(0, #names * 35)
+				view.CanvasSize = UDim2.fromOffset(0, #names * 37)
 			end
 			local elapsed, reading = 1, false
 			t10:Add("sessionGains", RunService.Heartbeat:Connect(function(dt)
