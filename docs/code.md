@@ -100,3 +100,18 @@ estimate only. It does not check shop access or place orders.
 
 The timer follows the active Blender batch, including offline progress.
 Icons use EggTypes or a shop preview, with initials as a fallback.
+
+Select a triangle in Equipment Goals to inspect a recipe. Branch totals
+include nested Blender time for missing quantities only, without travel or
+resource collection. A stocked branch shows a one-unit example, excluded
+from totals. Shared stock is assigned in recipe order. The live timer
+above the tree is separate. Select ? for a hint or open Material Sources
+to browse the [provisional source list](material-sources.md).
+
+### Session Info
+
+Items received starts at the first valid inventory snapshot and resets
+on script reload. It samples the local cache once per second, even while
+the tab is hidden. It uses numeric increases in Totals.EggsReceived when
+available, otherwise positive inventory deltas. An item spent between
+two snapshots may be missed without a cumulative counter.

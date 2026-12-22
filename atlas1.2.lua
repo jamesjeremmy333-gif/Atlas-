@@ -64780,30 +64780,48 @@ do
 
 		local function calculate(costs, amount, stock, recipe)
 			local direct, base, remaining, path = {}, {}, {}, {}
-			local function expand(parts, count, depth)
+			local function expand(parts, count, depth, prefix, preview)
 				assert(depth <= 20 and parts[1], "Missing recipe")
-				for _, part in ipairs(parts) do
+				local nodes, total = {}, 0
+				for i, part in ipairs(parts) do
 					local key = part.Category == "Honey" and "Honey" or part.Type
 					local need = part.Amount * count
 					assert(key and need > 0 and need < math.huge and not path[key], "Invalid ingredient")
 					if depth == 0 then direct[key] = (direct[key] or 0) + need end
-					local sub = recipe(key)
+					local have = preview and stock(key) or remaining[key] or stock(key)
+					local missing = math.max(0, need - have)
+					if not preview then remaining[key] = math.max(0, have - need) end
+					local node = {key = key, have = have, need = need, depth = depth, preview = preview,
+						id = prefix .. "/" .. i .. ":" .. key}
+					table.insert(nodes, node)
+					local sub, seconds = recipe(key)
 					if sub then
-						-- Reserve each intermediate once across all branches.
-						local have = remaining[key] or stock(key)
-						remaining[key] = math.max(0, have - need)
-						if need > have then
-							path[key] = true
-							expand(sub, need - have, depth + 1)
-							path[key] = nil
+						path[key] = true
+						local nested
+						node.children, nested = expand(sub, missing > 0 and missing or 1, depth + 1, node.id, preview or missing == 0)
+						path[key] = nil
+						if not preview and missing > 0 then
+							if seconds and seconds > 0 and nested then
+								node.time = missing * seconds + nested
+								if total then total += node.time end
+							else
+								total = nil
+							end
 						end
-					else
+					elseif not preview then
 						base[key] = (base[key] or 0) + need
 					end
 				end
+				return nodes, total
 			end
-			expand(costs, amount, 0)
-			return direct, base
+			local tree, seconds = expand(costs, amount, 0, "", false)
+			return direct, base, tree, seconds
+		end
+
+		local function duration(seconds)
+			if not seconds then return "--" end
+			local minutes = math.ceil(seconds / 60)
+			return minutes >= 60 and string.format("%dh %02dm", minutes // 60, minutes % 60) or minutes .. "m"
 		end
 
 		local recipes = {}
@@ -64812,10 +64830,51 @@ do
 			if not recipes[key] then
 				local def = u60(t11.GetBlenderRecipe, key) or t11.BlenderRecipes[key]
 				assert(def and def.Ingredients, "Recipe unavailable")
-				recipes[key] = def.Ingredients
+				recipes[key] = def
 			end
-			return recipes[key]
+			return recipes[key].Ingredients, recipes[key].Time
 		end
+
+		-- Local game guide and provisional gameplay notes. See docs/material-sources.md.
+		local sources = {
+			Ticket = "Wealth Clock, badge rewards, Ticket Shop on the mountain.",
+			MoonCharm = "Follow Fireflies at night. Try Moon Sprouts or the Blender.",
+			Strawberry = "Strawberry Field, Rose Field, Strawberry Dispenser at Red HQ.",
+			Blueberry = "Blue Flower Field, Bamboo Field, Blueberry Dispenser at Blue HQ.",
+			Pineapple = "Pineapple Patch. Collect fruit tokens or plant sprouts there.",
+			SunflowerSeed = "Sunflower Field. Collect seed tokens or plant sprouts there.",
+			RoyalJelly = "Royal Jelly Dispenser, mob drops and quest rewards.",
+			MagicBean = "Magic Bean Shop or rare mob drops.",
+			SpiritPetal = "Spirit Bear quest rewards 10, 20 and 30.",
+			Honey = "Convert pollen at your hive or collect honey tokens.",
+			Coconut = "Coconut Field, Coconut Crab and Coconut Dispenser.",
+			Glue = "Glue Dispenser in Gummy Bear's Lair or the Blender.",
+			Gumdrops = "Gumdrop Shop, mob drops or the Blender.",
+			Stinger = "Defeat a Rogue Vicious Bee. Check the Stinger Shop.",
+			StarJelly = "Boss drops or the Blender.",
+			Treat = "Treat Dispenser, Treat Shop or quest rewards.",
+			AntPass = "Free Ant Pass Dispenser near the Ant Challenge.",
+			DiamondEgg = "Black Bear quest rewards, rare boss drops or Ticket Tent.",
+			GoldEgg = "Ticket Tent, Black Bear quests and rare mob drops.",
+			CloudVial = "Defeat Wild Windy Bee.",
+			FieldDice = "Sprouts, mob drops or the Blender.",
+			Neonberry = "Puffshrooms and planters.",
+			Bitterberry = "Puffshrooms, planters and mob drops.",
+			RefreshingVial = "Use the Nectar Condenser with Refreshing Nectar.",
+			ComfortingVial = "Use the Nectar Condenser with Comforting Nectar.",
+			InvigoratingVial = "Use the Nectar Condenser with Invigorating Nectar.",
+			MotivatingVial = "Use the Nectar Condenser with Motivating Nectar.",
+			SatisfyingVial = "Use the Nectar Condenser with Satisfying Nectar.",
+			SoftWax = "Puffshrooms, planters or the Blender.",
+			HardWax = "Puffshrooms, planters or the Blender.",
+			SwirledWax = "Rare Puffshroom rewards or the Blender.",
+			CausticWax = "Puffshroom rewards or the Blender.",
+			TropicalDrink = "Coconut Crab or the Blender.",
+		}
+		for _, key in ipairs(t3.blender.names) do
+			sources[key] = sources[key] or "Blender. Expand the recipe to see its ingredients."
+		end
+
 		local function requirements(key, amount, stats)
 			local category = categories[key]
 			local costs
@@ -64831,7 +64890,11 @@ do
 				if name == "Honey" then return LocalPlayer.CoreStats.Honey.Value end
 				return stats.Eggs[name] or 0
 			end
-			local direct, base = calculate(costs, amount, stock, ingredients)
+			local direct, base, tree, seconds = calculate(costs, amount, stock, ingredients)
+			if category == "Blender" then
+				local _, unit = ingredients(key)
+				seconds = seconds and unit and seconds + unit * amount
+			end
 			local lines = {}
 			local function section(title, needs)
 				local names, ready = {}, 0
@@ -64849,7 +64912,7 @@ do
 			end
 			section("Required", direct)
 			section("Base Materials Required", base)
-			return lines
+			return lines, tree, seconds
 		end
 
 		local function display(key)
@@ -65049,41 +65112,100 @@ do
 				picker.CanvasSize = UDim2.fromOffset(0, y)
 			end
 			header.Activated:Connect(toggle)
+			local expanded, hints = {}, {}
+			local function flatten(lines, tree, seconds)
+				if not tree then return lines end
+				local visible = {{title = lines[1].title .. "   •   Craft: " .. duration(seconds)}}
+				local function visit(nodes)
+					for _, node in ipairs(nodes) do
+						table.insert(visible, node)
+						if hints[node.id] then table.insert(visible, {hint = sources[node.key]}) end
+						if node.children and expanded[node.id] then
+							if node.have >= node.need then table.insert(visible, {title = "Recipe for 1 (already stocked)"}) end
+							visit(node.children)
+						end
+					end
+				end
+				if calculator then
+					visible = {lines[1]}
+					for i = 2, #lines do
+						if lines[i].title then break end
+						local item = lines[i]
+						item.id = "direct/" .. item.key
+						table.insert(visible, item)
+						if hints[item.id] then table.insert(visible, {hint = sources[item.key]}) end
+					end
+				else
+					visit(tree)
+				end
+				for i = 2, #lines do
+					if lines[i].title then
+						for j = i, #lines do
+							local item = lines[j]
+							if item.key then item.id = "base/" .. item.key end
+							table.insert(visible, item)
+							if item.id and hints[item.id] then table.insert(visible, {hint = sources[item.key]}) end
+						end
+						break
+					end
+				end
+				return visible
+			end
 			local function render(lines)
 				local y = 0
 				for i, line in ipairs(lines) do
 					local row = rows[i]
-					if not row or row.key ~= line.key then
+					local offset = math.min(line.depth or 0, 5) * 12
+					local fold = line.children ~= nil
+					local hint = line.id and sources[line.key] ~= nil
+					if not row or row.key ~= line.key or row.id ~= line.id or row.hint ~= line.hint then
 						if row then row.box:Destroy() end
-						row = {box = instanceNew("Frame"), key = line.key}
+						row = {box = instanceNew("Frame"), key = line.key, id = line.id, hint = line.hint}
 						rows[i] = row
 						row.box.BackgroundTransparency = 1
 						row.box.Parent = body
-						row.title = label(row.box, "", line.key and 32 or 2, 0, line.key and 36 or 6, 21)
+						row.title = label(row.box, "", line.key and 32 or 2, 0, line.key and (hint and 62 or 36) or 6, 21)
 						if line.key then
 							icon(row.box, line.key, 1, 6, 26)
 							row.detail = label(row.box, "", 32, 19, 36, 17)
 							row.detail.TextSize = 11
+							local function action(text, right, states)
+								local button = t7.button:Clone()
+								button.BackgroundTransparency = 1
+								button.Text = text
+								button.Size = UDim2.new(right and 0 or 1, right and 25 or (hint and -26 or 0), 0, 36)
+								button.Position = UDim2.new(right and 1 or 0, right and -25 or 0, 0, 0)
+								button.Parent = row.box
+								button.Activated:Connect(function()
+									states[line.id] = not states[line.id]
+									dirty = true
+								end)
+							end
+							if fold then action("", false, expanded) end
+							if hint then action("?", true, hints) end
 							row.fill = instanceNew("Frame")
 							row.fill.BorderSizePixel = 0
 							row.fill.Position = UDim2.fromOffset(0, 38)
 							row.fill.Parent = row.box
 						end
 					end
-					local h = line.key and 44 or 25
-					row.box.Position = UDim2.fromOffset(0, y)
-					row.box.Size = UDim2.new(1, -7, 0, h)
+					local h = line.hint and 64 or line.key and 44 or 25
+					row.box.Position = UDim2.fromOffset(offset, y)
+					row.box.Size = UDim2.new(1, -7 - offset, 0, h)
 					y += h
 					if line.key then
 						local missing = math.max(0, line.need - line.have)
 						local tint = missing == 0 and Color3.fromRGB(94, 216, 155) or Color3.fromRGB(255, 116, 107)
-						row.title.Text = display(line.key)
+						local arrow = fold and (expanded[line.id] and "▼ " or "▶ ") or ""
+						row.title.Text = arrow .. display(line.key) .. (line.time and "  •  " .. duration(line.time) or "")
 						row.detail.Text = v48(line.have) .. " / " .. v48(line.need) .. (missing == 0 and "   Ready" or "   Missing " .. v48(missing))
 						row.detail.TextColor3 = tint
 						row.fill.BackgroundColor3 = tint
 						row.fill.Size = UDim2.new(math.clamp(line.have / line.need, 0, 1), 0, 0, 2)
 					else
-						row.title.Text = line.title
+						row.title.Text = line.hint or line.title
+						row.title.TextWrapped = line.hint ~= nil
+						row.title.Size = UDim2.new(1, -8, 0, h - 2)
 					end
 				end
 				for i = #rows, #lines + 1, -1 do rows[i].box:Destroy() rows[i] = nil end
@@ -65097,6 +65219,8 @@ do
 				local key = cfg[field]
 				local amount = calculator and cfg.amount or 1
 				if key ~= lastKey then
+					table.clear(expanded)
+					table.clear(hints)
 					thumb:ClearAllChildren()
 					icon(thumb, key, 3, 3, 30)
 					name.Text = display(key)
@@ -65120,9 +65244,9 @@ do
 				end
 				if not dirty and key == lastKey and amount == lastAmount and os.clock() < nextRead then return end
 				lastKey, lastAmount, nextRead, dirty = key, amount, os.clock() + 2, false
-				local ok, lines = pcall(requirements, key, amount, stats)
+				local ok, lines, tree, seconds = pcall(requirements, key, amount, stats)
 				if t12 and t12.goals[field] == key and (not calculator or t12.goals.amount == amount) then
-					render(ok and lines or {{title = "Recipe or cost unavailable"}})
+					render(ok and flatten(lines, tree, seconds) or {{title = "Recipe or cost unavailable"}})
 				end
 			end
 			name.Text = display(categories[t12.goals[field]] and t12.goals[field] or default)
@@ -65151,6 +65275,110 @@ do
 			end
 			busy = false
 		end))
+		do
+			local folder = v3816("Material Sources", tab)
+			local names, keys = {}, {}
+			for key in pairs(sources) do
+				local name = display(key)
+				if not keys[name] then table.insert(names, name) end
+				keys[name] = key
+			end
+			table.sort(names)
+			local selected = "Ticket"
+			local details = v3814("", folder)
+			details.Size = UDim2.new(1, -10, 0, 80)
+			details.TextWrapped = true
+			local function show(key)
+				selected = key
+				details.Text = display(selected) .. "  •  " .. sources[selected]
+			end
+			v3820("Material", folder, names, false, function(name)
+				if keys[name] then show(keys[name]) end
+			end)
+			show(selected)
+		end
+
+		local function trackGains(previous, gained, data)
+			if not data or not data.Eggs or not next(data.Eggs) then return previous end
+			local totals = data.Totals and data.Totals.EggsReceived or {}
+			local current = {}
+			for _, counts in ipairs({data.Eggs, totals}) do
+				for key, value in pairs(counts) do
+					if type(key) == "string" and type(value) == "number" and value >= 0 and value < math.huge then
+						current[key] = {count = data.Eggs[key] or 0, total = totals[key]}
+					end
+				end
+			end
+			if previous then
+				for key, item in pairs(current) do
+					local before = previous[key] or {count = 0}
+					local delta = item.count - before.count
+					if type(item.total) == "number" and type(before.total) == "number" and item.total >= before.total then
+						delta = item.total - before.total
+					end
+					if delta > 0 then gained[key] = (gained[key] or 0) + delta end
+				end
+			end
+			return current
+		end
+
+		do
+			local session = v3815("Session Info", "rbxassetid://10723415903")
+			local folder = v3816("Items received", session)
+			local summary = v3814("Reading inventory...", folder)
+			local view = instanceNew("ScrollingFrame")
+			view.Size = UDim2.new(1, -5, 0, 254)
+			view.BackgroundTransparency = 1
+			view.BorderSizePixel = 0
+			view.CanvasSize = UDim2.new()
+			view.ScrollBarThickness = 4
+			view.ScrollingDirection = Enum.ScrollingDirection.Y
+			view.Parent = folder.Box
+			t5.ToggleFolder(folder, true)
+			local previous, gained, cells = nil, {}, {}
+			local function sample()
+				local data = u60(ClientStatCache.Get)
+				if not data or not data.Eggs then return end
+				previous = trackGains(previous, gained, data)
+				if not session.Parent.Parent or not folder.Open then return end
+				local names = {}
+				for key in pairs(gained) do table.insert(names, key) end
+				table.sort(names)
+				summary.Text = #names == 0 and "No items received yet" or "Items received: " .. #names .. " types"
+				for i, key in ipairs(names) do
+					local cell = cells[key]
+					if not cell then
+						local box = instanceNew("Frame")
+						box.Size = UDim2.new(1, -8, 0, 34)
+						box.BackgroundTransparency = 1
+						box.Parent = view
+						icon(box, key, 1, 2, 30)
+						label(box, display(key), 38, 0, 117, 34)
+						local count = label(box, "", 0, 0, 0, 34)
+						count.Size = UDim2.fromOffset(78, 34)
+						count.Position = UDim2.new(1, -78, 0, 0)
+						count.TextXAlignment = Enum.TextXAlignment.Right
+						count.TextColor3 = Color3.fromRGB(94, 216, 155)
+						cell = {box = box, count = count}
+						cells[key] = cell
+					end
+					cell.box.Position = UDim2.fromOffset(0, (i - 1) * 35)
+					cell.count.Text = "+" .. tostring(gained[key])
+				end
+				view.CanvasSize = UDim2.fromOffset(0, #names * 35)
+			end
+			local elapsed, reading = 1, false
+			t10:Add("sessionGains", RunService.Heartbeat:Connect(function(dt)
+				elapsed += dt
+				if reading or elapsed < 1 or not t12 then return end
+				elapsed, reading = 0, true
+				local ok = pcall(sample)
+				reading = false
+				if not ok then summary.Text = "Inventory unavailable" end
+			end))
+		end
+
+
 	end
 
 	local farming = {}

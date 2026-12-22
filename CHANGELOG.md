@@ -24,6 +24,7 @@ When releasing, move entries under the version and release date.
 - Updated the README, repo rules, and docs index to point to `docs/game.md` as the main game reference.
 
 ### Added
+- Atlas 1.2 adds expandable equipment recipes, craft time estimates, provisional material hints and Session Info with item icons.
 - Atlas 1.2 Goals shows equipment costs, a craft calculator, inventory shortages and the active Blender timer.
 - Atlas 1.2 Home shows FPS and ping. Server controls copy a join link and rejoin the current instance.
 - Added Map treasure loot for 64 points and an Auto Blender queue to Atlas 1.2 Toys.
