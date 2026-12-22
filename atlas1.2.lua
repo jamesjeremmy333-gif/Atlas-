@@ -65116,13 +65116,17 @@ do
 			local function flatten(lines, tree, seconds)
 				if not tree then return lines end
 				local visible = {{title = lines[1].title .. "   •   Craft: " .. duration(seconds)}}
-				local function visit(nodes)
-					for _, node in ipairs(nodes) do
+				local function visit(nodes, path)
+					for index, node in ipairs(nodes) do
+						local nextPath = path .. (index < #nodes and "1" or "0")
+						node.guides = nextPath
 						table.insert(visible, node)
-						if hints[node.id] then table.insert(visible, {hint = sources[node.key]}) end
-						if node.children and expanded[node.id] then
-							if node.have >= node.need then table.insert(visible, {title = "Recipe for 1 (already stocked)"}) end
-							visit(node.children)
+						local open = node.children and expanded[node.id]
+						local guides = nextPath .. (open and "1" or "")
+						if hints[node.id] then table.insert(visible, {hint = sources[node.key], guides = guides}) end
+						if open then
+							if node.have >= node.need then table.insert(visible, {title = "Recipe for 1 (already stocked)", guides = guides}) end
+							visit(node.children, nextPath)
 						end
 					end
 				end
@@ -65136,7 +65140,7 @@ do
 						if hints[item.id] then table.insert(visible, {hint = sources[item.key]}) end
 					end
 				else
-					visit(tree)
+					visit(tree, "")
 				end
 				for i = 2, #lines do
 					if lines[i].title then
@@ -65155,14 +65159,35 @@ do
 				local y = 0
 				for i, line in ipairs(lines) do
 					local row = rows[i]
-					local offset = math.min(line.depth or 0, 5) * 12
+					local guides = line.guides or ""
+					local opened = line.children and expanded[line.id] or false
+					local offset = math.min(#guides, 6) * 12
 					local fold = line.children ~= nil
 					local hint = line.id and sources[line.key] ~= nil
-					if not row or row.key ~= line.key or row.id ~= line.id or row.hint ~= line.hint then
+					if not row or row.key ~= line.key or row.id ~= line.id or row.hint ~= line.hint or row.guides ~= guides or row.opened ~= opened then
 						if row then row.box:Destroy() end
 						row = {box = instanceNew("Frame"), key = line.key, id = line.id, hint = line.hint}
 						rows[i] = row
 						row.box.BackgroundTransparency = 1
+						row.guides, row.opened = guides, opened
+						local function branch(x, top, width, height)
+							local bar = instanceNew("Frame")
+							bar.BorderSizePixel = 0
+							bar.BackgroundColor3 = Color3.fromRGB(111, 139, 167)
+							bar.Position = UDim2.fromOffset(x, top)
+							bar.Size = UDim2.new(0, width, height and 0 or 1, height or 0)
+							bar.Parent = row.box
+						end
+						for j = 1, offset / 12 do
+							local x = -12 * j + 4
+							local through = guides:sub(-j, -j) == "1"
+							if through then branch(x, 0, 1) end
+							if j == 1 and line.key then
+								if not through then branch(x, 0, 1, 19) end
+								branch(x, 18, 8, 1)
+								if fold and expanded[line.id] then branch(4, 33, 1, 11) end
+							end
+						end
 						row.box.Parent = body
 						row.title = label(row.box, "", line.key and 32 or 2, 0, line.key and (hint and 62 or 36) or 6, 21)
 						if line.key then
@@ -65384,6 +65409,227 @@ do
 	local farming = {}
 
 	t8.farming = farming
+	do
+		-- Standard ability sources when the client omits ability definitions.
+		local standard = {
+			Basic = {}, Bomber = {"Buzz Bomb"}, Brave = {}, Bumble = {"Blue Bomb"},
+			Cool = {"Blue Boost"}, Hasty = {"Haste"}, Looker = {"Focus"},
+			Rad = {"Red Boost"}, Rascal = {"Red Bomb"}, Stubborn = {"Pollen Mark"},
+			Bubble = {"Blue Bomb"}, Bucko = {"Blue Boost"}, Commander = {"Focus", "Buzz Bomb"},
+			Demo = {"Buzz Bomb+"}, Exhausted = {"Buzz Bomb", "Token Link"},
+			Fire = {"Red Bomb+"}, Frosty = {"Blue Boost", "Blue Bomb+"},
+			Honey = {"Honey Gift"}, Rage = {"Rage"}, Riley = {"Red Boost"},
+			Shocked = {"Haste", "Token Link"}, Baby = {"Baby Love"},
+			Carpenter = {"Pollen Mark", "Honey Mark"}, Demon = {"Red Bomb", "Red Bomb+"},
+			Diamond = {"Blue Boost", "Honey Gift+"}, Lion = {"Buzz Bomb+"},
+			Music = {"Melody", "Focus", "Token Link"}, Ninja = {"Haste", "Blue Bomb+"},
+			Shy = {"Red Boost", "Red Bomb"}, Buoyant = {"Inflate Balloon", "Blue Bomb+"},
+			Fuzzy = {"Fuzz Bombs", "Buzz Bomb+"}, Precise = {"Target Practice", "Red Boost"},
+			Spicy = {"Inferno", "Rage"}, Tadpole = {"Summon Frog", "Blue Boost"},
+			Vector = {"Triangulate", "Pollen Mark+"}, Bear = {"Bear Morph"},
+			Cobalt = {"Blue Pulse", "Blue Bomb Sync"}, Crimson = {"Red Pulse", "Red Bomb Sync"},
+			Digital = {"Glitch", "Map Corruption"}, Festive = {"Festive Gift", "Red Bomb+", "Honey Mark"},
+			Gummy = {"Gumdrop Barrage", "Glob"}, Photon = {"Beamstorm", "Haste"},
+			Puppy = {"Fetch", "Puppy Love"}, Tabby = {"Scratch", "Tabby Love"},
+			Vicious = {"Impale", "Blue Bomb+"}, Windy = {"White Boost", "Rain Cloud", "Tornado"},
+		}
+		local giftedOnly = {Tadpole = "Baby Love", Fuzzy = "Pollen Haze", Buoyant = "Surprise Party",
+			Spicy = "Flame Fuel", Vector = "Mark Surge"}
+		local function sorted(map)
+			local keys = {}
+			for key in pairs(map) do table.insert(keys, key) end
+			table.sort(keys)
+			return keys
+		end
+		local function abilities(name, def)
+			local tokens = {}
+			local function add(key, special, seconds)
+				if type(key) ~= "string" or key == "" then return end
+				if key == "Frog" then key = "Summon Frog" end
+				local entry = tokens[key] or {}
+				entry.special = special or giftedOnly[name] == key
+				if type(seconds) == "number" and seconds > 0 then entry.seconds = seconds end
+				tokens[key] = entry
+			end
+			local function read(list, special)
+				if type(list) ~= "table" then return end
+				for k, v in pairs(list) do
+					if type(v) == "string" then add(v, special)
+					elseif type(v) == "table" and not v.Passive then
+						add(v.Name or v.Type or k, special or v.GiftedOnly or v.RequiresGifted, v.Cooldown)
+					elseif v == true then add(k, special) end
+				end
+			end
+			read(def.Abilities, false)
+			if not next(tokens) then read(standard[name], false) end
+			add(giftedOnly[name], true)
+			read(def.GiftedAbilities, true)
+			return tokens
+		end
+		local function summarize(cells)
+			local bees, totals = {}, {}
+			for _, cell in ipairs(cells) do
+				local bee = bees[cell.name] or {count = 0, gifted = 0, rows = {}}
+				bee.count += 1
+				if cell.gifted then bee.gifted += 1 end
+				bees[cell.name] = bee
+			end
+			for name, bee in pairs(bees) do
+				local tokens = abilities(name, t11.BeeTypes[name] or {})
+				for _, key in ipairs(sorted(tokens)) do
+					local info = tokens[key]
+					local n = info.special and bee.gifted or bee.count
+					if n > 0 then
+						totals[key] = (totals[key] or 0) + n
+						local cd = info.seconds and tostring(info.seconds) .. "s" or "—"
+						table.insert(bee.rows, key .. " ×" .. n .. (info.special and " ★" or "") .. "   CD " .. cd)
+					end
+				end
+			end
+			return bees, totals
+		end
+
+		local tab, right = v3815("Hive", "rbxassetid://10723415903", true)
+		local viewer = v3816("Hive Viewer", tab)
+		local list = v3816("Bee List", tab, right)
+		local status = v3814("Reading hive...", viewer)
+		local gold = Color3.fromRGB(255, 211, 69)
+		local function outline(box)
+			local stroke = instanceNew("UIStroke")
+			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			stroke.Color = gold
+			stroke.Thickness = 2
+			stroke.Parent = box
+		end
+		local board = instanceNew("Frame")
+		board.BackgroundTransparency = 1
+		board.Size = UDim2.new(1, 0, 0, 300)
+		board.Parent = viewer.Box
+		local function scroll(folder, height)
+			local frame = instanceNew("ScrollingFrame")
+			frame.BackgroundTransparency = 1
+			frame.BorderSizePixel = 0
+			frame.Size = UDim2.new(1, -5, 0, height)
+			frame.ScrollBarThickness = 4
+			frame.ScrollingDirection = Enum.ScrollingDirection.Y
+			frame.Parent = folder.Box
+			return frame
+		end
+		v3814("Token sources • eligible bees", viewer)
+		local summary = scroll(viewer, 150)
+		v3814("Total / Regular / ★ Gifted", list)
+		local details = scroll(list, 360)
+		t5.ToggleFolder(viewer, true)
+		t5.ToggleFolder(list, true)
+		local expanded, bees = {}, {}
+		local function row(parent, text, y, button)
+			local line = (button and t7.button or t7.label):Clone()
+			line.Size = UDim2.new(1, -12, 0, 24)
+			line.Position = UDim2.fromOffset(4, y)
+			line.Text = text
+			line.TextSize = 12
+			line.Parent = parent
+			return line
+		end
+		local function drawList()
+			details:ClearAllChildren()
+			local y = 3
+			for _, name in ipairs(sorted(bees)) do
+				local bee = bees[name]
+				bee.top = y
+				local button = row(details, (expanded[name] and "▼ " or "▶ ") .. name .. " Bee   " ..
+					bee.count .. " / " .. (bee.count - bee.gifted), y, true)
+				button.TextXAlignment = Enum.TextXAlignment.Left
+				local badge = row(button, "★ " .. bee.gifted, 3)
+				badge.Size = UDim2.fromOffset(40, 18)
+				badge.Position = UDim2.new(1, -44, 0, 3)
+				badge.TextXAlignment = Enum.TextXAlignment.Center
+				if bee.gifted > 0 then outline(badge) badge.TextColor3 = gold end
+				button.Activated:Connect(function()
+					expanded[name] = not expanded[name]
+					drawList()
+				end)
+				y += 28
+				if expanded[name] then
+					if #bee.rows == 0 then row(details, "   No listed tokens", y) y += 24 end
+					for _, text in ipairs(bee.rows) do
+						row(details, "   " .. text, y)
+						y += 24
+					end
+				end
+			end
+			details.CanvasSize = UDim2.fromOffset(0, y)
+		end
+		local last
+		local function refresh()
+			local hive = u60(ClientStatCache.Get, nil, "Honeycomb")
+			if not hive then return false end
+			local cells, signature, gifted = {}, {}, 0
+			for x = 1, 5 do
+				local col = hive["x" .. x]
+				for y = 1, 10 do
+					local cell = col and col["y" .. y]
+					if cell and cell.Type and t11.BeeTypes[cell.Type] then
+						local star = table.find(cell.Traits or {}, "Gifted") ~= nil
+						if star then gifted += 1 end
+						table.insert(cells, {name = cell.Type, gifted = star, x = x, y = y})
+						table.insert(signature, x .. ":" .. y .. cell.Type .. tostring(star))
+					end
+				end
+			end
+			local key = table.concat(signature, "|")
+			if key == last then return true end
+			local totals
+			bees, totals = summarize(cells)
+			board:ClearAllChildren()
+			for _, cell in ipairs(cells) do
+				local def = t11.BeeTypes[cell.name]
+				local face = instanceNew("ImageButton")
+				face.Size = UDim2.fromOffset(26, 26)
+				face.Position = UDim2.new(0.5, (cell.x - 3) * 32 - 13 + (cell.y % 2) * 14 - 7, 0, (10 - cell.y) * 30 + 2)
+				face.BackgroundColor3 = def.RarityColor3
+				face.Image = def.FaceOutline or ""
+				face.BorderSizePixel = 0
+				if not def.PrecoloredFace then
+					face.ImageColor3 = def.ColorType == "Red" and Color3.fromRGB(234,75,71)
+						or def.ColorType == "Blue" and Color3.fromRGB(91,159,237) or Color3.fromRGB(27,42,53)
+				end
+				if cell.gifted then outline(face) end
+				face.Parent = board
+				face.Activated:Connect(function()
+					expanded[cell.name] = true
+					drawList()
+					if not list.Open then t5.ToggleFolder(list, true) end
+					details.CanvasPosition = Vector2.new(0, bees[cell.name].top)
+				end)
+			end
+			summary:ClearAllChildren()
+			local keys = sorted(totals)
+			for i, token in ipairs(keys) do row(summary, token .. " ×" .. totals[token], (i - 1) * 24) end
+			summary.CanvasSize = UDim2.fromOffset(0, #keys * 24)
+			drawList()
+			status.Text = #cells .. " bees   •   ★ " .. gifted .. " gifted"
+			last = key
+			return true
+		end
+		local elapsed, reading = 2, false
+		t10:Add("hiveViewer", RunService.Heartbeat:Connect(function(dt)
+			if reading or not t12 or not tab.Parent.Parent or not (viewer.Open or list.Open) then return end
+			elapsed += dt
+			if elapsed < 2 then return end
+			elapsed, reading = 0, true
+			local ok, err = pcall(refresh)
+			reading = false
+			if not ok or not err then
+				last = nil
+				board:ClearAllChildren()
+				summary:ClearAllChildren()
+				details:ClearAllChildren()
+				status.Text = "Hive unavailable"
+				if not ok then warn(err) end
+			end
+		end))
+	end
 
 	local Farming, v4527 = v3815("Farming", "rbxassetid://10723407389", true)
 	local puffshrooms = t12.puffshrooms

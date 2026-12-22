@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Atlas 1.2 adds recipe branches in Equipment Goals and a Hive tab with
+  gifted counts, expandable bee rows and shared token source totals.
+
 ### Changed
 
 - Atlas 1.2 Blender runs with Autofarm off. Select recipes from a list and

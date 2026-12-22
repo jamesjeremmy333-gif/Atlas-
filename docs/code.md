@@ -115,3 +115,15 @@ on script reload. It samples the local cache once per second, even while
 the tab is hidden. It uses numeric increases in Totals.EggsReceived when
 available, otherwise positive inventory deltas. An item spent between
 two snapshots may be missed without a cumulative counter.
+
+### Atlas 1.2 Hive and Goals
+
+Equipment Goals connects nested ingredients with lines. Hive reads Honeycomb
+every two seconds while visible. Select a face to open its bee type.
+Gold outlines mark gifted bees. The list shows total, regular and gifted counts.
+A star on a token row means only gifted bees contribute.
+
+Token totals count eligible bees, once per token per bee. They do not measure
+drops. The viewer reads ability definitions and falls back to a built-in list
+that may lag game updates. CD shows a numeric cooldown in seconds when supplied.
+A dash means unknown. It is not a live countdown.
