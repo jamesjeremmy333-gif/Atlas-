@@ -83,3 +83,20 @@ In Toys > Hive, Auto Level Up Hive uses Treats up to Target Level.
 Lowest Level First sorts by level before the usual bee priorities.
 A partial supply can be used when auto-buy is off or the full purchase is too expensive.
 Treat estimates use level thresholds and ignore progress within a level.
+
+### Goals in Atlas 1.2
+
+Select the item header in Equipment Goals or Craft Calculator to open the
+catalog. Both panels remember the selection in the current preset. The
+calculator accepts whole amounts from 1 to 2147483647. Equipment prices
+come from ItemPackages.GetCost and recipes from BlenderRecipes. Amount
+multiplies one current price, without predicting future price changes.
+
+Required compares the direct cost with inventory. Base Materials Required
+uses existing intermediate items once, then expands the shortfall and sums
+shared ingredients. The two sections are alternative views, not additive.
+Each heading counts fully stocked ingredient types. This is a materials
+estimate only. It does not check shop access or place orders.
+
+The timer follows the active Blender batch, including offline progress.
+Icons use EggTypes or a shop preview, with initials as a fallback.

@@ -539,6 +539,7 @@ do
 
 				t11.CanPurchase = canPurchase
 				t12 = {
+					goals = {equipment = "Petal Wand", recipe = "BlueExtract", amount = 1},
 					vars = {
 						movement = "Walk",
 						cannon = false,
@@ -64758,6 +64759,398 @@ do
 			end
 		end)
 		t5.ToggleFolder(server, true)
+	end
+
+	do
+		local groups = {
+			{"Tools", "Collector", "Petal Wand", "Dark Scythe", "Tide Popper", "Gummyballer"},
+			{"Bags", "Accessory", "Coconut Canister"},
+			{"Planters", "Eggs", "PlentyPlanter", "PetalPlanter", "HydroponicPlanter", "Heat-TreatedPlanter",
+				"PesticidePlanter", "TackyPlanter", "Red ClayPlanter", "Blue ClayPlanter", "CandyPlanter", "PlasticPlanter"},
+			{"Belts", "Accessory", "Coconut Belt", "Petal Belt", "Honeycomb Belt"},
+			{"Masks", "Accessory", "Gummy Mask", "Diamond Mask", "Demon Mask"},
+			{"Boots", "Accessory", "Gummy Boots", "Coconut Clogs"},
+			{"Guards", "Accessory", "Cobalt Guard", "Crimson Guard"},
+			{"Items", "Blender", table.unpack(t3.blender.names)}
+		}
+		local categories = {}
+		for _, group in ipairs(groups) do
+			for i = 3, #group do categories[group[i]] = group[2] end
+		end
+
+		local function calculate(costs, amount, stock, recipe)
+			local direct, base, remaining, path = {}, {}, {}, {}
+			local function expand(parts, count, depth)
+				assert(depth <= 20 and parts[1], "Missing recipe")
+				for _, part in ipairs(parts) do
+					local key = part.Category == "Honey" and "Honey" or part.Type
+					local need = part.Amount * count
+					assert(key and need > 0 and need < math.huge and not path[key], "Invalid ingredient")
+					if depth == 0 then direct[key] = (direct[key] or 0) + need end
+					local sub = recipe(key)
+					if sub then
+						-- Reserve each intermediate once across all branches.
+						local have = remaining[key] or stock(key)
+						remaining[key] = math.max(0, have - need)
+						if need > have then
+							path[key] = true
+							expand(sub, need - have, depth + 1)
+							path[key] = nil
+						end
+					else
+						base[key] = (base[key] or 0) + need
+					end
+				end
+			end
+			expand(costs, amount, 0)
+			return direct, base
+		end
+
+		local recipes = {}
+		local function ingredients(key)
+			if categories[key] ~= "Blender" and not (t11.BlenderRecipes and t11.BlenderRecipes[key]) then return nil end
+			if not recipes[key] then
+				local def = u60(t11.GetBlenderRecipe, key) or t11.BlenderRecipes[key]
+				assert(def and def.Ingredients, "Recipe unavailable")
+				recipes[key] = def.Ingredients
+			end
+			return recipes[key]
+		end
+		local function requirements(key, amount, stats)
+			local category = categories[key]
+			local costs
+			if category == "Blender" then
+				costs = ingredients(key)
+			else
+				local package = {Category = category, Type = key}
+				if category == "Eggs" then package.Amount = 1 end
+				costs = u60(t11.ItemPackages.GetCost, package, stats)
+				if costs and costs.Category then costs = {costs} end
+			end
+			local function stock(name)
+				if name == "Honey" then return LocalPlayer.CoreStats.Honey.Value end
+				return stats.Eggs[name] or 0
+			end
+			local direct, base = calculate(costs, amount, stock, ingredients)
+			local lines = {}
+			local function section(title, needs)
+				local names, ready = {}, 0
+				for name, need in pairs(needs) do
+					table.insert(names, name)
+					if stock(name) >= need then ready += 1 end
+				end
+				if #names > 0 then title ..= "   " .. ready .. "/" .. #names end
+				table.sort(names)
+				table.insert(lines, {title = title})
+				for _, name in ipairs(names) do
+					table.insert(lines, {key = name, have = stock(name), need = needs[name]})
+				end
+				if #names == 0 then table.insert(lines, {title = "All ingredients available"}) end
+			end
+			section("Required", direct)
+			section("Base Materials Required", base)
+			return lines
+		end
+
+		local function display(key)
+			local info = t11.EggTypes[key]
+			if info and info.DisplayName then return info.DisplayName end
+			if key == "PlentyPlanter" then return "The Planter of Plenty" end
+			return (key:gsub("(%l)(%u)", "%1 %2"))
+		end
+		local function label(parent, text, x, y, width, h)
+			local l = t7.label:Clone()
+			l.Position = UDim2.fromOffset(x, y)
+			l.Size = UDim2.new(1, -width, 0, h)
+			l.Text = text
+			l.TextSize = 12
+			l.TextTruncate = Enum.TextTruncate.AtEnd
+			l.Parent = parent
+			return l
+		end
+		-- Fallback textures from main.lua (planterImages).
+		local planterIcons = {
+			["PlentyPlanter"] = "rbxassetid://8310373847",
+			["PetalPlanter"] = "rbxassetid://8284657454",
+			["HydroponicPlanter"] = "rbxassetid://8284655951",
+			["Heat-TreatedPlanter"] = "rbxassetid://8284652694",
+			["PesticidePlanter"] = "rbxassetid://8284650236",
+			["TackyPlanter"] = "rbxassetid://8284648621",
+			["Red ClayPlanter"] = "rbxassetid://8284644329",
+			["Blue ClayPlanter"] = "rbxassetid://8284645953",
+			["CandyPlanter"] = "rbxassetid://8284643507",
+			["PlasticPlanter"] = "rbxassetid://8284642158",
+		}
+		local function icon(parent, key, x, y, size)
+			local info = t11.EggTypes[key]
+			local decal = ReplicatedStorage.EggTypes:FindFirstChild(key .. "Icon")
+			local id = decal and decal:IsA("Decal") and decal.Texture or info and info.Icon or planterIcons[key]
+			if key == "Honey" then id = "rbxassetid://1472135114" end
+			local function place(view)
+				view.Size = UDim2.fromOffset(size, size)
+				view.Position = UDim2.fromOffset(x, y)
+				view.BackgroundTransparency = 1
+				view.Parent = parent
+			end
+			if id and tostring(id):match("%d+") then
+				local image = instanceNew("ImageLabel")
+				image.Image = "rbxassetid://" .. tostring(id):match("%d+")
+				image.ScaleType = Enum.ScaleType.Fit
+				place(image)
+				return
+			end
+			-- Shop equipment may only have a 3D display model.
+			local shops = workspace:FindFirstChild("Shops")
+			if shops and categories[key] then
+				for _, shop in ipairs(shops:GetChildren()) do
+					local items = shop:FindFirstChild("Items")
+					local source = items and (items:FindFirstChild(key) or items:FindFirstChild(display(key)))
+					if source and source.Archivable and (source:IsA("BasePart") or source:IsA("Model")) then
+						local model = instanceNew("Model")
+						local copy = source:Clone()
+						for _, child in ipairs(copy:GetDescendants()) do
+							if child:IsA("LuaSourceContainer") then child:Destroy() end
+						end
+						copy.Parent = model
+						if model:FindFirstChildWhichIsA("BasePart", true) then
+							local pivot, bounds = model:GetBoundingBox()
+							local viewport = instanceNew("ViewportFrame")
+							local camera = instanceNew("Camera")
+							camera.FieldOfView = 35
+							camera.CFrame = CFrame.lookAt(pivot.Position + pivot.LookVector * bounds.Magnitude * 1.7, pivot.Position)
+							camera.Parent = viewport
+							viewport.CurrentCamera = camera
+							model.Parent = viewport
+							place(viewport)
+							return
+						end
+						model:Destroy()
+					end
+				end
+			end
+			local mark = label(parent, key:sub(1, 1), x, y, 0, size)
+			mark.Size = UDim2.fromOffset(size, size)
+			mark.TextXAlignment = Enum.TextXAlignment.Center
+			mark.BackgroundColor3 = color35
+			mark.BackgroundTransparency = 0.3
+		end
+
+		local tab, second = v3815("Goals", "rbxassetid://10709781824", true)
+		local function panel(title, field, default, calculator)
+			local folder = v3816(title, tab, calculator and second or nil)
+			local timer = not calculator and v3814("Blender: --", folder)
+			local header = t7.button:Clone()
+			header.Size = UDim2.new(1, -4, 0, 36)
+			header.Text = ""
+			header.Parent = folder.Box
+			local thumb = instanceNew("Frame")
+			thumb.Size = UDim2.fromOffset(36, 36)
+			thumb.BackgroundTransparency = 1
+			thumb.Parent = header
+			local name = label(header, "", 38, 0, 64, 36)
+			local arrow = label(header, "▼", 0, 0, 0, 36)
+			arrow.Size = UDim2.fromOffset(20, 36)
+			arrow.Position = UDim2.new(1, -21, 0, 0)
+			local number
+			local function save()
+				local ok = pcall(function()
+					writefile("atlas1/" .. u62 .. ".json", HttpService:JSONEncode(t12))
+				end)
+				if not ok then warn("Goals: preset save failed") end
+			end
+			local dirty = true
+			if calculator then
+				local bar = instanceNew("Frame")
+				bar.BackgroundTransparency = 1
+				bar.Size = UDim2.new(1, -4, 0, 26)
+				bar.Parent = folder.Box
+				label(bar, "Amount", 4, 0, 140, 26)
+				number = instanceNew("TextBox")
+				number.Size = UDim2.fromOffset(72, 24)
+				number.Position = UDim2.new(1, -102, 0, 0)
+				number.BackgroundTransparency = 0.65
+				number.BackgroundColor3 = color35
+				number.TextColor3 = Color3.new(1, 1, 1)
+				number.Font = Enum.Font.GothamBold
+				number.TextSize = 13
+				number.BorderSizePixel = 0
+				number.Parent = bar
+				local function change(n)
+					if n and n % 1 == 0 and n >= 1 and n <= 2147483647 then
+						t12.goals.amount = n
+						dirty = true
+						save()
+					end
+					number.Text = tostring(t12.goals.amount)
+				end
+				number.FocusLost:Connect(function() change(tonumber(number.Text)) end)
+				for _, step in ipairs({-1, 1}) do
+					local b = t7.button:Clone()
+					b.Text = step == 1 and "+" or "-"
+					b.Size = UDim2.fromOffset(26, 24)
+					b.Position = UDim2.new(1, step == 1 and -26 or -132, 0, 0)
+					b.Parent = bar
+					b.Activated:Connect(function() change(t12.goals.amount + step) end)
+				end
+			end
+			local function scroll()
+				local view = instanceNew("ScrollingFrame")
+				view.BackgroundTransparency = 1
+				view.BorderSizePixel = 0
+				view.Size = UDim2.new(1, -4, 0, 218)
+				view.CanvasSize = UDim2.new()
+				view.ScrollingDirection = Enum.ScrollingDirection.Y
+				view.ScrollBarThickness = 4
+				view.Parent = folder.Box
+				return view
+			end
+			local body, picker = scroll(), scroll()
+			picker.Visible = false
+			local tiles, rows = {}, {}
+			local function toggle()
+				picker.Visible = not picker.Visible
+				body.Visible = not picker.Visible
+				arrow.Text = picker.Visible and "▲" or "▼"
+				if not picker.Visible or next(tiles) then return end
+				local y = 0
+				local columns = math.clamp(math.floor(picker.AbsoluteSize.X / 78), 2, 4)
+				for _, group in ipairs(groups) do
+					label(picker, string.upper(group[1]), 2, y, 8, 23).TextColor3 = Color3.fromRGB(175, 182, 198)
+					y += 23
+					for i = 3, #group do
+						local key = group[i]
+						local tile = t7.button:Clone()
+						tile.Size = UDim2.new(1 / columns, -6, 0, 66)
+						tile.Position = UDim2.new((i - 3) % columns / columns, 0, 0, y + math.floor((i - 3) / columns) * 70)
+						tile.Text = ""
+						tile.BackgroundTransparency = key == t12.goals[field] and 0.1 or 0.75
+						tile.Parent = picker
+						tiles[key] = tile
+						local holder = instanceNew("Frame")
+						holder.Size = UDim2.fromOffset(30, 30)
+						holder.Position = UDim2.new(0.5, -15, 0, 2)
+						holder.BackgroundTransparency = 1
+						holder.Parent = tile
+						local caption = label(tile, display(key), 2, 32, 4, 32)
+						caption.TextXAlignment = Enum.TextXAlignment.Center
+						caption.TextWrapped = true
+						caption.TextSize = 11
+						tile.Activated:Connect(function()
+							t12.goals[field] = key
+							dirty = true
+							body.CanvasPosition = Vector2.zero
+							toggle()
+							save()
+						end)
+						icon(holder, key, 0, 0, 30)
+					end
+					y += math.ceil((#group - 2) / columns) * 70
+				end
+				picker.CanvasSize = UDim2.fromOffset(0, y)
+			end
+			header.Activated:Connect(toggle)
+			local function render(lines)
+				local y = 0
+				for i, line in ipairs(lines) do
+					local row = rows[i]
+					if not row or row.key ~= line.key then
+						if row then row.box:Destroy() end
+						row = {box = instanceNew("Frame"), key = line.key}
+						rows[i] = row
+						row.box.BackgroundTransparency = 1
+						row.box.Parent = body
+						row.title = label(row.box, "", line.key and 32 or 2, 0, line.key and 36 or 6, 21)
+						if line.key then
+							icon(row.box, line.key, 1, 6, 26)
+							row.detail = label(row.box, "", 32, 19, 36, 17)
+							row.detail.TextSize = 11
+							row.fill = instanceNew("Frame")
+							row.fill.BorderSizePixel = 0
+							row.fill.Position = UDim2.fromOffset(0, 38)
+							row.fill.Parent = row.box
+						end
+					end
+					local h = line.key and 44 or 25
+					row.box.Position = UDim2.fromOffset(0, y)
+					row.box.Size = UDim2.new(1, -7, 0, h)
+					y += h
+					if line.key then
+						local missing = math.max(0, line.need - line.have)
+						local tint = missing == 0 and Color3.fromRGB(94, 216, 155) or Color3.fromRGB(255, 116, 107)
+						row.title.Text = display(line.key)
+						row.detail.Text = v48(line.have) .. " / " .. v48(line.need) .. (missing == 0 and "   Ready" or "   Missing " .. v48(missing))
+						row.detail.TextColor3 = tint
+						row.fill.BackgroundColor3 = tint
+						row.fill.Size = UDim2.new(math.clamp(line.have / line.need, 0, 1), 0, 0, 2)
+					else
+						row.title.Text = line.title
+					end
+				end
+				for i = #rows, #lines + 1, -1 do rows[i].box:Destroy() rows[i] = nil end
+				body.CanvasSize = UDim2.fromOffset(0, y)
+			end
+			local lastKey, lastAmount, nextRead
+			local function update(stats)
+				local cfg = t12.goals
+				if not categories[cfg[field]] then cfg[field] = default end
+				if type(cfg.amount) ~= "number" or cfg.amount % 1 ~= 0 or cfg.amount < 1 or cfg.amount > 2147483647 then cfg.amount = 1 end
+				local key = cfg[field]
+				local amount = calculator and cfg.amount or 1
+				if key ~= lastKey then
+					thumb:ClearAllChildren()
+					icon(thumb, key, 3, 3, 30)
+					name.Text = display(key)
+					for item, tile in pairs(tiles) do tile.BackgroundTransparency = item == key and 0.1 or 0.75 end
+				end
+				if number and not number:IsFocused() then number.Text = tostring(amount) end
+				if not stats or not stats.Eggs then
+					dirty, nextRead = false, 0
+					render({{title = "Inventory unavailable"}})
+					if timer then timer.Text = "Blender: --" end
+					return
+				end
+				if timer then
+					local job = stats.BlenderState
+					timer.Text = "Blender: idle"
+					if job then
+						local ok, done, left = pcall(t3.blender.progress, stats, job)
+						timer.Text = ok and done and string.format("%s %d/%d  %02d:%02d:%02d", display(job.Recipe), done, job.Count,
+							left // 3600, left // 60 % 60, left % 60) or "Blender: timer unavailable"
+					end
+				end
+				if not dirty and key == lastKey and amount == lastAmount and os.clock() < nextRead then return end
+				lastKey, lastAmount, nextRead, dirty = key, amount, os.clock() + 2, false
+				local ok, lines = pcall(requirements, key, amount, stats)
+				if t12 and t12.goals[field] == key and (not calculator or t12.goals.amount == amount) then
+					render(ok and lines or {{title = "Recipe or cost unavailable"}})
+				end
+			end
+			name.Text = display(categories[t12.goals[field]] and t12.goals[field] or default)
+			if number then number.Text = tostring(t12.goals.amount) end
+			t5.ToggleFolder(folder, true)
+			return {folder = folder, update = update, dirty = function() return dirty end}
+		end
+		local goals = panel("Equipment Goals", "equipment", "Petal Wand", false)
+		local craft = panel("Craft Calculator", "recipe", "BlueExtract", true)
+		local elapsed, busy = 1, false
+		t10:Add("goalsRefresh", RunService.Heartbeat:Connect(function(dt)
+			if busy or not t12 or not tab.Parent.Parent or not (goals.folder.Open or craft.folder.Open) then return end
+			elapsed += dt
+			if elapsed < 0 then return end
+			if elapsed < 1 and not (goals.folder.Open and goals.dirty() or craft.folder.Open and craft.dirty()) then return end
+			elapsed, busy = 0, true
+			local ok, data = pcall(u60, ClientStatCache.Get)
+			for _, view in ipairs({goals, craft}) do
+				if view.folder.Open and t12 then
+					local success, err = pcall(view.update, ok and data or nil)
+					if not success then
+						elapsed = -1
+						warn(err)
+					end
+				end
+			end
+			busy = false
+		end))
 	end
 
 	local farming = {}
