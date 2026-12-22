@@ -122,9 +122,20 @@ two snapshots may be missed without a cumulative counter.
 Equipment Goals connects nested ingredients with lines. Hive reads Honeycomb
 every two seconds while visible. The board keeps all 50 slots in five
 staggered columns. Only changed slots redraw. Select a face to open its bee type.
-Gold outlines mark gifted bees. The list shows total, regular and gifted counts.
-A star on a token row means only gifted bees contribute. The summary
-lists tokens by source count, highest first. Ties sort by name.
+Hive Composition lists types by count. Grey counts are regular bees and
+gold counts are gifted bees. Select a type to outline matching cells in
+blue. Select it again to close. Gold inner edges still mark gifted cells.
+
+The card groups bees with the same level, speed and attack. Atlas uses
+numeric cell stats when available. It can also read a level table or
+apply an explicit increment to a level-one value. These fields depend
+on the client and have only been tested with mock data. Missing values
+show a dash. Base values appear separately when available. The
+[Fandom page](https://bee-swarm-simulator.fandom.com/wiki/Bees) returned
+HTTP 403, so no level formulas from it have been verified.
+
+Token rows show counts for the selected type and the full hive.
+Stars mark gifted-only abilities.
 
 Token totals count eligible bees, once per token per bee. They do not measure
 drops. The viewer reads ability definitions and falls back to a built-in list

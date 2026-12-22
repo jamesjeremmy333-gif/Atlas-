@@ -10,6 +10,10 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Atlas 1.2 adds portraits and linked hive highlights to Hive Composition.
+  Each type shows level groups, available stats and token counts for that
+  type and the whole hive. This replaces the separate token list.
+
 - Atlas 1.2 shows a staggered honeycomb, aligned bee counts and ranked token
   sources. Goals has wrapped hints and item cards for 53 materials. Session
   Info uses alternating row colors.

@@ -65510,10 +65510,36 @@ do
 			read(def.GiftedAbilities, true)
 			return tokens
 		end
+		local function stat(cell, key, level)
+			local def = t11.BeeTypes[cell.Type]
+			local stats = type(cell.Stats) == "table" and cell.Stats or cell
+			local value = stats[key]
+			if key == "Movespeed" then value = value or stats.MoveSpeed end
+			if type(value) == "number" then return value end
+			local base = type(def.Stats) == "table" and def.Stats or def
+			value = base[key]
+			if key == "Movespeed" then value = value or base.MoveSpeed end
+			if level > 0 then
+				if type(value) == "table" then return tonumber(value[level]) end
+				local step = base[key .. "PerLevel"] or (key == "Movespeed" and base.MoveSpeedPerLevel)
+				if type(value) == "number" and (level == 1 or type(step) == "number") then
+					return value + (level - 1) * (step or 0)
+				end
+			end
+		end
+		local function formatStat(value)
+			if not value then return "—" end
+			return tostring(math.round(value * 100) / 100)
+		end
 		local function summarize(cells)
 			local bees, totals = {}, {}
 			for _, cell in ipairs(cells) do
-				local bee = bees[cell.name] or {count = 0, gifted = 0, rows = {}}
+				local bee = bees[cell.name] or {count = 0, gifted = 0, rows = {}, levels = {}}
+				local key = string.format("%03d/%s/%s", cell.level, cell.speed, cell.attack)
+				local group = bee.levels[key] or {level = cell.level, count = 0, speed = cell.speed, attack = cell.attack}
+				group.count += 1
+				bee.levels[key] = group
+				if cell.speed == "—" or cell.attack == "—" then bee.missing = true end
 				bee.count += 1
 				if cell.gifted then bee.gifted += 1 end
 				bees[cell.name] = bee
@@ -65535,7 +65561,7 @@ do
 
 		local tab, right = v3815("Hive", "rbxassetid://10723415903", true)
 		local viewer = v3816("Hive Viewer", tab)
-		local list = v3816("Bee List", tab, right)
+		local list = v3816("Hive Composition", tab, right)
 		local status = v3814("Reading hive...", viewer)
 		local gold = Color3.fromRGB(238, 199, 102)
 		local muted = Color3.fromRGB(178, 191, 209)
@@ -65580,63 +65606,105 @@ do
 			line.Parent = parent
 			return line
 		end
-		local function columns(parent, total, regular, gifted)
-			caption(parent, total, -110, 30, true)
-			caption(parent, regular, -80, 44, true).TextColor3 = muted
-			local badge = caption(parent, gifted, -36, 32, true)
-			badge.TextColor3 = gifted == 0 and muted or gold
-			if type(gifted) == "number" and gifted > 0 then
-				badge.Size = UDim2.fromOffset(30, 20)
-				badge.Position = UDim2.new(1, -35, 0.5, -10)
-				instanceNew("UICorner").Parent = badge
-				local stroke = instanceNew("UIStroke")
-				stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-				stroke.Color = gold
-				stroke.Transparency = 0.25
-				stroke.Parent = badge
-			end
-		end
-		v3814("Token sources  •  eligible bees", viewer).TextColor3 = muted
-		local summary = scroll(viewer, 148)
-		local header = v3814("  Bee", list)
-		header.Size = UDim2.new(1, -13, 0, 22)
-		header.TextColor3 = muted
-		columns(header, "All", "Normal", "★")
 		local details = scroll(list, 350)
 		t5.ToggleFolder(viewer, true)
 		t5.ToggleFolder(list, true)
-		local expanded, bees = {}, {}
+		local slots, bees, totals = {}, {}, {}
+		local selected
+		local accent = Color3.fromRGB(112, 205, 235)
+		local function badge(button, count, x, gifted)
+			local label = caption(button, "×" .. count, x, 36, true)
+			label.Size = UDim2.fromOffset(36, 21)
+			label.Position = UDim2.new(1, x, 0.5, -10)
+			label.BackgroundColor3 = Color3.fromRGB(18, 22, 29)
+			label.BackgroundTransparency = 0.26
+			label.TextColor3 = gifted and gold or muted
+			instanceNew("UICorner").Parent = label
+			if gifted then
+				local stroke = instanceNew("UIStroke")
+				stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				stroke.Color = gold
+				stroke.Transparency = 0.4
+				stroke.Parent = label
+			end
+		end
 		local function drawList()
 			details:ClearAllChildren()
+			for _, slot in ipairs(slots) do
+				slot.ring.Visible = selected ~= nil and slot.name == selected
+			end
 			local y = 2
-			for _, name in ipairs(sorted(bees)) do
+			local function statLine(first, second, third, fourth, heading)
+				local line = row(details, y, 23)
+				line.BackgroundTransparency = heading and 0.78 or 0.94
+				local title = caption(line, first, 10, -153)
+				if heading then title.TextColor3 = muted end
+				caption(line, second, -141, 46, true)
+				caption(line, third, -95, 44, true).TextColor3 = muted
+				caption(line, fourth, -51, 48, true).TextColor3 = muted
+				y += 24
+				return title
+			end
+			local names = sorted(bees)
+			table.sort(names, function(a, b)
+				if bees[a].count == bees[b].count then return a < b end
+				return bees[a].count > bees[b].count
+			end)
+			for _, name in ipairs(names) do
 				local bee = bees[name]
+				local def = t11.BeeTypes[name]
 				bee.top = y
-				local button = row(details, y, 32, true)
-				button.BackgroundTransparency = expanded[name] and 0.24 or 0.69
-				local title = caption(button, (expanded[name] and "▼  " or "▶  ") .. name .. " Bee", 7, -118)
+				local button = row(details, y, 40, true)
+				button.BackgroundTransparency = selected == name and 0.35 or 0.82
+				local portrait = instanceNew("ImageLabel")
+				portrait.Image = def.FaceOutline or ""
+				portrait.Size = UDim2.fromOffset(28, 28)
+				portrait.Position = UDim2.fromOffset(7, 6)
+				portrait.BackgroundColor3 = Color3.fromRGB(19, 22, 28)
+				portrait.BorderSizePixel = 0
+				local corner = instanceNew("UICorner")
+				corner.CornerRadius = UDim.new(1, 0)
+				corner.Parent = portrait
+				portrait.Parent = button
+				local title = caption(button, name .. " Bee", 43, -134)
 				title.TextSize = 12
-				columns(button, bee.count, bee.count - bee.gifted, bee.gifted)
+				local regular = bee.count - bee.gifted
+				if regular > 0 then badge(button, regular, bee.gifted > 0 and -85 or -43, false) end
+				if bee.gifted > 0 then badge(button, bee.gifted, -43, true) end
 				button.Activated:Connect(function()
-					expanded[name] = not expanded[name]
+					if selected == name then selected = nil else selected = name end
 					drawList()
-				end)
-				y += 34
-				if expanded[name] then
-					if #bee.rows == 0 then
-						caption(row(details, y, 24), "No listed tokens", 16, -20).TextColor3 = muted
-						y += 24
+					if selected then
+						if not viewer.Open then t5.ToggleFolder(viewer, true) end
+						details.CanvasPosition = Vector2.new(0, bee.top)
 					end
-					for _, token in ipairs(bee.rows) do
-						local line = row(details, y, 25)
-						line.BackgroundTransparency = 0.89
-						local label = caption(line, (token.special and "★ " or "") .. token.name, 14, -115)
-						if token.special then label.TextColor3 = gold end
-						caption(line, "×" .. token.count, -96, 32, true)
-						caption(line, "CD " .. token.cd, -64, 62, true).TextColor3 = muted
-						y += 26
+				end)
+				y += 44
+				if selected == name then
+					statLine("Level", "Bees", "Speed", "Attack", true)
+					if bee.missing then
+						local base = {Type = name}
+						local speed, attack = stat(base, "Movespeed", 1), stat(base, "Attack", 1)
+						if speed or attack then statLine("Base", "", formatStat(speed), formatStat(attack)) end
+					end
+					for _, key in ipairs(sorted(bee.levels)) do
+						local group = bee.levels[key]
+						local level = group.level
+						statLine(level > 0 and "Lv. " .. level or "—", "×" .. group.count, group.speed, group.attack)
 					end
 					y += 4
+					if #bee.rows == 0 then
+						caption(row(details, y, 24), "No listed tokens", 10, -20).TextColor3 = muted
+						y += 24
+					else
+						statLine("Tokens", "Type", "Hive", "CD", true)
+						for _, token in ipairs(bee.rows) do
+							local title = statLine((token.special and "★ " or "") .. token.name,
+								"×" .. token.count, "×" .. totals[token.name], token.cd)
+							if token.special then title.TextColor3 = gold end
+						end
+					end
+					y += 6
 				end
 			end
 			details.CanvasSize = UDim2.fromOffset(0, y)
@@ -65658,7 +65726,6 @@ do
 			end
 			return panels
 		end
-		local slots = {}
 		local empty = Color3.fromRGB(61, 55, 40)
 		local function buildBoard()
 			for x = 1, 5 do
@@ -65667,7 +65734,13 @@ do
 					tile.BackgroundTransparency = 1
 					tile.Size = UDim2.fromOffset(30, 26)
 					tile.Position = UDim2.new(0.5, (x - 3) * 24 - 15, 0, 8 + (10 - y) * 28 + (x % 2) * 14)
-					local slot = {panels = hex(tile, 15, empty), tile = tile}
+					local ring = instanceNew("Frame")
+					ring.BackgroundTransparency = 1
+					ring.Size = UDim2.fromScale(1, 1)
+					ring.Visible = false
+					hex(ring, 16.4, accent)
+					ring.Parent = tile
+					local slot = {panels = hex(tile, 15, empty), tile = tile, ring = ring}
 					slots[(x - 1) * 10 + y] = slot
 					tile.Parent = board
 				end
@@ -65702,7 +65775,7 @@ do
 				end
 				face.Parent = content
 				face.Activated:Connect(function()
-					expanded[name] = true
+					selected = name
 					drawList()
 					if not list.Open then t5.ToggleFolder(list, true) end
 					details.CanvasPosition = Vector2.new(0, bees[name].top)
@@ -65724,32 +65797,23 @@ do
 					if cell and cell.Type and t11.BeeTypes[cell.Type] then
 						local star = table.find(cell.Traits or {}, "Gifted") ~= nil
 						if star then gifted += 1 end
-						table.insert(cells, {name = cell.Type, gifted = star, x = x, y = y})
-						table.insert(signature, x .. ":" .. y .. cell.Type .. tostring(star))
+						local level = tonumber(cell.Lvl) or 0
+						local speed = formatStat(stat(cell, "Movespeed", level))
+						local attack = formatStat(stat(cell, "Attack", level))
+						table.insert(cells, {name = cell.Type, gifted = star, x = x, y = y,
+							level = level, speed = speed, attack = attack})
+						table.insert(signature, table.concat({x, y, cell.Type, tostring(star), level, speed, attack}, ":"))
 					end
 				end
 			end
 			local key = table.concat(signature, "|")
 			if key == last then return true end
-			local totals
 			bees, totals = summarize(cells)
 			if #slots == 0 then buildBoard() end
 			local occupied = {}
 			for _, cell in ipairs(cells) do occupied[(cell.x - 1) * 10 + cell.y] = cell end
 			for index, slot in ipairs(slots) do paint(slot, occupied[index]) end
-			summary:ClearAllChildren()
-			local keys = sorted(totals)
-			table.sort(keys, function(a, b)
-				if totals[a] == totals[b] then return a < b end
-				return totals[a] > totals[b]
-			end)
-			for i, token in ipairs(keys) do
-				local line = row(summary, (i - 1) * 25, 24)
-				line.BackgroundTransparency = i % 2 == 0 and 0.87 or 1
-				caption(line, token, 8, -56).TextSize = 12
-				caption(line, "×" .. totals[token], -44, 40, true).TextColor3 = muted
-			end
-			summary.CanvasSize = UDim2.fromOffset(0, #keys * 25)
+			if not bees[selected] then selected = nil end
 			drawList()
 			status.Text = #cells .. " bees   •   ★ " .. gifted .. " gifted"
 			last = key
@@ -65766,7 +65830,7 @@ do
 			if not ok or not err then
 				last = nil
 				for _, slot in ipairs(slots) do paint(slot, nil) end
-				summary:ClearAllChildren()
+				for _, slot in ipairs(slots) do slot.ring.Visible = false end
 				details:ClearAllChildren()
 				status.Text = "Hive unavailable"
 				if not ok then warn(err) end
