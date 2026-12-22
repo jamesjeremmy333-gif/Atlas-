@@ -61316,7 +61316,7 @@ do
 					k.Open = false
 					k.Box.Size = UDim2.new(1, 0, 1, -20)
 					k.Objects.CanvasSize = UDim2.new()
-					k.Instance.Size = UDim2.fromOffset(k.Instance.Size.X.Offset, 20)
+					k.Instance.Size = k.Options and k.Options.Full and UDim2.new(1, 0, 0, 20) or UDim2.fromOffset(k.Instance.Size.X.Offset, 20)
 					k.Indicator.Rotation = -90
 				end
 
@@ -64837,59 +64837,59 @@ do
 
 		-- See docs/material-sources.md for the source list.
 		local sources = {
-			AntPass = "Free Ant Pass Dispenser near the Ant Challenge.",
-			Bitterberry = "Puffshrooms, planters and mob drops.",
-			BlueExtract = "Blender, Gifted Bucko Bee quests, Memory Match, planters, Rhino Beetle (rare).",
-			Blueberry = "Blue Flower Field, Bamboo Field, Blueberry Dispenser at Blue HQ.",
-			["Box-O-Frogs"] = "Certain quests.",
-			CausticWax = "Puffshroom rewards or the Blender.",
-			CloudVial = "Wild Windy Bee, 35 Bee Zone, Memory Match, codes.",
-			Coconut = "Coconut Crab, Coconut Field, Coconut Dispenser, Memory Match, Cub Buddy, sprouts, codes.",
-			ComfortingVial = "Use the Nectar Condenser with Comforting Nectar.",
-			DiamondEgg = "Black Bear quest rewards, rare boss drops or Ticket Tent.",
-			Enzymes = "Blender, Memory Match, mobs, sprouts.",
-			FestiveBean = "Festive Gift (very rare), Beesmas presents and packs.",
-			FieldDice = "Sprouts, mob drops or the Blender.",
-			Glitter = "Blender, Spirit Bear quests, Fireflies, Memory Match, meteors, mobs, planters.",
-			Glue = "Glue Dispenser, Blender, Gummy Sprout, Memory Match, mobs, planters.",
-			GoldEgg = "Ticket Tent, Black Bear quests and rare mob drops.",
-			Gumdrops = "Gumdrop Shop (3 per ticket), Blender, Memory Match, meteors, mobs.",
-			HardWax = "Puffshrooms, planters or the Blender.",
-			Honey = "Convert pollen at your hive or collect honey tokens.",
-			Honeysuckle = "Planters, ladybugs, Samovar, Winter Memory Match.",
-			InvigoratingVial = "Use the Nectar Condenser with Invigorating Nectar.",
-			JellyBeans = "Bear quests, Ant Challenge, Memory Match, Cub Buddy, planters.",
-			MagicBean = "Magic Bean Shop (20 tickets), Robux Shop, Memory Match.",
-			["Marshmallow Bee"] = "Mondo Chick, codes.",
-			["Micro-Converter"] = "Mondo Chick, quests, mobs, Memory Match, codes.",
-			MoonCharm = "Follow Fireflies at night. Try Moon Sprouts or the Blender.",
-			MotivatingVial = "Use the Nectar Condenser with Motivating Nectar.",
-			Neonberry = "Puffshrooms and planters.",
-			NightBell = "Robux Shop, mobs, Memory Match, Wind Shrine badge.",
-			Oil = "Blender, Memory Match, mobs, sprouts.",
-			Pineapple = "Pineapple Patch. Collect fruit tokens or plant sprouts there.",
-			Present = "Bee Bear quests and Beesmas activities.",
-			PurplePotion = "Blender, Black Bear’s Mountain Mix, Tunnel Bear, King Beetle, Mythic Meteors.",
-			RedExtract = "Blender, Gifted Riley Bee quests, Memory Match, planters, Ladybug (rare).",
-			RefreshingVial = "Use the Nectar Condenser with Refreshing Nectar.",
-			RoyalJelly = "Royal Jelly Dispenser, mob drops and quest rewards.",
-			SatisfyingVial = "Use the Nectar Condenser with Satisfying Nectar.",
-			SoftWax = "Puffshrooms, planters or the Blender.",
-			SpiritPetal = "Spirit Bear quests 10, 20 and 30.",
-			StarJelly = "Boss drops or the Blender.",
-			Stinger = "Rogue Vicious Bee, Stinger Shop (10 tickets), Memory Match.",
-			Strawberry = "Strawberry Field, Rose Field, Strawberry Dispenser at Red HQ.",
-			SunflowerSeed = "Sunflower Field. Collect seed tokens or plant sprouts there.",
-			SuperSmoothie = "Blender, Tunnel Bear, meteors, Diamond Aphid.",
-			SwirledWax = "Rare Puffshroom rewards or the Blender.",
-			Ticket = "Ticket Shop, Wealth Clock, badges, Robux Shop, Memory Match, meteors, mobs, Honeystorm, sprouts.",
-			Translator = "Science Bear quests.",
-			Treat = "Treat Dispenser, Treat Shop or quest rewards.",
-			TropicalDrink = "Coconut Crab, Coconut Field and its sprouts, Blender, Memory Match.",
-			Whirligig = "Planters, Rhino Beetle.",
+			AntPass = {"Free Ant Pass Dispenser near the Ant Challenge"},
+			Bitterberry = {"Puffshrooms", "Planters", "Mob drops"},
+			BlueExtract = {"Blender", "Gifted Bucko Bee quests", "Memory Match", "Planters", "Rhino Beetle (rare)"},
+			Blueberry = {"Blue Flower Field", "Bamboo Field", "Blueberry Dispenser at Blue HQ"},
+			["Box-O-Frogs"] = {"Quest rewards"},
+			CausticWax = {"Puffshroom rewards", "Blender"},
+			CloudVial = {"Wild Windy Bee", "35 Bee Zone", "Memory Match", "Codes"},
+			Coconut = {"Coconut Crab", "Coconut Field", "Coconut Dispenser", "Memory Match", "Cub Buddy", "Sprouts", "Codes"},
+			ComfortingVial = {"Nectar Condenser • Comforting Nectar"},
+			DiamondEgg = {"Black Bear quest rewards", "Rare boss drops", "Ticket Tent"},
+			Enzymes = {"Blender", "Memory Match", "Mobs", "Sprouts"},
+			FestiveBean = {"Festive Gift (very rare)", "Beesmas presents", "Beesmas packs"},
+			FieldDice = {"Sprouts", "Mob drops", "Blender"},
+			Glitter = {"Blender", "Spirit Bear quests", "Fireflies", "Memory Match", "Meteors", "Mobs", "Planters"},
+			Glue = {"Glue Dispenser", "Blender", "Gummy Sprout", "Memory Match", "Mobs", "Planters"},
+			GoldEgg = {"Ticket Tent", "Black Bear quests", "Rare mob drops"},
+			Gumdrops = {"Gumdrop Shop (3 per ticket)", "Blender", "Memory Match", "Meteors", "Mobs"},
+			HardWax = {"Puffshrooms", "Planters", "Blender"},
+			Honey = {"Hive conversion", "Honey tokens"},
+			Honeysuckle = {"Planters", "Ladybugs", "Samovar", "Winter Memory Match"},
+			InvigoratingVial = {"Nectar Condenser • Invigorating Nectar"},
+			JellyBeans = {"Bear quests", "Ant Challenge", "Memory Match", "Cub Buddy", "Planters"},
+			MagicBean = {"Magic Bean Shop (20 tickets)", "Robux Shop", "Memory Match"},
+			["Marshmallow Bee"] = {"Mondo Chick", "Codes"},
+			["Micro-Converter"] = {"Mondo Chick", "Quests", "Mobs", "Memory Match", "Codes"},
+			MoonCharm = {"Fireflies at night", "Moon Sprouts", "Blender"},
+			MotivatingVial = {"Nectar Condenser • Motivating Nectar"},
+			Neonberry = {"Puffshrooms", "Planters"},
+			NightBell = {"Robux Shop", "Mobs", "Memory Match", "Wind Shrine badge"},
+			Oil = {"Blender", "Memory Match", "Mobs", "Sprouts"},
+			Pineapple = {"Pineapple Patch", "Fruit tokens", "Sprouts"},
+			Present = {"Bee Bear quests", "Beesmas activities"},
+			PurplePotion = {"Blender", "Black Bear’s Mountain Mix", "Tunnel Bear", "King Beetle", "Mythic Meteors"},
+			RedExtract = {"Blender", "Gifted Riley Bee quests", "Memory Match", "Planters", "Ladybug (rare)"},
+			RefreshingVial = {"Nectar Condenser • Refreshing Nectar"},
+			RoyalJelly = {"Royal Jelly Dispenser", "Mob drops", "Quest rewards"},
+			SatisfyingVial = {"Nectar Condenser • Satisfying Nectar"},
+			SoftWax = {"Puffshrooms", "Planters", "Blender"},
+			SpiritPetal = {"Spirit Bear • Quest 10", "Spirit Bear • Quest 20", "Spirit Bear • Quest 30"},
+			StarJelly = {"Boss drops", "Blender"},
+			Stinger = {"Rogue Vicious Bee", "Stinger Shop (10 tickets)", "Memory Match"},
+			Strawberry = {"Strawberry Field", "Rose Field", "Strawberry Dispenser at Red HQ"},
+			SunflowerSeed = {"Sunflower Field", "Seed tokens", "Sprouts"},
+			SuperSmoothie = {"Blender", "Tunnel Bear", "Meteors", "Diamond Aphid"},
+			SwirledWax = {"Rare Puffshroom rewards", "Blender"},
+			Ticket = {"Ticket Shop", "Wealth Clock", "Badges", "Robux Shop", "Memory Match", "Meteors", "Mobs", "Honeystorm", "Sprouts"},
+			Translator = {"Science Bear quests"},
+			Treat = {"Treat Dispenser", "Treat Shop", "Quest rewards"},
+			TropicalDrink = {"Coconut Crab", "Coconut Field", "Coconut Field sprouts", "Blender", "Memory Match"},
+			Whirligig = {"Planters", "Rhino Beetle"},
 		}
 		for _, key in ipairs(t3.blender.names) do
-			sources[key] = sources[key] or "Blender."
+			sources[key] = sources[key] or {"Blender"}
 		end
 
 		local function requirements(key, amount, stats)
@@ -64961,6 +64961,41 @@ do
 			["CandyPlanter"] = "rbxassetid://8284643507",
 			["PlasticPlanter"] = "rbxassetid://8284642158",
 		}
+		-- Tile order follows assets/goals-v1.png, seven columns of 64 px.
+		local sprites = {}
+		for index, key in ipairs({
+			"Blue ClayPlanter", "BlueExtract", "CandyPlanter", "CausticWax", "Cobalt Guard", "Coconut Belt", "Coconut Canister",
+			"Coconut Clogs", "Crimson Guard", "Dark Scythe", "Demon Mask", "Diamond Mask", "Enzymes", "FieldDice",
+			"Glitter", "Glue", "Gummy Boots", "Gummy Mask", "Gummyballer", "HardWax", "Heat-TreatedPlanter",
+			"Honeycomb Belt", "HydroponicPlanter", "LoadedDice", "Oil", "PesticidePlanter", "Petal Belt", "PetalPlanter",
+			"Petal Wand", "PlasticPlanter", "PurplePotion", "Red ClayPlanter", "RedExtract", "SmoothDice", "SoftWax",
+			"SuperSmoothie", "SwirledWax", "TackyPlanter", "PlentyPlanter", "Tide Popper", "TropicalDrink", "Turpentine",
+		}) do
+			sprites[key] = Vector2.new((index - 1) % 7 * 64, (index - 1) // 7 * 64)
+		end
+		local sheet
+		local waiting = {}
+		local function loadSheet()
+			local path = "atlas1/goals-v1.png"
+			if not isfile(path) then
+				local png = game:HttpGet("https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/main/assets/goals-v1.png")
+				if png:sub(1, 8) ~= "\137PNG\r\n\26\n" then return end
+				writefile(path, png)
+			end
+			return getcustomasset(path)
+		end
+		if getcustomasset and isfile and writefile then
+			task.spawn(function()
+				local ok, asset = pcall(loadSheet)
+				if ok and type(asset) == "string" and asset ~= "" then
+					sheet = asset
+					for _, draw in ipairs(waiting) do draw() end
+				end
+				waiting = nil
+			end)
+		else
+			waiting = nil
+		end
 		local function icon(parent, key, x, y, size)
 			local info = t11.EggTypes[key]
 			local decal = ReplicatedStorage.EggTypes:FindFirstChild(key .. "Icon")
@@ -64971,6 +65006,23 @@ do
 				view.Position = UDim2.fromOffset(x, y)
 				view.BackgroundTransparency = 1
 				view.Parent = parent
+			end
+			local offset = sprites[key]
+			if offset and (sheet or waiting) then
+				local holder = instanceNew("Frame")
+				place(holder)
+				parent, x, y = holder, 0, 0
+				local function draw()
+					if not holder.Parent then return end
+					holder:ClearAllChildren()
+					local image = instanceNew("ImageLabel")
+					image.Image = sheet
+					image.ImageRectOffset = offset
+					image.ImageRectSize = Vector2.new(64, 64)
+					place(image)
+				end
+				if sheet then draw() return end
+				table.insert(waiting, draw)
 			end
 			if id and tostring(id):match("%d+") then
 				local image = instanceNew("ImageLabel")
@@ -65015,6 +65067,69 @@ do
 			mark.BackgroundTransparency = 0.3
 		end
 
+		local function sourceGrid(parent, key, top)
+			local tiles = {}
+			for i, text in ipairs(sources[key]) do
+				local tile = label(parent, text, 0, 0, 0, 0)
+				tile.BackgroundColor3 = Color3.fromRGB(43, 55, 73)
+				tile.BackgroundTransparency = 0.16
+				tile.BorderSizePixel = 0
+				tile.TextColor3 = Color3.fromRGB(215, 226, 241)
+				tile.TextXAlignment = Enum.TextXAlignment.Center
+				tile.TextWrapped = true
+				tile.TextSize = 11
+				instanceNew("UICorner").Parent = tile
+				tiles[i] = tile
+			end
+			local lastWidth, height
+			return function(width)
+				if width == lastWidth then return height end
+				lastWidth = width
+				local columns = math.clamp(math.floor((width - 10) / 100), 1, math.min(3, #tiles))
+				local stride = (width - 10) / columns
+				local y = top
+				for start = 1, #tiles, columns do
+					local last = math.min(start + columns - 1, #tiles)
+					local h = 28
+					for i = start, last do
+						local tile = tiles[i]
+						local bounds = Vector2.new(math.max(50, stride - 16), 512)
+						h = math.max(h, TextService:GetTextSize(tile.Text, tile.TextSize, tile.Font, bounds).Y + 12)
+					end
+					for i = start, last do
+						local tile = tiles[i]
+						tile.Position = UDim2.fromOffset(8 + (i - start) * stride, y)
+						tile.Size = UDim2.fromOffset(stride - 6, h)
+					end
+					y += h + 6
+				end
+				height = y + 2
+				return height
+			end
+		end
+		local function chevron(parent)
+			local arrow = instanceNew("Frame")
+			arrow.Size = UDim2.fromOffset(14, 14)
+			arrow.Position = UDim2.new(0.5, -7, 0.5, -7)
+			arrow.BackgroundTransparency = 1
+			arrow.Parent = parent
+			for _, side in ipairs({-1, 1}) do
+				local bar = instanceNew("Frame")
+				bar.BorderSizePixel = 0
+				bar.BackgroundColor3 = Color3.fromRGB(214, 229, 249)
+				bar.Position = UDim2.fromOffset(3, 6 + side * 2.5)
+				bar.Size = UDim2.fromOffset(8, 2)
+				bar.Rotation = -side * 45
+				bar.Parent = arrow
+			end
+			return arrow
+		end
+		local function reveal(view, top, bottom)
+			local current = view.CanvasPosition.Y
+			local target = math.min(top, math.max(current, bottom - view.AbsoluteSize.Y))
+			if target ~= current then view.CanvasPosition = Vector2.new(0, target) end
+		end
+		local showSource
 		local tab, second = v3815("Goals", "rbxassetid://10709781824", true)
 		local function panel(title, field, default, calculator)
 			local folder = v3816(title, tab, calculator and second or nil)
@@ -65028,9 +65143,12 @@ do
 			thumb.BackgroundTransparency = 1
 			thumb.Parent = header
 			local name = label(header, "", 38, 0, 64, 36)
-			local arrow = label(header, "▼", 0, 0, 0, 36)
-			arrow.Size = UDim2.fromOffset(20, 36)
-			arrow.Position = UDim2.new(1, -21, 0, 0)
+			header.BackgroundTransparency = 0.22
+			name.Font = Enum.Font.GothamBold
+			name.TextSize = 13
+			local arrow = chevron(header)
+			arrow.Position = UDim2.new(1, -25, 0.5, -7)
+			arrow.Rotation = 90
 			local number
 			local function save()
 				local ok = pcall(function()
@@ -65090,7 +65208,7 @@ do
 			local function toggle()
 				picker.Visible = not picker.Visible
 				body.Visible = not picker.Visible
-				arrow.Text = picker.Visible and "▲" or "▼"
+				arrow.Rotation = picker.Visible and -90 or 90
 				if not picker.Visible or next(tiles) then return end
 				local y = 0
 				local columns = math.clamp(math.floor(picker.AbsoluteSize.X / 78), 2, 4)
@@ -65129,7 +65247,8 @@ do
 				picker.CanvasSize = UDim2.fromOffset(0, y)
 			end
 			header.Activated:Connect(toggle)
-			local expanded, hints = {}, {}
+			local expanded = {}
+			local activeHint, revealHint
 			local function flatten(lines, tree, seconds)
 				if not tree then return lines end
 				local visible = {{title = lines[1].title .. "   •   Craft: " .. duration(seconds)}}
@@ -65140,32 +65259,21 @@ do
 						table.insert(visible, node)
 						local open = node.children and expanded[node.id]
 						local guides = nextPath .. (open and "1" or "")
-						if hints[node.id] then table.insert(visible, {hint = sources[node.key], guides = guides}) end
+						if activeHint == node.id then table.insert(visible, {hint = node.key, guides = guides}) end
 						if open then
 							if node.have >= node.need then table.insert(visible, {title = "Recipe for 1 (already stocked)", guides = guides}) end
 							visit(node.children, nextPath)
 						end
 					end
 				end
-				if calculator then
-					visible = {lines[1]}
-					for i = 2, #lines do
-						if lines[i].title then break end
-						local item = lines[i]
-						item.id = "direct/" .. item.key
-						table.insert(visible, item)
-						if hints[item.id] then table.insert(visible, {hint = sources[item.key]}) end
-					end
-				else
-					visit(tree, "")
-				end
+				visit(tree, "")
 				for i = 2, #lines do
 					if lines[i].title then
 						for j = i, #lines do
 							local item = lines[j]
 							if item.key then item.id = "base/" .. item.key end
 							table.insert(visible, item)
-							if item.id and hints[item.id] then table.insert(visible, {hint = sources[item.key]}) end
+							if item.id and activeHint == item.id then table.insert(visible, {hint = item.key}) end
 						end
 						break
 					end
@@ -65173,7 +65281,7 @@ do
 				return visible
 			end
 			local function render(lines)
-				local y = 0
+				local y, hintTop, hintEnd = 0
 				for i, line in ipairs(lines) do
 					local row = rows[i]
 					local guides = line.guides or ""
@@ -65206,35 +65314,69 @@ do
 							end
 						end
 						row.box.Parent = body
-						row.title = label(row.box, "", line.key and 32 or 2, 0, line.key and (hint and 62 or 36) or 6, 21)
-						if line.key then
-							icon(row.box, line.key, 1, 6, 26)
-							row.detail = label(row.box, "", 32, 19, 36, 17)
+						if line.hint then
+							row.layout = sourceGrid(row.box, line.hint, 6)
+						elseif not line.key then
+							row.title = label(row.box, "", 8, 0, 16, 28)
+							row.title.Font = Enum.Font.GothamBold
+							row.title.TextColor3 = Color3.fromRGB(214, 227, 246)
+							row.box.BackgroundColor3 = color35
+							row.box.BackgroundTransparency = 0.65
+							row.box.BorderSizePixel = 0
+							instanceNew("UICorner").Parent = row.box
+						else
+							local inset = fold and 76 or 42
+							icon(row.box, line.key, 5, 6, 27)
+							row.title = label(row.box, "", 38, 1, inset, 20)
+							row.detail = label(row.box, "", 38, 19, inset, 17)
 							row.detail.TextSize = 11
-							local function action(text, right, states)
-								local button = t7.button:Clone()
-								button.BackgroundTransparency = 1
-								button.Text = text
-								button.Size = UDim2.new(right and 0 or 1, right and 25 or (hint and -26 or 0), 0, 36)
-								button.Position = UDim2.new(right and 1 or 0, right and -25 or 0, 0, 0)
-								button.Parent = row.box
-								button.Activated:Connect(function()
-									states[line.id] = not states[line.id]
+							if hint then
+								local hit = t7.button:Clone()
+								hit.Name = "Sources"
+								hit.Text = ""
+								hit.Size = UDim2.new(1, fold and -34 or 0, 0, 38)
+								hit.BackgroundTransparency = 1
+								hit.Parent = row.box
+								hit.Activated:Connect(function()
+									if activeHint == line.id then
+										activeHint = nil
+									else
+										activeHint = line.id
+										revealHint = true
+										showSource(line.key)
+									end
 									dirty = true
 								end)
 							end
-							if fold then action("", false, expanded) end
-							if hint then action("?", true, hints) end
+							if fold then
+								local button = t7.button:Clone()
+								button.Name = "Recipe"
+								button.Text = ""
+								button.BackgroundTransparency = opened and 0.18 or 0.6
+								button.Size = UDim2.fromOffset(28, 28)
+								button.Position = UDim2.new(1, -31, 0, 5)
+								button.Parent = row.box
+								chevron(button).Rotation = opened and 90 or 0
+								button.Activated:Connect(function()
+									expanded[line.id] = not expanded[line.id]
+									dirty = true
+								end)
+							end
 							row.fill = instanceNew("Frame")
 							row.fill.BorderSizePixel = 0
-							row.fill.Position = UDim2.fromOffset(0, 38)
-							row.fill.Parent = row.box
+							local track = instanceNew("Frame")
+							track.BorderSizePixel = 0
+							track.BackgroundColor3 = Color3.fromRGB(54, 60, 68)
+							track.Position = UDim2.fromOffset(38, 38)
+							track.Size = UDim2.new(1, -inset, 0, 2)
+							track.Parent = row.box
+							row.fill.Parent = track
 						end
 					end
 					local h = line.key and 44 or 28
-					if line.hint then
-						local width = math.max(100, body.AbsoluteSize.X - offset - 25)
-						h = TextService:GetTextSize(line.hint, 12, row.title.Font, Vector2.new(width, 500)).Y + 16
+					if row.layout then
+						h = row.layout(math.max(100, body.AbsoluteSize.X - offset - 7))
+						hintTop, hintEnd = y - 44, y + h
 					end
 					row.box.Position = UDim2.fromOffset(offset, y)
 					row.box.Size = UDim2.new(1, -7 - offset, 0, h)
@@ -65242,25 +65384,20 @@ do
 					if line.key then
 						local missing = math.max(0, line.need - line.have)
 						local tint = missing == 0 and Color3.fromRGB(94, 216, 155) or Color3.fromRGB(255, 116, 107)
-						local arrow = fold and (expanded[line.id] and "▼ " or "▶ ") or ""
-						row.title.Text = arrow .. display(line.key) .. (line.time and "  •  " .. duration(line.time) or "")
+						row.title.TextColor3 = activeHint == line.id and Color3.fromRGB(146, 202, 255) or Color3.fromRGB(239, 242, 248)
+						row.title.Text = display(line.key) .. (line.time and "  •  " .. duration(line.time) or "")
 						row.detail.Text = v48(line.have) .. " / " .. v48(line.need) .. (missing == 0 and "   Ready" or "   Missing " .. v48(missing))
 						row.detail.TextColor3 = tint
 						row.fill.BackgroundColor3 = tint
 						row.fill.Size = UDim2.new(math.clamp(line.have / line.need, 0, 1), 0, 0, 2)
-					else
-						row.title.Text = line.hint or line.title
-						row.title.TextWrapped = line.hint ~= nil
-						row.box.BackgroundColor3 = color35
-						row.box.BackgroundTransparency = line.hint and 0.82 or 0.68
-						row.box.BorderSizePixel = 0
-						row.title.Position = UDim2.fromOffset(8, 0)
-						row.title.TextColor3 = line.hint and Color3.fromRGB(202, 213, 230) or Color3.fromRGB(223, 232, 246)
-						row.title.Size = UDim2.new(1, -16, 0, h - 2)
+					elseif line.title then
+						row.title.Text = line.title
 					end
 				end
 				for i = #rows, #lines + 1, -1 do rows[i].box:Destroy() rows[i] = nil end
 				body.CanvasSize = UDim2.fromOffset(0, y)
+				if revealHint and hintTop then reveal(body, hintTop, hintEnd) end
+				revealHint = false
 			end
 			local lastKey, lastAmount, nextRead
 			local function update(stats)
@@ -65271,7 +65408,7 @@ do
 				local amount = calculator and cfg.amount or 1
 				if key ~= lastKey then
 					table.clear(expanded)
-					table.clear(hints)
+					activeHint = nil
 					thumb:ClearAllChildren()
 					icon(thumb, key, 3, 3, 30)
 					name.Text = display(key)
@@ -65347,21 +65484,35 @@ do
 			thumb.Parent = card
 			local title = label(card, "", 40, 0, 48, 36)
 			title.TextSize = 13
-			local details = label(card, "", 10, 34, 20, 66)
-			details.TextWrapped = true
-			details.TextYAlignment = Enum.TextYAlignment.Top
-			details.TextColor3 = Color3.fromRGB(202, 213, 230)
-			local function show(key)
+			local grid = instanceNew("Frame")
+			grid.Size = UDim2.fromScale(1, 1)
+			grid.BackgroundTransparency = 1
+			grid.Parent = card
+			local layout, lastHeight, dropdown
+			local function resize()
+				if not layout then return end
+				local width = card.AbsoluteSize.X
+				local height = layout(width > 0 and width or 320)
+				if height == lastHeight then return end
+				lastHeight = height
+				card.Size = UDim2.new(1, -5, 0, height)
+				if folder.StartSize then t5.RefreshFolder(folder) end
+			end
+			showSource = function(key)
 				thumb:ClearAllChildren()
+				grid:ClearAllChildren()
 				icon(thumb, key, 7, 5, 26)
 				title.Text = display(key)
-				details.Text = sources[key]
+				if dropdown then dropdown.Button.Text = "   Material: " .. title.Text end
+				layout = sourceGrid(grid, key, 36)
+				resize()
 			end
-			show("Ticket")
-			v3820("Material", folder, names, false, function(name)
-				if keys[name] then show(keys[name]) end
+			card:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+			dropdown = v3820("Material", folder, names, false, function(name)
+				if keys[name] then showSource(keys[name]) end
 			end, nil, nil, {Full = true})
 			card.Parent = folder.Box
+			showSource("Ticket")
 		end
 
 		local function trackGains(previous, gained, data)
@@ -65436,6 +65587,11 @@ do
 			view.Parent = folder.Box
 			t5.ToggleFolder(folder, true)
 			local previous, gained, cells = nil, {}, {}
+			local selected, layout, focus
+			local grid = instanceNew("Frame")
+			grid.BackgroundTransparency = 1
+			grid.Parent = view
+			local elapsed, reading = 1, false
 			local function sample()
 				local data = u60(ClientStatCache.Get)
 				if not data or not data.Eggs then return end
@@ -65445,6 +65601,7 @@ do
 				for key in pairs(gained) do table.insert(names, key) end
 				table.sort(names)
 				summary.Text = #names == 0 and "No items received yet" or #names .. (#names == 1 and " item type" or " item types") .. " this session"
+				local y, top, bottom = 0
 				for i, key in ipairs(names) do
 					local cell = cells[key]
 					if not cell then
@@ -65454,16 +65611,44 @@ do
 						box.BorderSizePixel = 0
 						box.Parent = view
 						cell = columns(box, key)
+						if sources[key] then
+							local hit = t7.button:Clone()
+							hit.Name = "Sources"
+							hit.Text = ""
+							hit.BackgroundTransparency = 1
+							hit.Size = UDim2.fromScale(1, 1)
+							hit.Parent = box
+							hit.Activated:Connect(function()
+								grid:ClearAllChildren()
+								if selected == key then
+									selected, layout = nil, nil
+								else
+									selected, layout = key, sourceGrid(grid, key, 4)
+									focus = true
+								end
+								elapsed = 1
+							end)
+						end
 						cells[key] = cell
 					end
-					cell.box.BackgroundTransparency = i % 2 == 0 and 0.86 or 1
-					cell.box.Position = UDim2.fromOffset(0, (i - 1) * 37)
+					cell.box.BackgroundTransparency = selected == key and 0.55 or i % 2 == 0 and 0.86 or 1
+					cell.box.Position = UDim2.fromOffset(0, y)
+					y += 37
+					if selected == key then
+						local width = math.clamp(view.AbsoluteSize.X - 8, 100, 320)
+						local height = layout(width)
+						grid.Position = UDim2.fromOffset(0, y)
+						grid.Size = UDim2.fromOffset(width, height)
+						top, bottom = y - 37, y + height
+						y = bottom
+					end
 					cell.gain.Text = "+" .. tostring(gained[key])
 					cell.total.Text = tostring(data.Eggs[key] or 0)
 				end
-				view.CanvasSize = UDim2.fromOffset(0, #names * 37)
+				view.CanvasSize = UDim2.fromOffset(0, y)
+				if focus and top then reveal(view, top, bottom) end
+				focus = false
 			end
-			local elapsed, reading = 1, false
 			t10:Add("sessionGains", RunService.Heartbeat:Connect(function(dt)
 				elapsed += dt
 				if reading or elapsed < 1 or not t12 then return end

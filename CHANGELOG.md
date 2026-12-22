@@ -10,6 +10,11 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Atlas 1.2 adds 42 item icons and separates recipe arrows from item
+  selection in Goals. Material Sources, recipe rows and Items received
+  show sources in up to three columns. Full-width dropdowns keep their
+  width when a folder changes height.
+
 - Atlas 1.2 keeps Item, Gain and Total headers visible while scrolling
   session rewards. Columns stay within 320 pixels on wide screens.
   Total tracks the current inventory count.

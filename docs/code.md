@@ -99,21 +99,31 @@ Each heading counts fully stocked ingredient types. This is a materials
 estimate only. It does not check shop access or place orders.
 
 The timer follows the active Blender batch, including offline progress.
-Icons use EggTypes or a shop preview, with initials as a fallback.
+Atlas caches the 42 supplied icons from `assets/goals-v1.png` in
+`atlas1/goals-v1.png` when the client supports custom assets. The sheet
+has seven columns of 64-pixel tiles. Keep the key order in sync with
+the sheet and change its version when replacing the file. Items without
+a tile and clients without the sheet use game icons, a shop preview or
+an initial.
 
-Select a triangle in Equipment Goals to inspect a recipe. Branch totals
+Use the right-hand arrow in Equipment Goals or Craft Calculator to
+expand or collapse an ingredient recipe. Branch totals
 include nested Blender time for missing quantities only, without travel or
 resource collection. A stocked branch shows a one-unit example, excluded
 from totals. Shared stock is assigned in recipe order. The live timer
-above the tree is separate. Select ? for a hint or open Material Sources
-to browse the [source list](material-sources.md). The card shows the selected
-item and its sources. Inline hints wrap to fit the recipe branch.
+above the tree is separate.
+
+Select a material with a [known source](material-sources.md) to show
+its sources below the row. Select it again to hide them. This also
+updates the Material Sources card. The grid uses one to three columns
+and grows vertically to show every entry.
 
 ### Session Info
 
 Only items gained during this session appear. Gain shows the amount received.
 Total shows current inventory and can drop to zero after spending.
 The header and rows share a 320-pixel width limit and shrink together.
+Select a listed item to toggle its sources when available.
 
 Items received starts at the first valid inventory snapshot and resets
 on script reload. It samples the local cache once per second, even while
