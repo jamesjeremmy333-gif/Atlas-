@@ -10,6 +10,18 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Hive Composition uses 3% of base speed per level above one. Attack
+  per hit no longer scales with level.
+
+- Hive Composition splits gifted bees by level and applies attack buffs,
+  the attack multiplier and the gifted bonus to base damage.
+
+- Atlas 1.2 highlights matching hive cells with thicker cyan borders,
+  reads more attack formats and removes token cooldowns. Goals uses
+  dropdown arrows. Only Material Sources shows source tiles.
+- Auto Blender gets its own scheduler turn and a closer approach from
+  below. The status shows empty queues and the next queued recipe.
+
 - Atlas 1.2 adds 42 item icons and separates recipe arrows from item
   selection in Goals. Material Sources, recipe rows and Items received
   show sources in up to three columns. Full-width dropdowns keep their

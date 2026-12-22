@@ -2284,7 +2284,7 @@ do
 						end
 					end
 
-					v131 = function(p76, p77, p78, p79)
+					v131 = function(p76, p77, p78, p79, atPlatform)
 						if not p79 and u108 then
 							local raycastParams = RaycastParams.new()
 
@@ -2300,7 +2300,8 @@ do
 							end
 						end
 
-						if HumanoidRootPart.Position.Y < p77.Y then
+						-- A platform interaction needs the final four-stud offset even on ascent.
+						if not atPlatform and HumanoidRootPart.Position.Y < p77.Y then
 							p77 += Vector3.new(0, 6, 0)
 						end
 
@@ -54502,6 +54503,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 			end
 
+			function blender.refresh()
+				local data = u60(ClientStatCache.Update)
+				if data == true then data = u60(ClientStatCache.Get) end
+				if type(data) == "table" and data.Eggs then return data end
+			end
+
 			local function tickBlender(ctx, queue, row)
 				local function active()
 					return u27 and not ctx.cancelled and t12 and t12.toys.enabled and t12.toys.autoblender
@@ -54509,7 +54516,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						and t12.toys.blenderOrders == queue and queue[1] == row
 				end
 				if not blender.valid(row) then blender.note = "Invalid order" return end
-				local data = u60(ClientStatCache.Update)
+				blender.note = "Checking " .. row.Recipe
+				local data = blender.refresh()
 				if not active() then return end
 				if not data then blender.note = "Refresh failed" return end
 				local live = data.BlenderState
@@ -54549,14 +54557,15 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				if not active() then return end
 				if (platform.Position - HumanoidRootPart.Position).Magnitude > 7 then
 					blender.note = "Going to Blender"
-					if not v131(ctx, platform.Position) then blender.note = "Travel interrupted" return true end
+					if not v131(ctx, platform.Position, nil, nil, true) then blender.note = "Travel interrupted" return true end
 					local deadline = os.clock() + 2
 					repeat task.wait(0.1) until not active() or os.clock() >= deadline
 						or (platform.Position - HumanoidRootPart.Position).Magnitude <= 7
 				end
 				if not active() then return true end
-				data = u60(ClientStatCache.Update)
-				if not data or not active() then return true end
+				data = blender.refresh()
+				if not active() then return true end
+				if not data then blender.note = "Refresh failed at Blender" return true end
 				live = data.BlenderState
 				if phase then
 					if not matches(row, live) then blender.note = "Order changed" return true end
@@ -54611,7 +54620,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local ok, result = pcall(tickBlender, ctx, queue, queue[1])
 				blender.busy = false
 				if not ok then
-					blender.note = "Blender interrupted"
+					blender.note = "Error: " .. tostring(result):sub(-64)
 					warn(result)
 					return
 				end
@@ -54619,6 +54628,13 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 
 			blender.run = blend
+
+			-- A queued craft has its own turn, before the general toy cooldown and gather filter.
+			t1:Add("blender", function(ctx)
+				if u27 and t12.toys.enabled and t12.toys.autoblender and not ctx.cancelled then
+					return blend(ctx)
+				end
+			end, nil, nil, {"passive"})
 
 			t1:Add("toys", function(p420, p421)
 				local wealthClock, v2859, v2860, wealthClock2, v2862, v2863, v2864, wealthClock3, v2866, v2867
@@ -54730,7 +54746,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 				if t12.toys.enabled and not p420.cancelled then
-					if t12.toys.autoblender and blend(p420) then return true end
 					if t12.toys.maploot and lootMap(p420) then return true end
 				end
 				if u2206 and os.clock() < u2206 then
@@ -64943,7 +64958,8 @@ do
 			l.Position = UDim2.fromOffset(x, y)
 			l.Size = UDim2.new(1, -width, 0, h)
 			l.Text = text
-			l.TextSize = 12
+			l.TextSize = 13
+			l.TextColor3 = Color3.fromRGB(246, 248, 255)
 			l.TextTruncate = Enum.TextTruncate.AtEnd
 			l.Parent = parent
 			return l
@@ -65074,10 +65090,10 @@ do
 				tile.BackgroundColor3 = Color3.fromRGB(43, 55, 73)
 				tile.BackgroundTransparency = 0.16
 				tile.BorderSizePixel = 0
-				tile.TextColor3 = Color3.fromRGB(215, 226, 241)
+				tile.TextColor3 = Color3.fromRGB(241, 246, 255)
 				tile.TextXAlignment = Enum.TextXAlignment.Center
 				tile.TextWrapped = true
-				tile.TextSize = 11
+				tile.TextSize = 12
 				instanceNew("UICorner").Parent = tile
 				tiles[i] = tile
 			end
@@ -65107,29 +65123,14 @@ do
 				return height
 			end
 		end
-		local function chevron(parent)
-			local arrow = instanceNew("Frame")
-			arrow.Size = UDim2.fromOffset(14, 14)
-			arrow.Position = UDim2.new(0.5, -7, 0.5, -7)
-			arrow.BackgroundTransparency = 1
+		local function chevron(parent, rotation)
+			local arrow = t7.dropdown.TextButton.ImageLabel:Clone()
+			arrow.Position = UDim2.new(0.5, -8, 0.5, -8)
+			arrow.Size = UDim2.fromOffset(16, 16)
+			arrow.Rotation = rotation
 			arrow.Parent = parent
-			for _, side in ipairs({-1, 1}) do
-				local bar = instanceNew("Frame")
-				bar.BorderSizePixel = 0
-				bar.BackgroundColor3 = Color3.fromRGB(214, 229, 249)
-				bar.Position = UDim2.fromOffset(3, 6 + side * 2.5)
-				bar.Size = UDim2.fromOffset(8, 2)
-				bar.Rotation = -side * 45
-				bar.Parent = arrow
-			end
 			return arrow
 		end
-		local function reveal(view, top, bottom)
-			local current = view.CanvasPosition.Y
-			local target = math.min(top, math.max(current, bottom - view.AbsoluteSize.Y))
-			if target ~= current then view.CanvasPosition = Vector2.new(0, target) end
-		end
-		local showSource
 		local tab, second = v3815("Goals", "rbxassetid://10709781824", true)
 		local function panel(title, field, default, calculator)
 			local folder = v3816(title, tab, calculator and second or nil)
@@ -65146,9 +65147,8 @@ do
 			header.BackgroundTransparency = 0.22
 			name.Font = Enum.Font.GothamBold
 			name.TextSize = 13
-			local arrow = chevron(header)
+			local arrow = chevron(header, -90)
 			arrow.Position = UDim2.new(1, -25, 0.5, -7)
-			arrow.Rotation = 90
 			local number
 			local function save()
 				local ok = pcall(function()
@@ -65208,12 +65208,12 @@ do
 			local function toggle()
 				picker.Visible = not picker.Visible
 				body.Visible = not picker.Visible
-				arrow.Rotation = picker.Visible and -90 or 90
+				arrow.Rotation = picker.Visible and 90 or -90
 				if not picker.Visible or next(tiles) then return end
 				local y = 0
 				local columns = math.clamp(math.floor(picker.AbsoluteSize.X / 78), 2, 4)
 				for _, group in ipairs(groups) do
-					label(picker, string.upper(group[1]), 2, y, 8, 23).TextColor3 = Color3.fromRGB(175, 182, 198)
+					label(picker, string.upper(group[1]), 2, y, 8, 23).TextColor3 = Color3.fromRGB(217, 227, 244)
 					y += 23
 					for i = 3, #group do
 						local key = group[i]
@@ -65232,7 +65232,7 @@ do
 						local caption = label(tile, display(key), 2, 32, 4, 32)
 						caption.TextXAlignment = Enum.TextXAlignment.Center
 						caption.TextWrapped = true
-						caption.TextSize = 11
+						caption.TextSize = 12
 						tile.Activated:Connect(function()
 							t12.goals[field] = key
 							dirty = true
@@ -65248,7 +65248,6 @@ do
 			end
 			header.Activated:Connect(toggle)
 			local expanded = {}
-			local activeHint, revealHint
 			local function flatten(lines, tree, seconds)
 				if not tree then return lines end
 				local visible = {{title = lines[1].title .. "   •   Craft: " .. duration(seconds)}}
@@ -65258,8 +65257,6 @@ do
 						node.guides = nextPath
 						table.insert(visible, node)
 						local open = node.children and expanded[node.id]
-						local guides = nextPath .. (open and "1" or "")
-						if activeHint == node.id then table.insert(visible, {hint = node.key, guides = guides}) end
 						if open then
 							if node.have >= node.need then table.insert(visible, {title = "Recipe for 1 (already stocked)", guides = guides}) end
 							visit(node.children, nextPath)
@@ -65273,7 +65270,6 @@ do
 							local item = lines[j]
 							if item.key then item.id = "base/" .. item.key end
 							table.insert(visible, item)
-							if item.id and activeHint == item.id then table.insert(visible, {hint = item.key}) end
 						end
 						break
 					end
@@ -65281,17 +65277,16 @@ do
 				return visible
 			end
 			local function render(lines)
-				local y, hintTop, hintEnd = 0
+				local y = 0
 				for i, line in ipairs(lines) do
 					local row = rows[i]
 					local guides = line.guides or ""
 					local opened = line.children and expanded[line.id] or false
 					local offset = math.min(#guides, 6) * 12
 					local fold = line.children ~= nil
-					local hint = line.id and sources[line.key] ~= nil
-					if not row or row.key ~= line.key or row.id ~= line.id or row.hint ~= line.hint or row.guides ~= guides or row.opened ~= opened then
+					if not row or row.key ~= line.key or row.id ~= line.id or row.guides ~= guides or row.opened ~= opened then
 						if row then row.box:Destroy() end
-						row = {box = instanceNew("Frame"), key = line.key, id = line.id, hint = line.hint}
+						row = {box = instanceNew("Frame"), key = line.key, id = line.id}
 						rows[i] = row
 						row.box.BackgroundTransparency = 1
 						row.guides, row.opened = guides, opened
@@ -65314,9 +65309,7 @@ do
 							end
 						end
 						row.box.Parent = body
-						if line.hint then
-							row.layout = sourceGrid(row.box, line.hint, 6)
-						elseif not line.key then
+						if not line.key then
 							row.title = label(row.box, "", 8, 0, 16, 28)
 							row.title.Font = Enum.Font.GothamBold
 							row.title.TextColor3 = Color3.fromRGB(214, 227, 246)
@@ -65329,34 +65322,17 @@ do
 							icon(row.box, line.key, 5, 6, 27)
 							row.title = label(row.box, "", 38, 1, inset, 20)
 							row.detail = label(row.box, "", 38, 19, inset, 17)
-							row.detail.TextSize = 11
-							if hint then
-								local hit = t7.button:Clone()
-								hit.Name = "Sources"
-								hit.Text = ""
-								hit.Size = UDim2.new(1, fold and -34 or 0, 0, 38)
-								hit.BackgroundTransparency = 1
-								hit.Parent = row.box
-								hit.Activated:Connect(function()
-									if activeHint == line.id then
-										activeHint = nil
-									else
-										activeHint = line.id
-										revealHint = true
-										showSource(line.key)
-									end
-									dirty = true
-								end)
-							end
+							row.detail.TextSize = 12
 							if fold then
 								local button = t7.button:Clone()
 								button.Name = "Recipe"
 								button.Text = ""
-								button.BackgroundTransparency = opened and 0.18 or 0.6
+								button.BackgroundColor3 = color33
+								button.BackgroundTransparency = opened and 0 or 0.2
 								button.Size = UDim2.fromOffset(28, 28)
 								button.Position = UDim2.new(1, -31, 0, 5)
 								button.Parent = row.box
-								chevron(button).Rotation = opened and 90 or 0
+								chevron(button, opened and -90 or 180)
 								button.Activated:Connect(function()
 									expanded[line.id] = not expanded[line.id]
 									dirty = true
@@ -65374,17 +65350,12 @@ do
 						end
 					end
 					local h = line.key and 44 or 28
-					if row.layout then
-						h = row.layout(math.max(100, body.AbsoluteSize.X - offset - 7))
-						hintTop, hintEnd = y - 44, y + h
-					end
 					row.box.Position = UDim2.fromOffset(offset, y)
 					row.box.Size = UDim2.new(1, -7 - offset, 0, h)
 					y += h
 					if line.key then
 						local missing = math.max(0, line.need - line.have)
-						local tint = missing == 0 and Color3.fromRGB(94, 216, 155) or Color3.fromRGB(255, 116, 107)
-						row.title.TextColor3 = activeHint == line.id and Color3.fromRGB(146, 202, 255) or Color3.fromRGB(239, 242, 248)
+						local tint = missing == 0 and Color3.fromRGB(94, 216, 155) or Color3.fromRGB(255, 150, 138)
 						row.title.Text = display(line.key) .. (line.time and "  •  " .. duration(line.time) or "")
 						row.detail.Text = v48(line.have) .. " / " .. v48(line.need) .. (missing == 0 and "   Ready" or "   Missing " .. v48(missing))
 						row.detail.TextColor3 = tint
@@ -65396,8 +65367,6 @@ do
 				end
 				for i = #rows, #lines + 1, -1 do rows[i].box:Destroy() rows[i] = nil end
 				body.CanvasSize = UDim2.fromOffset(0, y)
-				if revealHint and hintTop then reveal(body, hintTop, hintEnd) end
-				revealHint = false
 			end
 			local lastKey, lastAmount, nextRead
 			local function update(stats)
@@ -65408,7 +65377,6 @@ do
 				local amount = calculator and cfg.amount or 1
 				if key ~= lastKey then
 					table.clear(expanded)
-					activeHint = nil
 					thumb:ClearAllChildren()
 					icon(thumb, key, 3, 3, 30)
 					name.Text = display(key)
@@ -65498,7 +65466,7 @@ do
 				card.Size = UDim2.new(1, -5, 0, height)
 				if folder.StartSize then t5.RefreshFolder(folder) end
 			end
-			showSource = function(key)
+			local function showSource(key)
 				thumb:ClearAllChildren()
 				grid:ClearAllChildren()
 				icon(thumb, key, 7, 5, 26)
@@ -65544,7 +65512,7 @@ do
 			local folder = v3816("Items received", session)
 			local summary = v3814("Reading inventory...", folder)
 			local green = Color3.fromRGB(107, 218, 166)
-			summary.TextColor3 = Color3.fromRGB(178, 191, 209)
+			summary.TextColor3 = Color3.fromRGB(214, 225, 242)
 			local function columns(box, key)
 				local height = key and 36 or 28
 				local limit = instanceNew("UISizeConstraint")
@@ -65587,10 +65555,6 @@ do
 			view.Parent = folder.Box
 			t5.ToggleFolder(folder, true)
 			local previous, gained, cells = nil, {}, {}
-			local selected, layout, focus
-			local grid = instanceNew("Frame")
-			grid.BackgroundTransparency = 1
-			grid.Parent = view
 			local elapsed, reading = 1, false
 			local function sample()
 				local data = u60(ClientStatCache.Get)
@@ -65601,7 +65565,6 @@ do
 				for key in pairs(gained) do table.insert(names, key) end
 				table.sort(names)
 				summary.Text = #names == 0 and "No items received yet" or #names .. (#names == 1 and " item type" or " item types") .. " this session"
-				local y, top, bottom = 0
 				for i, key in ipairs(names) do
 					local cell = cells[key]
 					if not cell then
@@ -65611,43 +65574,14 @@ do
 						box.BorderSizePixel = 0
 						box.Parent = view
 						cell = columns(box, key)
-						if sources[key] then
-							local hit = t7.button:Clone()
-							hit.Name = "Sources"
-							hit.Text = ""
-							hit.BackgroundTransparency = 1
-							hit.Size = UDim2.fromScale(1, 1)
-							hit.Parent = box
-							hit.Activated:Connect(function()
-								grid:ClearAllChildren()
-								if selected == key then
-									selected, layout = nil, nil
-								else
-									selected, layout = key, sourceGrid(grid, key, 4)
-									focus = true
-								end
-								elapsed = 1
-							end)
-						end
 						cells[key] = cell
 					end
-					cell.box.BackgroundTransparency = selected == key and 0.55 or i % 2 == 0 and 0.86 or 1
-					cell.box.Position = UDim2.fromOffset(0, y)
-					y += 37
-					if selected == key then
-						local width = math.clamp(view.AbsoluteSize.X - 8, 100, 320)
-						local height = layout(width)
-						grid.Position = UDim2.fromOffset(0, y)
-						grid.Size = UDim2.fromOffset(width, height)
-						top, bottom = y - 37, y + height
-						y = bottom
-					end
+					cell.box.BackgroundTransparency = i % 2 == 0 and 0.86 or 1
+					cell.box.Position = UDim2.fromOffset(0, (i - 1) * 37)
 					cell.gain.Text = "+" .. tostring(gained[key])
 					cell.total.Text = tostring(data.Eggs[key] or 0)
 				end
-				view.CanvasSize = UDim2.fromOffset(0, y)
-				if focus and top then reveal(view, top, bottom) end
-				focus = false
+				view.CanvasSize = UDim2.fromOffset(0, #names * 37)
 			end
 			t10:Add("sessionGains", RunService.Heartbeat:Connect(function(dt)
 				elapsed += dt
@@ -65699,12 +65633,11 @@ do
 		end
 		local function abilities(name, def)
 			local tokens = {}
-			local function add(key, special, seconds)
+			local function add(key, special)
 				if type(key) ~= "string" or key == "" then return end
 				if key == "Frog" then key = "Summon Frog" end
 				local entry = tokens[key] or {}
 				entry.special = special or giftedOnly[name] == key
-				if type(seconds) == "number" and seconds > 0 then entry.seconds = seconds end
 				tokens[key] = entry
 			end
 			local function read(list, special)
@@ -65712,7 +65645,7 @@ do
 				for k, v in pairs(list) do
 					if type(v) == "string" then add(v, special)
 					elseif type(v) == "table" and not v.Passive then
-						add(v.Name or v.Type or k, special or v.GiftedOnly or v.RequiresGifted, v.Cooldown)
+						add(v.Name or v.Type or k, special or v.GiftedOnly or v.RequiresGifted)
 					elseif v == true then add(k, special) end
 				end
 			end
@@ -65722,36 +65655,73 @@ do
 			read(def.GiftedAbilities, true)
 			return tokens
 		end
-		local function stat(cell, key, level)
-			local def = t11.BeeTypes[cell.Type]
-			local stats = type(cell.Stats) == "table" and cell.Stats or cell
-			local value = stats[key]
-			if key == "Movespeed" then value = value or stats.MoveSpeed end
-			if type(value) == "number" then return value end
-			local base = type(def.Stats) == "table" and def.Stats or def
-			value = base[key]
-			if key == "Movespeed" then value = value or base.MoveSpeed end
-			if level > 0 then
-				if type(value) == "table" then return tonumber(value[level]) end
-				local step = base[key .. "PerLevel"] or (key == "Movespeed" and base.MoveSpeedPerLevel)
-				if type(value) == "number" and (level == 1 or type(step) == "number") then
-					return value + (level - 1) * (step or 0)
+		local fields = {
+			Movespeed = {"Movespeed", "MoveSpeed"},
+			Attack = {"AttackDamage", "Attack", "AttackPower", "Damage", "Atk"},
+		}
+		local function readStat(source, key, live)
+			if type(source) ~= "table" then return end
+			for _, field in ipairs(fields[key]) do
+				local value = source[field]
+				if live then
+					if type(value) == "number" then return value end
+				else
+					local base = tonumber(source["Base" .. field])
+					if base then return base end
+					local levels = source[field .. "ByLevel"]
+					if type(value) == "table" then
+						levels = value.ByLevel or value
+						value = value.Base
+					end
+					if tonumber(value) then return tonumber(value) end
+					if type(levels) == "table" and tonumber(levels[1]) then return tonumber(levels[1]) end
 				end
 			end
+		end
+		local function baseStat(def, key)
+			return readStat(def.Stats, key) or readStat(def, key)
 		end
 		local function formatStat(value)
 			if not value then return "—" end
 			return tostring(math.round(value * 100) / 100)
 		end
+		local function beeSpeed(cell, level, player)
+			local live = readStat(cell.Stats, "Movespeed", true) or readStat(cell, "Movespeed", true)
+			if live then return formatStat(live) end
+			local base = baseStat(t11.BeeTypes[cell.Type], "Movespeed")
+			if not base or level < 1 then return "—" end
+			local ninja = tonumber(player.GiftedNinjaBonus)
+			local badge = tonumber(player.PlaytimeBadgeBonus)
+			local speed = base * (1 + 0.03 * (level - 1)) * (1 + (ninja or 0) + (badge or 0))
+			return ((ninja == nil or badge == nil) and "~" or "") .. formatStat(speed)
+		end
+		local function beeAttack(cell, gifted, player)
+			local stats = type(cell.Stats) == "table" and cell.Stats or cell
+			local final = tonumber(stats.FinalAttack) or tonumber(cell.FinalAttack)
+			if final then return formatStat(final) end
+
+			local def = t11.BeeTypes[cell.Type]
+			local base = tonumber(stats.BaseAttackDamage) or tonumber(cell.BaseAttackDamage)
+				or tonumber(stats.BaseAttack) or tonumber(cell.BaseAttack)
+				or baseStat(def, "Attack")
+			if not base then
+				-- A live attack value alone may already include all modifiers.
+				return formatStat(readStat(stats, "Attack", true) or readStat(cell, "Attack", true))
+			end
+			local buffs = tonumber(stats.AttackBuffs) or tonumber(cell.AttackBuffs) or tonumber(player.AttackBuffs)
+			local multiplier = tonumber(stats.AttackMultiplier) or tonumber(cell.AttackMultiplier) or tonumber(player.AttackMultiplier)
+			local damage = (base + (buffs or 0)) * (multiplier or 1) * (gifted and 1.5 or 1)
+			local prefix = (buffs == nil or multiplier == nil) and "~" or ""
+			return prefix .. formatStat(damage)
+		end
 		local function summarize(cells)
 			local bees, totals = {}, {}
 			for _, cell in ipairs(cells) do
 				local bee = bees[cell.name] or {count = 0, gifted = 0, rows = {}, levels = {}}
-				local key = string.format("%03d/%s/%s", cell.level, cell.speed, cell.attack)
-				local group = bee.levels[key] or {level = cell.level, count = 0, speed = cell.speed, attack = cell.attack}
+				local key = string.format("%03d/%d/%s/%s", cell.level, cell.gifted and 1 or 0, cell.speed, cell.attack)
+				local group = bee.levels[key] or {level = cell.level, gifted = cell.gifted, count = 0, speed = cell.speed, attack = cell.attack}
 				group.count += 1
 				bee.levels[key] = group
-				if cell.speed == "—" or cell.attack == "—" then bee.missing = true end
 				bee.count += 1
 				if cell.gifted then bee.gifted += 1 end
 				bees[cell.name] = bee
@@ -65763,8 +65733,7 @@ do
 					local n = info.special and bee.gifted or bee.count
 					if n > 0 then
 						totals[key] = (totals[key] or 0) + n
-						local cd = info.seconds and tostring(info.seconds) .. "s" or "—"
-						table.insert(bee.rows, {name = key, count = n, special = info.special, cd = cd})
+						table.insert(bee.rows, {name = key, count = n, special = info.special})
 					end
 				end
 			end
@@ -65776,7 +65745,7 @@ do
 		local list = v3816("Hive Composition", tab, right)
 		local status = v3814("Reading hive...", viewer)
 		local gold = Color3.fromRGB(238, 199, 102)
-		local muted = Color3.fromRGB(178, 191, 209)
+		local muted = Color3.fromRGB(219, 229, 245)
 		local board = instanceNew("Frame")
 		board.BackgroundColor3 = Color3.fromRGB(23, 24, 28)
 		board.BorderSizePixel = 0
@@ -65799,7 +65768,8 @@ do
 		local function caption(parent, text, x, width, center)
 			local label = t7.label:Clone()
 			label.Text = tostring(text)
-			label.TextSize = 11
+			label.TextSize = 12
+			label.TextColor3 = Color3.fromRGB(248, 250, 255)
 			label.TextTruncate = Enum.TextTruncate.AtEnd
 			label.Position = UDim2.new(x < 0 and 1 or 0, x, 0, 0)
 			label.Size = UDim2.new(width < 0 and 1 or 0, width, 1, 0)
@@ -65823,7 +65793,7 @@ do
 		t5.ToggleFolder(list, true)
 		local slots, bees, totals = {}, {}, {}
 		local selected
-		local accent = Color3.fromRGB(112, 205, 235)
+		local accent = Color3.fromRGB(59, 232, 255)
 		local function badge(button, count, x, gifted)
 			local label = caption(button, "×" .. count, x, 36, true)
 			label.Size = UDim2.fromOffset(36, 21)
@@ -65843,17 +65813,23 @@ do
 		local function drawList()
 			details:ClearAllChildren()
 			for _, slot in ipairs(slots) do
-				slot.ring.Visible = selected ~= nil and slot.name == selected
+				local match = selected ~= nil and slot.name == selected
+				slot.ring.Visible = match
+				slot.tile.ZIndex = match and 3 or 1
+				slot.scale.Scale = match and 0.84 or 1
+				if slot.face then
+					slot.face.ImageTransparency = selected and not match and 0.56 or 0
+				end
 			end
 			local y = 2
 			local function statLine(first, second, third, fourth, heading)
 				local line = row(details, y, 23)
 				line.BackgroundTransparency = heading and 0.78 or 0.94
-				local title = caption(line, first, 10, -153)
+				local title = caption(line, first, 10, fourth and -171 or -118)
 				if heading then title.TextColor3 = muted end
-				caption(line, second, -141, 46, true)
-				caption(line, third, -95, 44, true).TextColor3 = muted
-				caption(line, fourth, -51, 48, true).TextColor3 = muted
+				caption(line, second, fourth and -159 or -106, 53, true)
+				caption(line, third, fourth and -106 or -53, 53, true).TextColor3 = muted
+				if fourth then caption(line, fourth, -53, 53, true).TextColor3 = muted end
 				y += 24
 				return title
 			end
@@ -65879,7 +65855,8 @@ do
 				corner.Parent = portrait
 				portrait.Parent = button
 				local title = caption(button, name .. " Bee", 43, -134)
-				title.TextSize = 12
+				title.TextSize = 13
+				title.Font = Enum.Font.GothamBold
 				local regular = bee.count - bee.gifted
 				if regular > 0 then badge(button, regular, bee.gifted > 0 and -85 or -43, false) end
 				if bee.gifted > 0 then badge(button, bee.gifted, -43, true) end
@@ -65894,25 +65871,24 @@ do
 				y += 44
 				if selected == name then
 					statLine("Level", "Bees", "Speed", "Attack", true)
-					if bee.missing then
-						local base = {Type = name}
-						local speed, attack = stat(base, "Movespeed", 1), stat(base, "Attack", 1)
-						if speed or attack then statLine("Base", "", formatStat(speed), formatStat(attack)) end
-					end
+					local speed, attack = baseStat(def, "Movespeed"), baseStat(def, "Attack")
+					if speed or attack then statLine("Base", "", formatStat(speed), formatStat(attack)) end
 					for _, key in ipairs(sorted(bee.levels)) do
 						local group = bee.levels[key]
 						local level = group.level
-						statLine(level > 0 and "Lv. " .. level or "—", "×" .. group.count, group.speed, group.attack)
+						local text = level > 0 and "Lv. " .. level or "—"
+						local title = statLine((group.gifted and "★ " or "") .. text, "×" .. group.count, group.speed, group.attack)
+						if group.gifted then title.TextColor3 = gold end
 					end
 					y += 4
 					if #bee.rows == 0 then
 						caption(row(details, y, 24), "No listed tokens", 10, -20).TextColor3 = muted
 						y += 24
 					else
-						statLine("Tokens", "Type", "Hive", "CD", true)
+						statLine("Tokens", "Type", "Hive", nil, true)
 						for _, token in ipairs(bee.rows) do
 							local title = statLine((token.special and "★ " or "") .. token.name,
-								"×" .. token.count, "×" .. totals[token.name], token.cd)
+								"×" .. token.count, "×" .. totals[token.name])
 							if token.special then title.TextColor3 = gold end
 						end
 					end
@@ -65950,9 +65926,17 @@ do
 					ring.BackgroundTransparency = 1
 					ring.Size = UDim2.fromScale(1, 1)
 					ring.Visible = false
-					hex(ring, 16.4, accent)
+					hex(ring, 16.5, accent)
 					ring.Parent = tile
-					local slot = {panels = hex(tile, 15, empty), tile = tile, ring = ring}
+					local inner = instanceNew("Frame")
+					inner.AnchorPoint = Vector2.new(0.5, 0.5)
+					inner.Position = UDim2.fromScale(0.5, 0.5)
+					inner.Size = UDim2.fromOffset(30, 26)
+					inner.BackgroundTransparency = 1
+					inner.Parent = tile
+					local scale = instanceNew("UIScale")
+					scale.Parent = inner
+					local slot = {panels = hex(inner, 15, empty), tile = tile, inner = inner, ring = ring, scale = scale}
 					slots[(x - 1) * 10 + y] = slot
 					tile.Parent = board
 				end
@@ -65964,7 +65948,7 @@ do
 			if slot.name == name and slot.gifted == star then return end
 			if slot.content then
 				slot.content:Destroy()
-				slot.content = nil
+				slot.content, slot.face = nil, nil
 			end
 			local def = name and t11.BeeTypes[name]
 			local fill = def and def.RarityColor3 or empty
@@ -65992,14 +65976,16 @@ do
 					if not list.Open then t5.ToggleFolder(list, true) end
 					details.CanvasPosition = Vector2.new(0, bees[name].top)
 				end)
-				content.Parent = slot.tile
+				slot.face = face
+				content.Parent = slot.inner
 				slot.content = content
 			end
 			slot.name, slot.gifted = name, star
 		end
 		local last
 		local function refresh()
-			local hive = u60(ClientStatCache.Get, nil, "Honeycomb")
+			local player = u60(ClientStatCache.Get)
+			local hive = player and player.Honeycomb
 			if not hive then return false end
 			local cells, signature, gifted = {}, {}, 0
 			for x = 1, 5 do
@@ -66010,8 +65996,8 @@ do
 						local star = table.find(cell.Traits or {}, "Gifted") ~= nil
 						if star then gifted += 1 end
 						local level = tonumber(cell.Lvl) or 0
-						local speed = formatStat(stat(cell, "Movespeed", level))
-						local attack = formatStat(stat(cell, "Attack", level))
+						local speed = beeSpeed(cell, level, player)
+						local attack = beeAttack(cell, star, player)
 						table.insert(cells, {name = cell.Type, gifted = star, x = x, y = y,
 							level = level, speed = speed, attack = attack})
 						table.insert(signature, table.concat({x, y, cell.Type, tostring(star), level, speed, attack}, ":"))
@@ -66042,7 +66028,7 @@ do
 			if not ok or not err then
 				last = nil
 				for _, slot in ipairs(slots) do paint(slot, nil) end
-				for _, slot in ipairs(slots) do slot.ring.Visible = false end
+				for _, slot in ipairs(slots) do slot.ring.Visible = false slot.scale.Scale = 1 end
 				details:ClearAllChildren()
 				status.Text = "Hive unavailable"
 				if not ok then warn(err) end
@@ -67408,7 +67394,17 @@ do
 		local blender = t3.blender
 		local recipe, selected, drag
 		local rows = {}
-		toys.autoblender = v3818("Auto Blender", folder, enableToys, toys2, "autoblender")
+		local function wakeBlender()
+			if not toys2.autoblender then return end
+			enableToys(true)
+			if not toys2.blenderOrders[1] or blender.busy then return end
+			if t1.task1 and t12.autofarm.enabled and not t1.context.passive then
+				t1:Cancel("blender", true, t1.task1, "cancelled")
+			end
+		end
+		toys.autoblender = v3818("Auto Blender", folder, function(on)
+			if on then wakeBlender() end
+		end, toys2, "autoblender")
 		local status = v3814("Checking Blender", folder)
 		local note = v3814("Select a recipe", folder)
 		local height = 26
@@ -67529,6 +67525,7 @@ do
 			selected = row
 			blender.save()
 			blender.note = "Queued " .. recipe
+			if #queue == 1 then wakeBlender() end
 			draw()
 			queueView.CanvasPosition = Vector2.new(0, math.max(0, (#queue - 4) * height))
 		end)
@@ -67538,7 +67535,7 @@ do
 			if not i then blender.note = "Select a queue item" return end
 			if i == 1 and blender.busy then blender.note = "Busy - try again" return end
 			if row.phase then
-				local ok, data = pcall(u60, ClientStatCache.Update)
+				local ok, data = pcall(blender.refresh)
 				if not ok or not data or blender.busy or queue ~= toys2.blenderOrders or queue[i] ~= row then
 					blender.note = "Check Blender first"
 					return
@@ -67561,13 +67558,18 @@ do
 				status.Text = done and string.format("%s %d/%d  %02d:%02d:%02d", job.Recipe, done, job.Count,
 					left // 3600, left // 60 % 60, left % 60) or "Timer unavailable"
 			else
-				status.Text = data and "Blender idle" or "Cache unavailable"
+				local count = #toys2.blenderOrders
+				status.Text = not data and "Cache unavailable" or count == 0 and "Queue empty • use Add to Queue"
+					or string.format("%d queued  •  Next: %s ×%d", count, toys2.blenderOrders[1].Recipe, toys2.blenderOrders[1].Count)
 			end
 			local reason
 			if toys2.autoblender and toys2.blenderOrders[1] then
 				if not u27 then reason = "Stop Everything is on"
 				elseif not toys2.enabled then reason = "Enable Auto Toys"
+				elseif not blender.busy and t12.autofarm.enabled and t1.context.passive then reason = "Waiting for field boost"
 				elseif not blender.busy and os.clock() - (blender.lastTick or 0) > 8 then reason = "Waiting for scheduler" end
+			elseif not job and not toys2.blenderOrders[1] and blender.note == "Removed" then
+				reason = recipe and recipe .. " selected" or "Select a recipe"
 			end
 			note.Text = blender.unsaved and "Queue save failed" or reason or blender.note or "Select recipe and amount"
 			draw()

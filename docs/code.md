@@ -74,8 +74,11 @@ Drag a waiting row up or down to reorder it. Hold near an edge to scroll.
 The current preset stores the order. Active crafts stay pinned. Remove Selected
 can discard a stale first entry only after a refresh confirms an idle Blender.
 
-Auto Blender enables Auto Toys. With Autofarm off, the same scheduler runs
-Blender alone. Stop Everything pauses both modes. Checks run at most once
+Auto Blender enables Auto Toys. An empty queue waits for Add to Queue.
+During Autofarm, Blender gets its own scheduler turn before the general
+Toys task. A queued order can interrupt normal gathering. Protected
+passives still take priority. Travel targets four studs above the platform.
+With Autofarm off, the same scheduler runs Blender alone. Stop Everything pauses both modes. Checks run at most once
 every four seconds. The timer includes offline progress. Collection requires
 an idle Blender and an inventory increase by the batch size.
 
@@ -113,17 +116,15 @@ resource collection. A stocked branch shows a one-unit example, excluded
 from totals. Shared stock is assigned in recipe order. The live timer
 above the tree is separate.
 
-Select a material with a [known source](material-sources.md) to show
-its sources below the row. Select it again to hide them. This also
-updates the Material Sources card. The grid uses one to three columns
-and grows vertically to show every entry.
+Use Material Sources to browse the [source list](material-sources.md).
+The grid uses one to three columns and grows to show every entry.
+Recipe rows only expand through their arrow.
 
 ### Session Info
 
 Only items gained during this session appear. Gain shows the amount received.
 Total shows current inventory and can drop to zero after spending.
 The header and rows share a 320-pixel width limit and shrink together.
-Select a listed item to toggle its sources when available.
 
 Items received starts at the first valid inventory snapshot and resets
 on script reload. It samples the local cache once per second, even while
@@ -138,20 +139,23 @@ every two seconds while visible. The board keeps all 50 slots in five
 staggered columns. Only changed slots redraw. Select a face to open its bee type.
 Hive Composition lists types by count. Grey counts are regular bees and
 gold counts are gifted bees. Select a type to outline matching cells in
-blue. Select it again to close. Gold inner edges still mark gifted cells.
+bright cyan and dim other faces. Select it again to close. Gold inner edges still mark gifted cells.
 
-The card groups bees with the same level, speed and attack. Atlas uses
-numeric cell stats when available. It can also read a level table or
-apply an explicit increment to a level-one value. These fields depend
-on the client and have only been tested with mock data. Missing values
-show a dash. Base values appear separately when available. The
-[Fandom page](https://bee-swarm-simulator.fandom.com/wiki/Bees) returned
-HTTP 403, so no level formulas from it have been verified.
+The card separates regular and gifted bees at each level. A star marks gifted
+rows. The supplied formulas use level-one base values. Attack per hit is
+(base + buffs) times the attack multiplier, times 1.5 for gifted bees.
+Level affects hit chance but adds no damage per hit. FinalAttack and
+live-only values are displayed without applying bonuses again.
+
+Normal speed is base speed times (1 + 0.03 × (level − 1)), then times
+(1 + Gifted Ninja bonus + Playtime Badge bonus). Bonuses are fractions.
+Live speed takes priority. A tilde marks estimates using zero for missing
+bonuses or one for a missing multiplier. A dash means unknown. Client
+field names are tested with mock data.
 
 Token rows show counts for the selected type and the full hive.
 Stars mark gifted-only abilities.
 
 Token totals count eligible bees, once per token per bee. They do not measure
 drops. The viewer reads ability definitions and falls back to a built-in list
-that may lag game updates. CD shows a numeric cooldown in seconds when supplied.
-A dash means unknown. It is not a live countdown.
+that may lag game updates.
