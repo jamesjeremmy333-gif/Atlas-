@@ -106,7 +106,8 @@ include nested Blender time for missing quantities only, without travel or
 resource collection. A stocked branch shows a one-unit example, excluded
 from totals. Shared stock is assigned in recipe order. The live timer
 above the tree is separate. Select ? for a hint or open Material Sources
-to browse the [provisional source list](material-sources.md).
+to browse the [source list](material-sources.md). The card shows the selected
+item and its sources. Inline hints wrap to fit the recipe branch.
 
 ### Session Info
 
@@ -119,9 +120,11 @@ two snapshots may be missed without a cumulative counter.
 ### Atlas 1.2 Hive and Goals
 
 Equipment Goals connects nested ingredients with lines. Hive reads Honeycomb
-every two seconds while visible. Select a face to open its bee type.
+every two seconds while visible. The board keeps all 50 slots in five
+staggered columns. Only changed slots redraw. Select a face to open its bee type.
 Gold outlines mark gifted bees. The list shows total, regular and gifted counts.
-A star on a token row means only gifted bees contribute.
+A star on a token row means only gifted bees contribute. The summary
+lists tokens by source count, highest first. Ties sort by name.
 
 Token totals count eligible bees, once per token per bee. They do not measure
 drops. The viewer reads ability definitions and falls back to a built-in list

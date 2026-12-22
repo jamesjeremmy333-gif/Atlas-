@@ -64835,44 +64835,61 @@ do
 			return recipes[key].Ingredients, recipes[key].Time
 		end
 
-		-- Local game guide and provisional gameplay notes. See docs/material-sources.md.
+		-- See docs/material-sources.md for the source list.
 		local sources = {
-			Ticket = "Wealth Clock, badge rewards, Ticket Shop on the mountain.",
-			MoonCharm = "Follow Fireflies at night. Try Moon Sprouts or the Blender.",
-			Strawberry = "Strawberry Field, Rose Field, Strawberry Dispenser at Red HQ.",
-			Blueberry = "Blue Flower Field, Bamboo Field, Blueberry Dispenser at Blue HQ.",
-			Pineapple = "Pineapple Patch. Collect fruit tokens or plant sprouts there.",
-			SunflowerSeed = "Sunflower Field. Collect seed tokens or plant sprouts there.",
-			RoyalJelly = "Royal Jelly Dispenser, mob drops and quest rewards.",
-			MagicBean = "Magic Bean Shop or rare mob drops.",
-			SpiritPetal = "Spirit Bear quest rewards 10, 20 and 30.",
-			Honey = "Convert pollen at your hive or collect honey tokens.",
-			Coconut = "Coconut Field, Coconut Crab and Coconut Dispenser.",
-			Glue = "Glue Dispenser in Gummy Bear's Lair or the Blender.",
-			Gumdrops = "Gumdrop Shop, mob drops or the Blender.",
-			Stinger = "Defeat a Rogue Vicious Bee. Check the Stinger Shop.",
-			StarJelly = "Boss drops or the Blender.",
-			Treat = "Treat Dispenser, Treat Shop or quest rewards.",
 			AntPass = "Free Ant Pass Dispenser near the Ant Challenge.",
-			DiamondEgg = "Black Bear quest rewards, rare boss drops or Ticket Tent.",
-			GoldEgg = "Ticket Tent, Black Bear quests and rare mob drops.",
-			CloudVial = "Defeat Wild Windy Bee.",
-			FieldDice = "Sprouts, mob drops or the Blender.",
-			Neonberry = "Puffshrooms and planters.",
 			Bitterberry = "Puffshrooms, planters and mob drops.",
-			RefreshingVial = "Use the Nectar Condenser with Refreshing Nectar.",
+			BlueExtract = "Blender, Gifted Bucko Bee quests, Memory Match, planters, Rhino Beetle (rare).",
+			Blueberry = "Blue Flower Field, Bamboo Field, Blueberry Dispenser at Blue HQ.",
+			["Box-O-Frogs"] = "Certain quests.",
+			CausticWax = "Puffshroom rewards or the Blender.",
+			CloudVial = "Wild Windy Bee, 35 Bee Zone, Memory Match, codes.",
+			Coconut = "Coconut Crab, Coconut Field, Coconut Dispenser, Memory Match, Cub Buddy, sprouts, codes.",
 			ComfortingVial = "Use the Nectar Condenser with Comforting Nectar.",
+			DiamondEgg = "Black Bear quest rewards, rare boss drops or Ticket Tent.",
+			Enzymes = "Blender, Memory Match, mobs, sprouts.",
+			FestiveBean = "Festive Gift (very rare), Beesmas presents and packs.",
+			FieldDice = "Sprouts, mob drops or the Blender.",
+			Glitter = "Blender, Spirit Bear quests, Fireflies, Memory Match, meteors, mobs, planters.",
+			Glue = "Glue Dispenser, Blender, Gummy Sprout, Memory Match, mobs, planters.",
+			GoldEgg = "Ticket Tent, Black Bear quests and rare mob drops.",
+			Gumdrops = "Gumdrop Shop (3 per ticket), Blender, Memory Match, meteors, mobs.",
+			HardWax = "Puffshrooms, planters or the Blender.",
+			Honey = "Convert pollen at your hive or collect honey tokens.",
+			Honeysuckle = "Planters, ladybugs, Samovar, Winter Memory Match.",
 			InvigoratingVial = "Use the Nectar Condenser with Invigorating Nectar.",
+			JellyBeans = "Bear quests, Ant Challenge, Memory Match, Cub Buddy, planters.",
+			MagicBean = "Magic Bean Shop (20 tickets), Robux Shop, Memory Match.",
+			["Marshmallow Bee"] = "Mondo Chick, codes.",
+			["Micro-Converter"] = "Mondo Chick, quests, mobs, Memory Match, codes.",
+			MoonCharm = "Follow Fireflies at night. Try Moon Sprouts or the Blender.",
 			MotivatingVial = "Use the Nectar Condenser with Motivating Nectar.",
+			Neonberry = "Puffshrooms and planters.",
+			NightBell = "Robux Shop, mobs, Memory Match, Wind Shrine badge.",
+			Oil = "Blender, Memory Match, mobs, sprouts.",
+			Pineapple = "Pineapple Patch. Collect fruit tokens or plant sprouts there.",
+			Present = "Bee Bear quests and Beesmas activities.",
+			PurplePotion = "Blender, Black Bear’s Mountain Mix, Tunnel Bear, King Beetle, Mythic Meteors.",
+			RedExtract = "Blender, Gifted Riley Bee quests, Memory Match, planters, Ladybug (rare).",
+			RefreshingVial = "Use the Nectar Condenser with Refreshing Nectar.",
+			RoyalJelly = "Royal Jelly Dispenser, mob drops and quest rewards.",
 			SatisfyingVial = "Use the Nectar Condenser with Satisfying Nectar.",
 			SoftWax = "Puffshrooms, planters or the Blender.",
-			HardWax = "Puffshrooms, planters or the Blender.",
+			SpiritPetal = "Spirit Bear quests 10, 20 and 30.",
+			StarJelly = "Boss drops or the Blender.",
+			Stinger = "Rogue Vicious Bee, Stinger Shop (10 tickets), Memory Match.",
+			Strawberry = "Strawberry Field, Rose Field, Strawberry Dispenser at Red HQ.",
+			SunflowerSeed = "Sunflower Field. Collect seed tokens or plant sprouts there.",
+			SuperSmoothie = "Blender, Tunnel Bear, meteors, Diamond Aphid.",
 			SwirledWax = "Rare Puffshroom rewards or the Blender.",
-			CausticWax = "Puffshroom rewards or the Blender.",
-			TropicalDrink = "Coconut Crab or the Blender.",
+			Ticket = "Ticket Shop, Wealth Clock, badges, Robux Shop, Memory Match, meteors, mobs, Honeystorm, sprouts.",
+			Translator = "Science Bear quests.",
+			Treat = "Treat Dispenser, Treat Shop or quest rewards.",
+			TropicalDrink = "Coconut Crab, Coconut Field and its sprouts, Blender, Memory Match.",
+			Whirligig = "Planters, Rhino Beetle.",
 		}
 		for _, key in ipairs(t3.blender.names) do
-			sources[key] = sources[key] or "Blender. Expand the recipe to see its ingredients."
+			sources[key] = sources[key] or "Blender."
 		end
 
 		local function requirements(key, amount, stats)
@@ -65214,7 +65231,11 @@ do
 							row.fill.Parent = row.box
 						end
 					end
-					local h = line.hint and 64 or line.key and 44 or 25
+					local h = line.key and 44 or 28
+					if line.hint then
+						local width = math.max(100, body.AbsoluteSize.X - offset - 25)
+						h = TextService:GetTextSize(line.hint, 12, row.title.Font, Vector2.new(width, 500)).Y + 16
+					end
 					row.box.Position = UDim2.fromOffset(offset, y)
 					row.box.Size = UDim2.new(1, -7 - offset, 0, h)
 					y += h
@@ -65230,7 +65251,12 @@ do
 					else
 						row.title.Text = line.hint or line.title
 						row.title.TextWrapped = line.hint ~= nil
-						row.title.Size = UDim2.new(1, -8, 0, h - 2)
+						row.box.BackgroundColor3 = color35
+						row.box.BackgroundTransparency = line.hint and 0.82 or 0.68
+						row.box.BorderSizePixel = 0
+						row.title.Position = UDim2.fromOffset(8, 0)
+						row.title.TextColor3 = line.hint and Color3.fromRGB(202, 213, 230) or Color3.fromRGB(223, 232, 246)
+						row.title.Size = UDim2.new(1, -16, 0, h - 2)
 					end
 				end
 				for i = #rows, #lines + 1, -1 do rows[i].box:Destroy() rows[i] = nil end
@@ -65309,18 +65335,33 @@ do
 				keys[name] = key
 			end
 			table.sort(names)
-			local selected = "Ticket"
-			local details = v3814("", folder)
-			details.Size = UDim2.new(1, -10, 0, 80)
+			local card = instanceNew("Frame")
+			card.BackgroundColor3 = color35
+			card.BackgroundTransparency = 0.78
+			card.BorderSizePixel = 0
+			card.Size = UDim2.new(1, -5, 0, 108)
+			instanceNew("UICorner").Parent = card
+			local thumb = instanceNew("Frame")
+			thumb.Size = UDim2.fromOffset(36, 36)
+			thumb.BackgroundTransparency = 1
+			thumb.Parent = card
+			local title = label(card, "", 40, 0, 48, 36)
+			title.TextSize = 13
+			local details = label(card, "", 10, 34, 20, 66)
 			details.TextWrapped = true
+			details.TextYAlignment = Enum.TextYAlignment.Top
+			details.TextColor3 = Color3.fromRGB(202, 213, 230)
 			local function show(key)
-				selected = key
-				details.Text = display(selected) .. "  •  " .. sources[selected]
+				thumb:ClearAllChildren()
+				icon(thumb, key, 7, 5, 26)
+				title.Text = display(key)
+				details.Text = sources[key]
 			end
+			show("Ticket")
 			v3820("Material", folder, names, false, function(name)
 				if keys[name] then show(keys[name]) end
-			end)
-			show(selected)
+			end, nil, nil, {Full = true})
+			card.Parent = folder.Box
 		end
 
 		local function trackGains(previous, gained, data)
@@ -65378,15 +65419,18 @@ do
 						box.BackgroundTransparency = 1
 						box.Parent = view
 						icon(box, key, 1, 2, 30)
-						label(box, display(key), 38, 0, 117, 34)
+						label(box, display(key), 38, 0, 126, 34)
 						local count = label(box, "", 0, 0, 0, 34)
 						count.Size = UDim2.fromOffset(78, 34)
-						count.Position = UDim2.new(1, -78, 0, 0)
+						count.Position = UDim2.new(1, -84, 0, 0)
 						count.TextXAlignment = Enum.TextXAlignment.Right
 						count.TextColor3 = Color3.fromRGB(94, 216, 155)
 						cell = {box = box, count = count}
 						cells[key] = cell
 					end
+					cell.box.BackgroundColor3 = color35
+					cell.box.BackgroundTransparency = i % 2 == 0 and 0.86 or 1
+					cell.box.BorderSizePixel = 0
 					cell.box.Position = UDim2.fromOffset(0, (i - 1) * 35)
 					cell.count.Text = "+" .. tostring(gained[key])
 				end
@@ -65482,7 +65526,7 @@ do
 					if n > 0 then
 						totals[key] = (totals[key] or 0) + n
 						local cd = info.seconds and tostring(info.seconds) .. "s" or "—"
-						table.insert(bee.rows, key .. " ×" .. n .. (info.special and " ★" or "") .. "   CD " .. cd)
+						table.insert(bee.rows, {name = key, count = n, special = info.special, cd = cd})
 					end
 				end
 			end
@@ -65493,72 +65537,180 @@ do
 		local viewer = v3816("Hive Viewer", tab)
 		local list = v3816("Bee List", tab, right)
 		local status = v3814("Reading hive...", viewer)
-		local gold = Color3.fromRGB(255, 211, 69)
-		local function outline(box)
-			local stroke = instanceNew("UIStroke")
-			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			stroke.Color = gold
-			stroke.Thickness = 2
-			stroke.Parent = box
-		end
+		local gold = Color3.fromRGB(238, 199, 102)
+		local muted = Color3.fromRGB(178, 191, 209)
 		local board = instanceNew("Frame")
-		board.BackgroundTransparency = 1
-		board.Size = UDim2.new(1, 0, 0, 300)
+		board.BackgroundColor3 = Color3.fromRGB(23, 24, 28)
+		board.BorderSizePixel = 0
+		board.Size = UDim2.new(1, -5, 0, 308)
+		instanceNew("UICorner").Parent = board
 		board.Parent = viewer.Box
+		status.TextXAlignment = Enum.TextXAlignment.Center
+
 		local function scroll(folder, height)
 			local frame = instanceNew("ScrollingFrame")
 			frame.BackgroundTransparency = 1
 			frame.BorderSizePixel = 0
 			frame.Size = UDim2.new(1, -5, 0, height)
 			frame.ScrollBarThickness = 4
+			frame.ScrollBarImageColor3 = muted
 			frame.ScrollingDirection = Enum.ScrollingDirection.Y
 			frame.Parent = folder.Box
 			return frame
 		end
-		v3814("Token sources • eligible bees", viewer)
-		local summary = scroll(viewer, 150)
-		v3814("Total / Regular / ★ Gifted", list)
-		local details = scroll(list, 360)
-		t5.ToggleFolder(viewer, true)
-		t5.ToggleFolder(list, true)
-		local expanded, bees = {}, {}
-		local function row(parent, text, y, button)
-			local line = (button and t7.button or t7.label):Clone()
-			line.Size = UDim2.new(1, -12, 0, 24)
-			line.Position = UDim2.fromOffset(4, y)
-			line.Text = text
-			line.TextSize = 12
+		local function caption(parent, text, x, width, center)
+			local label = t7.label:Clone()
+			label.Text = tostring(text)
+			label.TextSize = 11
+			label.TextTruncate = Enum.TextTruncate.AtEnd
+			label.Position = UDim2.new(x < 0 and 1 or 0, x, 0, 0)
+			label.Size = UDim2.new(width < 0 and 1 or 0, width, 1, 0)
+			if center then label.TextXAlignment = Enum.TextXAlignment.Center end
+			label.Parent = parent
+			return label
+		end
+		local function row(parent, y, height, button)
+			local line = button and t7.button:Clone() or instanceNew("Frame")
+			if button then line.Text = "" end
+			line.BackgroundColor3 = color35
+			line.BackgroundTransparency = 1
+			line.BorderSizePixel = 0
+			line.Size = UDim2.new(1, -10, 0, height)
+			line.Position = UDim2.fromOffset(2, y)
 			line.Parent = parent
 			return line
 		end
+		local function columns(parent, total, regular, gifted)
+			caption(parent, total, -110, 30, true)
+			caption(parent, regular, -80, 44, true).TextColor3 = muted
+			local badge = caption(parent, gifted, -36, 32, true)
+			badge.TextColor3 = gifted == 0 and muted or gold
+			if type(gifted) == "number" and gifted > 0 then
+				badge.Size = UDim2.fromOffset(30, 20)
+				badge.Position = UDim2.new(1, -35, 0.5, -10)
+				instanceNew("UICorner").Parent = badge
+				local stroke = instanceNew("UIStroke")
+				stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				stroke.Color = gold
+				stroke.Transparency = 0.25
+				stroke.Parent = badge
+			end
+		end
+		v3814("Token sources  •  eligible bees", viewer).TextColor3 = muted
+		local summary = scroll(viewer, 148)
+		local header = v3814("  Bee", list)
+		header.Size = UDim2.new(1, -13, 0, 22)
+		header.TextColor3 = muted
+		columns(header, "All", "Normal", "★")
+		local details = scroll(list, 350)
+		t5.ToggleFolder(viewer, true)
+		t5.ToggleFolder(list, true)
+		local expanded, bees = {}, {}
 		local function drawList()
 			details:ClearAllChildren()
-			local y = 3
+			local y = 2
 			for _, name in ipairs(sorted(bees)) do
 				local bee = bees[name]
 				bee.top = y
-				local button = row(details, (expanded[name] and "▼ " or "▶ ") .. name .. " Bee   " ..
-					bee.count .. " / " .. (bee.count - bee.gifted), y, true)
-				button.TextXAlignment = Enum.TextXAlignment.Left
-				local badge = row(button, "★ " .. bee.gifted, 3)
-				badge.Size = UDim2.fromOffset(40, 18)
-				badge.Position = UDim2.new(1, -44, 0, 3)
-				badge.TextXAlignment = Enum.TextXAlignment.Center
-				if bee.gifted > 0 then outline(badge) badge.TextColor3 = gold end
+				local button = row(details, y, 32, true)
+				button.BackgroundTransparency = expanded[name] and 0.24 or 0.69
+				local title = caption(button, (expanded[name] and "▼  " or "▶  ") .. name .. " Bee", 7, -118)
+				title.TextSize = 12
+				columns(button, bee.count, bee.count - bee.gifted, bee.gifted)
 				button.Activated:Connect(function()
 					expanded[name] = not expanded[name]
 					drawList()
 				end)
-				y += 28
+				y += 34
 				if expanded[name] then
-					if #bee.rows == 0 then row(details, "   No listed tokens", y) y += 24 end
-					for _, text in ipairs(bee.rows) do
-						row(details, "   " .. text, y)
+					if #bee.rows == 0 then
+						caption(row(details, y, 24), "No listed tokens", 16, -20).TextColor3 = muted
 						y += 24
 					end
+					for _, token in ipairs(bee.rows) do
+						local line = row(details, y, 25)
+						line.BackgroundTransparency = 0.89
+						local label = caption(line, (token.special and "★ " or "") .. token.name, 14, -115)
+						if token.special then label.TextColor3 = gold end
+						caption(line, "×" .. token.count, -96, 32, true)
+						caption(line, "CD " .. token.cd, -64, 62, true).TextColor3 = muted
+						y += 26
+					end
+					y += 4
 				end
 			end
 			details.CanvasSize = UDim2.fromOffset(0, y)
+		end
+
+		-- Three rectangles share the six corners of a flat-topped hexagon.
+		local function hex(parent, radius, color)
+			local panels = {}
+			for angle = 0, 120, 60 do
+				local panel = instanceNew("Frame")
+				panel.AnchorPoint = Vector2.new(0.5, 0.5)
+				panel.Position = UDim2.fromScale(0.5, 0.5)
+				panel.Size = UDim2.fromOffset(radius, math.sqrt(3) * radius)
+				panel.Rotation = angle
+				panel.BackgroundColor3 = color
+				panel.BorderSizePixel = 0
+				panel.Parent = parent
+				table.insert(panels, panel)
+			end
+			return panels
+		end
+		local slots = {}
+		local empty = Color3.fromRGB(61, 55, 40)
+		local function buildBoard()
+			for x = 1, 5 do
+				for y = 1, 10 do
+					local tile = instanceNew("Frame")
+					tile.BackgroundTransparency = 1
+					tile.Size = UDim2.fromOffset(30, 26)
+					tile.Position = UDim2.new(0.5, (x - 3) * 24 - 15, 0, 8 + (10 - y) * 28 + (x % 2) * 14)
+					local slot = {panels = hex(tile, 15, empty), tile = tile}
+					slots[(x - 1) * 10 + y] = slot
+					tile.Parent = board
+				end
+			end
+		end
+		local function paint(slot, cell)
+			local name = cell and cell.name
+			local star = cell and cell.gifted
+			if slot.name == name and slot.gifted == star then return end
+			if slot.content then
+				slot.content:Destroy()
+				slot.content = nil
+			end
+			local def = name and t11.BeeTypes[name]
+			local fill = def and def.RarityColor3 or empty
+			for _, panel in ipairs(slot.panels) do
+				panel.BackgroundColor3 = star and gold or fill
+			end
+			if def then
+				local content = instanceNew("Frame")
+				content.BackgroundTransparency = 1
+				content.Size = UDim2.fromScale(1, 1)
+				if star then hex(content, 13, fill) end
+				local face = instanceNew("ImageButton")
+				face.Size = UDim2.fromOffset(22, 22)
+				face.Position = UDim2.fromOffset(4, 2)
+				face.BackgroundTransparency = 1
+				face.Image = def.FaceOutline or ""
+				if not def.PrecoloredFace then
+					face.ImageColor3 = def.ColorType == "Red" and Color3.fromRGB(234, 75, 71)
+						or def.ColorType == "Blue" and Color3.fromRGB(91, 159, 237) or Color3.fromRGB(27, 42, 53)
+				end
+				face.Parent = content
+				face.Activated:Connect(function()
+					expanded[name] = true
+					drawList()
+					if not list.Open then t5.ToggleFolder(list, true) end
+					details.CanvasPosition = Vector2.new(0, bees[name].top)
+				end)
+				content.Parent = slot.tile
+				slot.content = content
+			end
+			slot.name, slot.gifted = name, star
 		end
 		local last
 		local function refresh()
@@ -65581,32 +65733,23 @@ do
 			if key == last then return true end
 			local totals
 			bees, totals = summarize(cells)
-			board:ClearAllChildren()
-			for _, cell in ipairs(cells) do
-				local def = t11.BeeTypes[cell.name]
-				local face = instanceNew("ImageButton")
-				face.Size = UDim2.fromOffset(26, 26)
-				face.Position = UDim2.new(0.5, (cell.x - 3) * 32 - 13 + (cell.y % 2) * 14 - 7, 0, (10 - cell.y) * 30 + 2)
-				face.BackgroundColor3 = def.RarityColor3
-				face.Image = def.FaceOutline or ""
-				face.BorderSizePixel = 0
-				if not def.PrecoloredFace then
-					face.ImageColor3 = def.ColorType == "Red" and Color3.fromRGB(234,75,71)
-						or def.ColorType == "Blue" and Color3.fromRGB(91,159,237) or Color3.fromRGB(27,42,53)
-				end
-				if cell.gifted then outline(face) end
-				face.Parent = board
-				face.Activated:Connect(function()
-					expanded[cell.name] = true
-					drawList()
-					if not list.Open then t5.ToggleFolder(list, true) end
-					details.CanvasPosition = Vector2.new(0, bees[cell.name].top)
-				end)
-			end
+			if #slots == 0 then buildBoard() end
+			local occupied = {}
+			for _, cell in ipairs(cells) do occupied[(cell.x - 1) * 10 + cell.y] = cell end
+			for index, slot in ipairs(slots) do paint(slot, occupied[index]) end
 			summary:ClearAllChildren()
 			local keys = sorted(totals)
-			for i, token in ipairs(keys) do row(summary, token .. " ×" .. totals[token], (i - 1) * 24) end
-			summary.CanvasSize = UDim2.fromOffset(0, #keys * 24)
+			table.sort(keys, function(a, b)
+				if totals[a] == totals[b] then return a < b end
+				return totals[a] > totals[b]
+			end)
+			for i, token in ipairs(keys) do
+				local line = row(summary, (i - 1) * 25, 24)
+				line.BackgroundTransparency = i % 2 == 0 and 0.87 or 1
+				caption(line, token, 8, -56).TextSize = 12
+				caption(line, "×" .. totals[token], -44, 40, true).TextColor3 = muted
+			end
+			summary.CanvasSize = UDim2.fromOffset(0, #keys * 25)
 			drawList()
 			status.Text = #cells .. " bees   •   ★ " .. gifted .. " gifted"
 			last = key
@@ -65622,7 +65765,7 @@ do
 			reading = false
 			if not ok or not err then
 				last = nil
-				board:ClearAllChildren()
+				for _, slot in ipairs(slots) do paint(slot, nil) end
 				summary:ClearAllChildren()
 				details:ClearAllChildren()
 				status.Text = "Hive unavailable"
