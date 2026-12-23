@@ -62,23 +62,26 @@ Manual Rejoin queues atlas1.2.lua from jamesjeremmy333-gif/Atlas- on main.
 It stops if the teleport queue is unavailable. Automatic retries still
 teleport if queuing fails.
 
-Combat > Mob Box Filled ESP has two box shapes. Auto uses named hitboxes
-when available, then visible parts or model bounds. It follows visible
-Crab limbs separately. Cube uses the longest side of the model bounds
-for all three axes. Wild bee bounds have a minimum size of three studs
-when no hitbox is available. Neither mode reads server damage volumes.
+Open Combat > Mob ESP and enable Mob Box Filled ESP. Show Mobs saves
+individual checkmarks for Stick Bug, Robo Bear and Ant families, Mondo Chick,
+Vicious Bee, Commando Chick and Coconut Crab. All listed types start checked.
+Uncheck every type to hide everything. Unlisted mobs such as Windy are excluded.
 
-Use Mob Color and Attack Color for the two color wheels. Reset restores
-orange for mobs and red for attacks. Transparency runs from 0 (solid) to
-100 (invisible). The default is 50. The preset stores these settings.
+Auto highlights the whole Stick Bug model and its relatives. Other mobs use
+named hitboxes, visible parts or model bounds. Cube uses the longest side
+for all three axes. Mob Color and Attack Color reset to orange and red.
+Transparency ranges from 0 (solid) to 100 (invisible) and defaults to 50.
 
-Attack markers follow named claw and pincer parts, spikes, Spinner parts,
-Grenades, Gust and TornadoInstance. The disk filter accepts widths of 10 or
-over 38 studs and skips purple disks and GuiAttach bonuses. The NPCBees
-folder also supplies Windy and Vicious targets. Fire Ant highlights use
-FireParticles on flower tiles. Hide Flowers removes these markers.
-Names and bounds are estimates. Friendly effects may share names, and
-attacks without known markers can be missed.
+A gold arrow follows Spinner movement along the ground. It hides at rest.
+IN counts down to activation, HIT to a warning disk ending and END to expiry.
+Atlas reads server timestamps or durations where available. Otherwise it
+learns from complete marker lifetimes during this session. A ~ marks an
+estimate. Unknown times stay hidden until a sample is available. Fire Ant
+tiles have no timer and require Hide Flowers to be off.
+
+Shared disks and spikes may not identify their owner. Atlas uses disk size
+and marker names as hints. Shared Vicious attacks follow either Vicious
+checkbox. These client markers do not establish server damage bounds.
 
 ### Toys in Atlas 1.2
 

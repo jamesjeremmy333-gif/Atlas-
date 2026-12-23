@@ -756,6 +756,7 @@ do
 						starsaw = false,
 						starsaw2 = false,
 						mobESP = false,
+						mobTargets = false,
 						mobShape = "Auto",
 						mobTransparency = 50,
 						mobTint = false,
@@ -66659,48 +66660,96 @@ do
 		}
 		local Combat2 = v3816("Combat", Combat)
 
-		combat.mobESP = v3818("Mob Box Filled ESP", Combat2, nil, combat2, "mobESP", {
-			Tooltip = "Auto follows hitbox parts or visible body parts. Cube encloses the whole mob. Attack markers are estimates.\nFire Ant trails require Hide Flowers to be off."
+		local esp = v3816("Mob ESP", Combat)
+		local targets = {
+			"Stick Bug", "Stick Nymph", "Stick Bug Totem",
+			"Cogmower", "Gold Cogmower", "Cogturret", "Mechsquito", "Mega Mechsquito",
+			"Party Cogmower", "Party Cogturret", "Party Mechsquito", "Party Mega Mechsquito",
+			"Ant", "Army Ant", "Flying Ant", "Fire Ant", "Giant Ant",
+			"Mondo Chick", "Vicious Bee", "Gifted Vicious Bee", "Commando Chick", "Coconut Crab"
+		}
+		combat.mobESP = v3818("Mob Box Filled ESP", esp, nil, combat2, "mobESP", {
+			Tooltip = "Auto highlights Stick Bug silhouettes. Cube encloses the whole mob. ~ means estimated time.\nFire Ant trails require Hide Flowers to be off."
 		})
-		combat.mobShape = v3820("Box Shape", Combat2, {"Auto", "Cube"}, nil, nil, combat2, "mobShape", {Full = true})
-		combat.mobTransparency = v3821("Transparency (%)", Combat2, nil, 0, 100, combat2, "mobTransparency", {Left = true})
+		combat.mobTargets = v3820("Show Mobs", esp, targets, nil, nil, combat2, "mobTargets", {
+			Multiple = true, Full = true
+		})
+		combat.mobShape = v3820("Box Shape", esp, {"Auto", "Cube"}, nil, nil, combat2, "mobShape", {Full = true})
+		combat.mobTransparency = v3821("Transparency (%)", esp, nil, 0, 100, combat2, "mobTransparency", {Left = true})
 		do
 			local defaultMob, defaultAttack = Color3.fromRGB(255, 167, 55), Color3.fromRGB(255, 55, 65)
 			local mobColor, attackColor = defaultMob, defaultAttack
-			combat.mobTint = v3822("Mob Color", Combat2, function(color)
+			combat.mobTint = v3822("Mob Color", esp, function(color)
 				mobColor = color or defaultMob
 			end, combat2, "mobTint", defaultMob)
-			combat.attackTint = v3822("Attack Color", Combat2, function(color)
+			combat.attackTint = v3822("Attack Color", esp, function(color)
 				attackColor = color or defaultAttack
 			end, combat2, "attackTint", defaultAttack)
 
 			local monsters, particles = workspace.Monsters, workspace.Particles
 			local boxes, markers, fires, drawn = {}, {}, {}, {}
 			local enabled, elapsed = false, 0
-			local damage = {damagebox = true, damagezone = true, damagepart = true, attackhitbox = true,
-				grenade = true, spike = true, spikes = true, viciousspike = true, impale = true,
-				gust = true, tornado = true, tornadoinstance = true}
-			local function isClaw(name)
-				return name:find("claw", 1, true) or name:find("pincer", 1, true)
+			local names = {vicious = "Vicious Bee", giftedvicious = "Gifted Vicious Bee",
+				rogueviciousbee = "Vicious Bee", giftedrogueviciousbee = "Gifted Vicious Bee",
+				goldencogmower = "Gold Cogmower", stickbugdefensetotem = "Stick Bug Totem"}
+			for _, name in ipairs(targets) do names[name:lower():gsub(" ", "")] = name end
+			local function identify(name)
+				local key = name:lower():gsub("%s*%b()", ""):gsub("[%s%-]", "")
+				return names[key]
 			end
-			local function track(part)
+			local function selected(name)
+				local filter = t12.combat.mobTargets
+				return name and (not filter or filter[name])
+			end
+			local extras = {}
+			local highlights = instanceNew("Folder")
+			highlights.Name = "AtlasMobOutlines"
+			highlights.Parent = workspace
+			ScreenGui.Destroying:Connect(function() highlights:Destroy() end)
+			local function extraMob(item)
+				local name = identify(item.Name)
+				if name and (name:find("Cog") or name:find("Mechsquito") or name == "Stick Bug Totem") then
+					extras[item] = true
+				end
+			end
+			for i, root in ipairs({workspace, particles}) do
+				t10:Add("espExtraAdded" .. i, root.ChildAdded:Connect(extraMob))
+				t10:Add("espExtraRemoved" .. i, root.ChildRemoved:Connect(function(item) extras[item] = nil end))
+				for _, item in ipairs(root:GetChildren()) do extraMob(item) end
+			end
+
+			local lifetimes = {}
+			local attacks = {grenade = "Commando Chick", spinner = "Stick Bug", spike = "Vicious Bee",
+				spikes = "Vicious Bee", viciousspike = "Vicious Bee", impale = "Vicious Bee"}
+			local damage = {damagebox = true, damagezone = true, damagepart = true, attackhitbox = true}
+			local function track(part, existing)
 				if not enabled or not part:IsA("BasePart") then return end
-				local name = part.Name:lower()
-				local parent = part.Parent
-				if name == "warningdisk" or damage[name] or isClaw(name)
-					or (name:find("vicious", 1, true) and part:IsDescendantOf(particles)) then
-					markers[part] = true
-					return
-				end
-				while parent and parent ~= monsters and parent ~= particles do
-					local group = parent.Name:lower()
-					if damage[group] or isClaw(group) or (group == "spinner" and name == "part")
-						or (group:find("vicious", 1, true) and parent:IsDescendantOf(particles)) then
-						markers[part] = true
-						return
+				local node, source, kind, owner = part
+				while node and node ~= monsters and node ~= particles do
+					local key = node.Name:lower()
+					if node.Parent == monsters then owner = identify(node.Name) end
+					if node.Parent == particles then owner = identify(node.Name) or (key == "spinner" and "Stick Bug" or nil) end
+					if not source then
+						if attacks[key] and (key ~= "spinner" or part == node or part.Name == "Part") then
+							source, kind = node, key
+						elseif key == "warningdisk" or damage[key] then
+							source, kind = node, key
+						elseif key:find("claw", 1, true) or key:find("pincer", 1, true) then
+							source, kind = node, "claw"
+						elseif node.Parent == particles and key:find("vicious", 1, true) then
+							source, kind = node, "viciousspike"
+						end
 					end
-					parent = parent.Parent
+					node = node.Parent
 				end
+				if not source or (node == monsters and not owner) then return end
+				local shared = not owner and node == particles
+				owner = owner or attacks[kind] or (kind == "claw" and "Coconut Crab")
+				if not owner and kind ~= "warningdisk" then return end
+				markers[part] = {source = source, kind = kind, owner = owner, shared = shared, start = not existing and os.clock() or nil}
+			end
+			local function timingKey(mark, part)
+				return mark.kind == "warningdisk" and mark.kind .. math.round(part.Size.X) or mark.kind
 			end
 			local function clear(item)
 				if boxes[item] then
@@ -66709,6 +66758,14 @@ do
 				end
 			end
 			local function forget(item)
+				local mark = markers[item]
+				if mark and mark.start and mark.kind ~= "claw" then
+					local age = os.clock() - mark.start
+					if age >= 0.25 and age <= 120 then
+						local key = timingKey(mark, item)
+						lifetimes[key] = lifetimes[key] and lifetimes[key] * 0.7 + age * 0.3 or age
+					end
+				end
 				markers[item] = nil
 				fires[item] = nil
 				clear(item)
@@ -66730,6 +66787,79 @@ do
 				box.Size = size
 				box.CFrame = offset
 			end
+			-- Screen-space timer and a world-space arrow use separate frames of reference.
+			local function countdown(part, mark, now, server)
+				local source = mark.source
+				local activate = source:GetAttribute("ActivateAt") or source:GetAttribute("SpawnTime")
+				local finish = source:GetAttribute("ExpiresAt") or source:GetAttribute("EndTime")
+				local left, prefix
+				if type(activate) == "number" and activate > server then
+					left, prefix = activate - server, "IN "
+				elseif type(finish) == "number" and finish > server then
+					left, prefix = finish - server, "END "
+				elseif mark.start then
+					local duration = source:GetAttribute("Duration") or source:GetAttribute("Lifetime")
+					local exact = type(duration) == "number"
+					duration = exact and duration or lifetimes[timingKey(mark, part)]
+					if duration then
+						left = duration - (now - mark.start)
+						prefix = (exact and "" or "~") .. (mark.kind == "warningdisk" and "HIT " or "END ")
+					end
+				end
+				local box = boxes[part]
+				local timer = box:FindFirstChild("Countdown")
+				if not left or left <= 0 or left > 120 then
+					if timer then timer.Enabled = false end
+					return
+				end
+				if not timer then
+					timer = instanceNew("BillboardGui")
+					timer.Name, timer.Adornee = "Countdown", part
+					timer.Size = UDim2.fromOffset(86, 23)
+					timer.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
+					timer.AlwaysOnTop, timer.MaxDistance = true, 180
+					local label = instanceNew("TextLabel")
+					label.Name, label.Size = "Time", UDim2.fromScale(1, 1)
+					label.BackgroundColor3 = Color3.fromRGB(23, 29, 42)
+					label.BackgroundTransparency = 0.12
+					label.Font, label.TextSize = Enum.Font.GothamBold, 13
+					local corner = instanceNew("UICorner")
+					corner.CornerRadius, corner.Parent = UDim.new(0, 7), label
+					label.Parent, timer.Parent = timer, box
+				end
+				timer.Enabled = true
+				timer.Time.TextColor3 = left <= 1 and Color3.fromRGB(255, 129, 109) or Color3.fromRGB(242, 247, 255)
+				timer.Time.Text = string.format("%s%.1fs", prefix, math.ceil(left * 10) / 10)
+			end
+			local function direction(part, mark)
+				local position = part.Position
+				local previous = mark.position
+				mark.position = position
+				if not previous then return end
+				local delta = Vector3.new(position.X - previous.X, 0, position.Z - previous.Z)
+				local box = boxes[part]
+				local moving = delta.Magnitude > 0.015 and delta.Magnitude < 15
+				if not moving and not box:FindFirstChild("Arrow1") then return end
+				local aim = moving and part.CFrame:ToObjectSpace(CFrame.lookAt(position, position + delta))
+				for i = 1, 3 do
+					local id = "Arrow" .. i
+					local bar = box:FindFirstChild(id)
+					if not bar then
+						bar = instanceNew("BoxHandleAdornment")
+						bar.Name, bar.Adornee = id, part
+						bar.AlwaysOnTop, bar.ZIndex = true, 4
+						bar.Size = Vector3.new(0.36, 0.25, i == 1 and 6 or 2.5)
+						bar.Color3 = Color3.fromRGB(255, 229, 121)
+						bar.Parent = box
+					end
+					bar.Visible = moving
+					if moving then
+						local side = i == 2 and 1 or -1
+						bar.CFrame = aim * (i == 1 and CFrame.new(0, 1, -4)
+							or CFrame.new(side * 0.88, 1, -6.12) * CFrame.Angles(0, side * math.pi / 4, 0))
+					end
+				end
+			end
 			local function bodySize(size, cube, bee)
 				if bee then
 					-- A wild bee may only expose a tiny moving root.
@@ -66740,8 +66870,11 @@ do
 				return Vector3.new(edge, edge, edge)
 			end
 			local function drawMob(mob, cube)
+				local target = identify(mob.Name)
+				if not selected(target) then return end
+				local stick = target:sub(1, 5) == "Stick"
 				local name = mob.Name:lower()
-				local bee = name:find("vicious", 1, true) or name:find("windy", 1, true)
+				local bee = name:find("vicious", 1, true)
 				if mob:IsA("BasePart") then
 					if not markers[mob] then show(mob, mob, bodySize(mob.Size, cube, bee), CFrame.identity, false) end
 					return
@@ -66752,7 +66885,7 @@ do
 				local anchor = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChildWhichIsA("BasePart", true)
 				if not anchor or not anchor:IsA("BasePart") then return end
 				local crab = name:find("crab", 1, true)
-				if not cube then
+				if not cube and not stick then
 					local visible, shapes = {}, {}
 					for _, part in ipairs(mob:GetDescendants()) do
 						if not part:IsA("BasePart") or markers[part] then continue end
@@ -66771,6 +66904,24 @@ do
 						end
 						return
 					end
+				end
+				if stick and not cube then
+					local outline = boxes[mob]
+					if not outline or not outline:IsA("Highlight") then
+						clear(mob)
+						outline = instanceNew("Highlight")
+						outline.Adornee = mob
+						outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+						outline.Parent = highlights
+						boxes[mob] = outline
+					end
+					drawn[mob] = true
+					outline.FillColor, outline.OutlineColor = mobColor, mobColor
+					outline.FillTransparency = (t12.combat.mobTransparency or 50) / 100
+					outline.OutlineTransparency = outline.FillTransparency ^ 2
+					return
+				elseif boxes[mob] and boxes[mob]:IsA("Highlight") then
+					clear(mob)
 				end
 				local center, size = mob:GetBoundingBox()
 				show(mob, anchor, bodySize(size, cube, bee), anchor.CFrame:ToObjectSpace(center), false)
@@ -66801,7 +66952,7 @@ do
 						return
 					end
 					for _, root in ipairs(roots) do
-						for _, part in ipairs(root:GetDescendants()) do track(part) end
+						for _, part in ipairs(root:GetDescendants()) do track(part, true) end
 					end
 					if flowers and flowers.Parent then
 						for _, effect in ipairs(flowers:GetDescendants()) do trackFire(effect) end
@@ -66815,25 +66966,32 @@ do
 				table.clear(drawn)
 				local cube = t12.combat.mobShape == "Cube"
 				for _, mob in ipairs(monsters:GetChildren()) do drawMob(mob, cube) end
+				for mob in pairs(extras) do drawMob(mob, cube) end
 				local npcs = workspace:FindFirstChild("NPCBees")
 				if npcs then
 					for _, bee in ipairs(npcs:GetChildren()) do
-						if bee.Name:find("Windy", 1, true) or bee.Name:find("Vicious", 1, true) then
+						if bee.Name:find("Vicious", 1, true) then
 							drawMob(bee, cube)
 						end
 					end
 				end
-				for part in pairs(markers) do
+				local now, server = os.clock(), workspace:GetServerTimeNow()
+				for part, mark in pairs(markers) do
+					local owner = mark.owner
 					local size = part.Size
 					if part.Name == "WarningDisk" then
 						if part.BrickColor.Name == "Royal purple" or part:FindFirstChild("GuiAttach")
 							or (size.X ~= 10 and size.X <= 38) then continue end
+						owner = owner or (size.X == 10 and "Vicious Bee" or "Coconut Crab")
 						size = Vector3.new(size.X, math.max(size.Y, 0.5), size.Z)
 					end
+					if not selected(owner) and not (mark.shared and owner == "Vicious Bee" and selected("Gifted Vicious Bee")) then continue end
 					show(part, part, size, CFrame.identity, true)
+					if mark.kind == "spinner" then direction(part, mark) end
+					if mark.kind ~= "claw" then countdown(part, mark, now, server) end
 				end
 				for effect, tile in pairs(fires) do
-					if not effect:IsA("ParticleEmitter") or effect.Enabled then
+					if selected("Fire Ant") and (not effect:IsA("ParticleEmitter") or effect.Enabled) then
 						local size = tile.Size
 						show(effect, tile, Vector3.new(size.X, math.max(size.Y, 1), size.Z), CFrame.identity, true)
 					end
@@ -71127,6 +71285,11 @@ if built ~= 1 then
 		t5.ToggleSwitch(combat.starsaw, combat2.starsaw)
 		t5.SetDropdown(combat.starsaw2, combat2.starsaw2)
 		t5.ToggleSwitch(combat.mobESP, combat2.mobESP)
+		if type(combat2.mobTargets) ~= "table" then
+			combat2.mobTargets = {}
+			for name in pairs(combat.mobTargets.Items) do combat2.mobTargets[name] = true end
+		end
+		t5.SetDropdown(combat.mobTargets, combat2.mobTargets)
 		t5.SetDropdown(combat.mobShape, combat2.mobShape or "Auto")
 		t5.SetSlider(combat.mobTransparency, combat2.mobTransparency or 50)
 		combat.mobTint(type_(combat2.mobTint) == "table" and Color3.fromHSV(unpack(combat2.mobTint)))
