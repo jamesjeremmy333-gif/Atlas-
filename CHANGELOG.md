@@ -10,6 +10,10 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Add Auto and Cube shapes, transparency and two color pickers to Mob ESP.
+  Track crab claws, wild bees, spikes, tornadoes and Fire Ant trails.
+  Document marker limits and the Hide Flowers conflict.
+
 - Move Mob Box Filled ESP to Combat. Show monster bounds and separate
   attack markers at 50% opacity. Document the disk filter and its limits.
 

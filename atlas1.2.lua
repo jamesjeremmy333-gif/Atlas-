@@ -756,6 +756,10 @@ do
 						starsaw = false,
 						starsaw2 = false,
 						mobESP = false,
+						mobShape = "Auto",
+						mobTransparency = 50,
+						mobTint = false,
+						attackTint = false,
 						babylove = false,
 						babylovefarm = false,
 						tunnelbear = false,
@@ -62095,7 +62099,7 @@ do
 		return color36, string.format("#%02X%02X%02X", v4052, v4053, v4054), string.format("%d, %d, %d", v4052, v4053, v4054)
 	end
 
-	v3822 = function(p583, p584, p585, p586, p587)
+	v3822 = function(p583, p584, p585, p586, p587, defaultColor)
 		local clone = t7.button:Clone()
 
 		clone.Text = p583
@@ -62255,7 +62259,7 @@ do
 				clone2:Destroy()
 			end)
 			clone9.MouseButton1Click:Connect(function()
-				v4074(color35:ToHSV())
+				v4074((defaultColor or color35):ToHSV())
 			end)
 			TextBox2.FocusLost:Connect(function()
 				local match, v4090, v4091 = TextBox2.Text:match("^(%d+),%s*(%d+),%s*(%d+)$")
@@ -62300,7 +62304,7 @@ do
 			if p586[p587] then
 				v4074(unpack(p586[p587]))
 			else
-				v4074(color35:ToHSV())
+				v4074((defaultColor or color35):ToHSV())
 			end
 
 			u42 = { clone2 }
@@ -66656,19 +66660,46 @@ do
 		local Combat2 = v3816("Combat", Combat)
 
 		combat.mobESP = v3818("Mob Box Filled ESP", Combat2, nil, combat2, "mobESP", {
-			Tooltip = "Orange: monster bounds. Red: attack markers (approximate)."
+			Tooltip = "Auto follows hitbox parts or visible body parts. Cube encloses the whole mob. Attack markers are estimates.\nFire Ant trails require Hide Flowers to be off."
 		})
+		combat.mobShape = v3820("Box Shape", Combat2, {"Auto", "Cube"}, nil, nil, combat2, "mobShape", {Full = true})
+		combat.mobTransparency = v3821("Transparency (%)", Combat2, nil, 0, 100, combat2, "mobTransparency", {Left = true})
 		do
+			local defaultMob, defaultAttack = Color3.fromRGB(255, 167, 55), Color3.fromRGB(255, 55, 65)
+			local mobColor, attackColor = defaultMob, defaultAttack
+			combat.mobTint = v3822("Mob Color", Combat2, function(color)
+				mobColor = color or defaultMob
+			end, combat2, "mobTint", defaultMob)
+			combat.attackTint = v3822("Attack Color", Combat2, function(color)
+				attackColor = color or defaultAttack
+			end, combat2, "attackTint", defaultAttack)
+
 			local monsters, particles = workspace.Monsters, workspace.Particles
-			local boxes, markers = {}, {}
+			local boxes, markers, fires, drawn = {}, {}, {}, {}
 			local enabled, elapsed = false, 0
-			local damage = {DamageBox = true, DamageZone = true, DamagePart = true, AttackHitbox = true}
+			local damage = {damagebox = true, damagezone = true, damagepart = true, attackhitbox = true,
+				grenade = true, spike = true, spikes = true, viciousspike = true, impale = true,
+				gust = true, tornado = true, tornadoinstance = true}
+			local function isClaw(name)
+				return name:find("claw", 1, true) or name:find("pincer", 1, true)
+			end
 			local function track(part)
 				if not enabled or not part:IsA("BasePart") then return end
-				local name = part.Name
-				if damage[name] or name == "WarningDisk" or name == "Grenade"
-					or (name == "Part" and part.Parent and part.Parent.Name == "Spinner") then
+				local name = part.Name:lower()
+				local parent = part.Parent
+				if name == "warningdisk" or damage[name] or isClaw(name)
+					or (name:find("vicious", 1, true) and part:IsDescendantOf(particles)) then
 					markers[part] = true
+					return
+				end
+				while parent and parent ~= monsters and parent ~= particles do
+					local group = parent.Name:lower()
+					if damage[group] or isClaw(group) or (group == "spinner" and name == "part")
+						or (group:find("vicious", 1, true) and parent:IsDescendantOf(particles)) then
+						markers[part] = true
+						return
+					end
+					parent = parent.Parent
 				end
 			end
 			local function clear(item)
@@ -66679,40 +66710,101 @@ do
 			end
 			local function forget(item)
 				markers[item] = nil
+				fires[item] = nil
 				clear(item)
 			end
 			local function show(item, anchor, size, offset, attack)
 				local box = boxes[item]
 				if not box then
 					box = instanceNew("BoxHandleAdornment")
-					box.Name = attack and "AtlasAttack" or "AtlasMob"
-					box.Color3 = attack and Color3.fromRGB(255, 55, 65) or Color3.fromRGB(255, 167, 55)
-					box.Transparency = 0.5
 					box.AlwaysOnTop = true
-					box.ZIndex = attack and 2 or 1
 					box.Parent = ScreenGui
 					boxes[item] = box
 				end
+				drawn[item] = true
+				box.Name = attack and "AtlasAttack" or "AtlasMob"
+				box.Color3 = attack and attackColor or mobColor
+				box.Transparency = (t12.combat.mobTransparency or 50) / 100
+				box.ZIndex = attack and 2 or 1
 				box.Adornee = anchor
 				box.Size = size
 				box.CFrame = offset
+			end
+			local function bodySize(size, cube, bee)
+				if bee then
+					-- A wild bee may only expose a tiny moving root.
+					size = Vector3.new(math.max(size.X, 3), math.max(size.Y, 3), math.max(size.Z, 3))
+				end
+				if not cube then return size end
+				local edge = math.max(size.X, size.Y, size.Z)
+				return Vector3.new(edge, edge, edge)
+			end
+			local function drawMob(mob, cube)
+				local name = mob.Name:lower()
+				local bee = name:find("vicious", 1, true) or name:find("windy", 1, true)
+				if mob:IsA("BasePart") then
+					if not markers[mob] then show(mob, mob, bodySize(mob.Size, cube, bee), CFrame.identity, false) end
+					return
+				end
+				if not mob:IsA("Model") then return end
+				local humanoid = mob:FindFirstChildOfClass("Humanoid")
+				if humanoid and humanoid.Health <= 0 then return end
+				local anchor = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChildWhichIsA("BasePart", true)
+				if not anchor or not anchor:IsA("BasePart") then return end
+				local crab = name:find("crab", 1, true)
+				if not cube then
+					local visible, shapes = {}, {}
+					for _, part in ipairs(mob:GetDescendants()) do
+						if not part:IsA("BasePart") or markers[part] then continue end
+						local key = part.Name:lower()
+						if key:find("hitbox", 1, true) or key == "hurtbox" or key == "collision" then
+							table.insert(shapes, part)
+						elseif part.Transparency < 1 then
+							table.insert(visible, part)
+						end
+					end
+					-- Crab limbs can extend far outside the central collision part.
+					local parts = (#shapes > 0 and not crab) and shapes or visible
+					if #parts > 0 and (not bee or #shapes > 0) then
+						for _, part in ipairs(parts) do
+							show(part, part, part.Size, CFrame.identity, false)
+						end
+						return
+					end
+				end
+				local center, size = mob:GetBoundingBox()
+				show(mob, anchor, bodySize(size, cube, bee), anchor.CFrame:ToObjectSpace(center), false)
 			end
 			local roots = {monsters, particles}
 			for i, root in ipairs(roots) do
 				t10:Add("attackAdded" .. i, root.DescendantAdded:Connect(track))
 				t10:Add("attackRemoved" .. i, root.DescendantRemoving:Connect(forget))
 			end
-			t10:Add("mobRemoved", monsters.ChildRemoved:Connect(forget))
+			local flowers = workspace:FindFirstChild("Flowers")
+			local function trackFire(effect)
+				if enabled and effect.Name == "FireParticles" and effect.Parent and effect.Parent:IsA("BasePart") then
+					fires[effect] = effect.Parent
+				end
+			end
+			if flowers then
+				t10:Add("espFireAdded", flowers.DescendantAdded:Connect(trackFire))
+				t10:Add("espFireRemoved", flowers.DescendantRemoving:Connect(forget))
+			end
 			t10:Add("attackESP", RunService.Heartbeat:Connect(function(dt)
 				if enabled ~= t12.combat.mobESP then
 					enabled = t12.combat.mobESP
 					if not enabled then
 						for item in pairs(boxes) do clear(item) end
 						table.clear(markers)
+						table.clear(fires)
+						table.clear(drawn)
 						return
 					end
 					for _, root in ipairs(roots) do
 						for _, part in ipairs(root:GetDescendants()) do track(part) end
+					end
+					if flowers and flowers.Parent then
+						for _, effect in ipairs(flowers:GetDescendants()) do trackFire(effect) end
 					end
 					elapsed = 1
 				end
@@ -66720,32 +66812,34 @@ do
 				elapsed += dt
 				if elapsed < 0.05 then return end
 				elapsed = 0
-				for _, mob in ipairs(monsters:GetChildren()) do
-					if mob:IsA("Model") then
-						local humanoid = mob:FindFirstChildOfClass("Humanoid")
-						local anchor = mob.PrimaryPart or mob:FindFirstChildWhichIsA("BasePart", true)
-						if anchor and (not humanoid or humanoid.Health > 0) then
-							local center, size = mob:GetBoundingBox()
-							show(mob, anchor, size, anchor.CFrame:ToObjectSpace(center), false)
-						else
-							clear(mob)
+				table.clear(drawn)
+				local cube = t12.combat.mobShape == "Cube"
+				for _, mob in ipairs(monsters:GetChildren()) do drawMob(mob, cube) end
+				local npcs = workspace:FindFirstChild("NPCBees")
+				if npcs then
+					for _, bee in ipairs(npcs:GetChildren()) do
+						if bee.Name:find("Windy", 1, true) or bee.Name:find("Vicious", 1, true) then
+							drawMob(bee, cube)
 						end
-					elseif mob:IsA("BasePart") and not markers[mob] then
-						show(mob, mob, mob.Size, CFrame.identity, false)
 					end
 				end
 				for part in pairs(markers) do
 					local size = part.Size
 					if part.Name == "WarningDisk" then
-						-- Other disks include meteors, showers and collectible coconuts.
 						if part.BrickColor.Name == "Royal purple" or part:FindFirstChild("GuiAttach")
-							or (size.X ~= 10 and size.X <= 38) then
-							clear(part)
-							continue
-						end
+							or (size.X ~= 10 and size.X <= 38) then continue end
 						size = Vector3.new(size.X, math.max(size.Y, 0.5), size.Z)
 					end
 					show(part, part, size, CFrame.identity, true)
+				end
+				for effect, tile in pairs(fires) do
+					if not effect:IsA("ParticleEmitter") or effect.Enabled then
+						local size = tile.Size
+						show(effect, tile, Vector3.new(size.X, math.max(size.Y, 1), size.Z), CFrame.identity, true)
+					end
+				end
+				for item in pairs(boxes) do
+					if not drawn[item] then clear(item) end
 				end
 			end))
 		end
@@ -71033,6 +71127,10 @@ if built ~= 1 then
 		t5.ToggleSwitch(combat.starsaw, combat2.starsaw)
 		t5.SetDropdown(combat.starsaw2, combat2.starsaw2)
 		t5.ToggleSwitch(combat.mobESP, combat2.mobESP)
+		t5.SetDropdown(combat.mobShape, combat2.mobShape or "Auto")
+		t5.SetSlider(combat.mobTransparency, combat2.mobTransparency or 50)
+		combat.mobTint(type_(combat2.mobTint) == "table" and Color3.fromHSV(unpack(combat2.mobTint)))
+		combat.attackTint(type_(combat2.attackTint) == "table" and Color3.fromHSV(unpack(combat2.attackTint)))
 		t5.ToggleSwitch(combat.babylove, combat2.babylove)
 		t5.ToggleSwitch(combat.tunnelbear, combat2.tunnelbear)
 		t5.ToggleSwitch(combat.kingbeetle, combat2.kingbeetle)

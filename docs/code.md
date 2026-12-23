@@ -62,13 +62,23 @@ Manual Rejoin queues atlas1.2.lua from jamesjeremmy333-gif/Atlas- on main.
 It stops if the teleport queue is unavailable. Automatic retries still
 teleport if queuing fails.
 
-Combat > Mob Box Filled ESP uses the existing mobESP setting. Orange boxes
-follow live models and parts directly under Monsters. Red boxes follow
-attack parts, Spinner parts, Grenades and likely hostile WarningDisks.
-The disk filter uses widths of 10 or over 38 studs and skips purple disks
-and GuiAttach bonuses. These are local estimates. A box can include safe
-corners and a projectile box does not predict the blast radius. Attacks
-without known markers may be absent. Spawners are ignored.
+Combat > Mob Box Filled ESP has two box shapes. Auto uses named hitboxes
+when available, then visible parts or model bounds. It follows visible
+Crab limbs separately. Cube uses the longest side of the model bounds
+for all three axes. Wild bee bounds have a minimum size of three studs
+when no hitbox is available. Neither mode reads server damage volumes.
+
+Use Mob Color and Attack Color for the two color wheels. Reset restores
+orange for mobs and red for attacks. Transparency runs from 0 (solid) to
+100 (invisible). The default is 50. The preset stores these settings.
+
+Attack markers follow named claw and pincer parts, spikes, Spinner parts,
+Grenades, Gust and TornadoInstance. The disk filter accepts widths of 10 or
+over 38 studs and skips purple disks and GuiAttach bonuses. The NPCBees
+folder also supplies Windy and Vicious targets. Fire Ant highlights use
+FireParticles on flower tiles. Hide Flowers removes these markers.
+Names and bounds are estimates. Friendly effects may share names, and
+attacks without known markers can be missed.
 
 ### Toys in Atlas 1.2
 
