@@ -10,6 +10,9 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Move Mob Box Filled ESP to Combat. Show monster bounds and separate
+  attack markers at 50% opacity. Document the disk filter and its limits.
+
 - Queue Atlas 1.2 for manual and automatic rejoins. Add Mob Attack ESP
   under Combat and document marker limits in the code guide.
 

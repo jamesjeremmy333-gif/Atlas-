@@ -62,10 +62,13 @@ Manual Rejoin queues atlas1.2.lua from jamesjeremmy333-gif/Atlas- on main.
 It stops if the teleport queue is unavailable. Automatic retries still
 teleport if queuing fails.
 
-Combat > Bosses > Mob Attack ESP draws filled boxes on WarningDisk,
-DamageBox, DamagePart and DamageZone parts under Particles or Monsters.
-These are client hints. A box includes the corners outside a round disk.
-Attacks without these markers are not shown. Spawners are ignored.
+Combat > Mob Box Filled ESP uses the existing mobESP setting. Orange boxes
+follow live models and parts directly under Monsters. Red boxes follow
+attack parts, Spinner parts, Grenades and likely hostile WarningDisks.
+The disk filter uses widths of 10 or over 38 studs and skips purple disks
+and GuiAttach bonuses. These are local estimates. A box can include safe
+corners and a projectile box does not predict the blast radius. Attacks
+without known markers may be absent. Spawners are ignored.
 
 ### Toys in Atlas 1.2
 

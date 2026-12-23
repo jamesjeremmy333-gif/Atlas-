@@ -64717,51 +64717,6 @@ do
 		home.uptime = v3814("Uptime: 00:00:00", Home2)
 		home.server_uptime = v3814("Server Uptime: 00:00:00", Home2)
 		local metrics = v3814("FPS: --   Ping: -- ms", Home2)
-		do
-			local boxes = {}
-			local enabled = false
-			local function add(part)
-				if not enabled or boxes[part] or not part:IsA("BasePart") then return end
-				local name = part.Name
-				if name ~= "WarningDisk" and name ~= "DamageBox" and name ~= "DamagePart" and name ~= "DamageZone" then return end
-				local box = instanceNew("BoxHandleAdornment")
-				box.Name = "AtlasAttack"
-				box.Adornee = part
-				box.Size = part.Size
-				box.Color3 = Color3.fromRGB(255, 83, 74)
-				box.Transparency = 0.58
-				box.AlwaysOnTop = true
-				box.ZIndex = 1
-				box.Parent = metrics
-				boxes[part] = box
-			end
-			local function remove(part)
-				if boxes[part] then
-					boxes[part]:Destroy()
-					boxes[part] = nil
-				end
-			end
-			local roots = {workspace.Particles, workspace.Monsters}
-			for i, root in ipairs(roots) do
-				t10:Add("attackAdded" .. i, root.DescendantAdded:Connect(add))
-				t10:Add("attackRemoved" .. i, root.DescendantRemoving:Connect(remove))
-			end
-			t10:Add("attackESP", RunService.Heartbeat:Connect(function()
-				if enabled ~= t12.combat.mobESP then
-					enabled = t12.combat.mobESP
-					if enabled then
-						for _, root in ipairs(roots) do
-							for _, part in ipairs(root:GetDescendants()) do add(part) end
-						end
-					else
-						for part in pairs(boxes) do remove(part) end
-					end
-				end
-				for part, box in pairs(boxes) do
-					if box.Size ~= part.Size then box.Size = part.Size end
-				end
-			end))
-		end
 		local elapsed, frames = 0, 0
 		t10:Add("homeMetrics", RunService.RenderStepped:Connect(function(dt)
 			elapsed += dt
@@ -66700,6 +66655,100 @@ do
 		}
 		local Combat2 = v3816("Combat", Combat)
 
+		combat.mobESP = v3818("Mob Box Filled ESP", Combat2, nil, combat2, "mobESP", {
+			Tooltip = "Orange: monster bounds. Red: attack markers (approximate)."
+		})
+		do
+			local monsters, particles = workspace.Monsters, workspace.Particles
+			local boxes, markers = {}, {}
+			local enabled, elapsed = false, 0
+			local damage = {DamageBox = true, DamageZone = true, DamagePart = true, AttackHitbox = true}
+			local function track(part)
+				if not enabled or not part:IsA("BasePart") then return end
+				local name = part.Name
+				if damage[name] or name == "WarningDisk" or name == "Grenade"
+					or (name == "Part" and part.Parent and part.Parent.Name == "Spinner") then
+					markers[part] = true
+				end
+			end
+			local function clear(item)
+				if boxes[item] then
+					boxes[item]:Destroy()
+					boxes[item] = nil
+				end
+			end
+			local function forget(item)
+				markers[item] = nil
+				clear(item)
+			end
+			local function show(item, anchor, size, offset, attack)
+				local box = boxes[item]
+				if not box then
+					box = instanceNew("BoxHandleAdornment")
+					box.Name = attack and "AtlasAttack" or "AtlasMob"
+					box.Color3 = attack and Color3.fromRGB(255, 55, 65) or Color3.fromRGB(255, 167, 55)
+					box.Transparency = 0.5
+					box.AlwaysOnTop = true
+					box.ZIndex = attack and 2 or 1
+					box.Parent = ScreenGui
+					boxes[item] = box
+				end
+				box.Adornee = anchor
+				box.Size = size
+				box.CFrame = offset
+			end
+			local roots = {monsters, particles}
+			for i, root in ipairs(roots) do
+				t10:Add("attackAdded" .. i, root.DescendantAdded:Connect(track))
+				t10:Add("attackRemoved" .. i, root.DescendantRemoving:Connect(forget))
+			end
+			t10:Add("mobRemoved", monsters.ChildRemoved:Connect(forget))
+			t10:Add("attackESP", RunService.Heartbeat:Connect(function(dt)
+				if enabled ~= t12.combat.mobESP then
+					enabled = t12.combat.mobESP
+					if not enabled then
+						for item in pairs(boxes) do clear(item) end
+						table.clear(markers)
+						return
+					end
+					for _, root in ipairs(roots) do
+						for _, part in ipairs(root:GetDescendants()) do track(part) end
+					end
+					elapsed = 1
+				end
+				if not enabled then return end
+				elapsed += dt
+				if elapsed < 0.05 then return end
+				elapsed = 0
+				for _, mob in ipairs(monsters:GetChildren()) do
+					if mob:IsA("Model") then
+						local humanoid = mob:FindFirstChildOfClass("Humanoid")
+						local anchor = mob.PrimaryPart or mob:FindFirstChildWhichIsA("BasePart", true)
+						if anchor and (not humanoid or humanoid.Health > 0) then
+							local center, size = mob:GetBoundingBox()
+							show(mob, anchor, size, anchor.CFrame:ToObjectSpace(center), false)
+						else
+							clear(mob)
+						end
+					elseif mob:IsA("BasePart") and not markers[mob] then
+						show(mob, mob, mob.Size, CFrame.identity, false)
+					end
+				end
+				for part in pairs(markers) do
+					local size = part.Size
+					if part.Name == "WarningDisk" then
+						-- Other disks include meteors, showers and collectible coconuts.
+						if part.BrickColor.Name == "Royal purple" or part:FindFirstChild("GuiAttach")
+							or (size.X ~= 10 and size.X <= 38) then
+							clear(part)
+							continue
+						end
+						size = Vector3.new(size.X, math.max(size.Y, 0.5), size.Z)
+					end
+					show(part, part, size, CFrame.identity, true)
+				end
+			end))
+		end
 		combat.demonmask = v3818("Auto Demon Mask", Combat2, t3.mask, combat2, "demonmask", {
 			Tween = true,
 			Tooltip = "Default mask is located in\nconvert settings"
@@ -66780,7 +66829,6 @@ do
 			t3.kingbeetle()
 		end
 
-		combat.mobESP = v3818("Mob Attack ESP", Bosses, nil, combat2, "mobESP")
 		combat.babylove = v3818("Wait For Baby Love", Bosses, v4587, combat2, "babylove")
 		combat.babylovefarm = v3818("Farm Baby Love", Bosses, v4587, combat2, "babylovefarm", {
 			Icon = "rbxassetid://10709812485"
