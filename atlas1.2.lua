@@ -66879,10 +66879,61 @@ do
 				local edge = math.max(size.X, size.Y, size.Z)
 				return Vector3.new(edge, edge, edge)
 			end
-			local function drawMob(mob, cube)
-				local target = identify(mob.Name)
-				if not selected(target) then return end
-				local stick = target:sub(1, 5) == "Stick"
+			local function drawClaw(side)
+				local found = false
+				for _, name in ipairs({"Claw1", "Claw2"}) do
+					local jaw = side:FindFirstChild(name)
+					if jaw and jaw:IsA("BasePart") then
+						show(jaw, jaw, jaw.Size, CFrame.identity, true)
+						found = true
+					end
+				end
+				local pivot = side:FindFirstChild("Part1")
+				local point = pivot and pivot:FindFirstChild("DamagePos")
+				if not point or not point:IsA("Attachment") or not pivot:IsA("BasePart") then return found end
+				local dot = boxes[point]
+				if not dot then
+					dot = instanceNew("SphereHandleAdornment")
+					dot.Name, dot.Radius = "AtlasDamagePos", 0.85
+					dot.AlwaysOnTop, dot.ZIndex = true, 3
+					dot.Parent = ScreenGui
+					boxes[point] = dot
+				end
+				drawn[point] = true
+				dot.Adornee, dot.CFrame = pivot, point.CFrame
+				dot.Color3 = attackColor
+				dot.Transparency = ((t12.combat.mobTransparency or 50) / 100) ^ 2
+				return found
+			end
+
+			local function drawCrabRig()
+				if not selected("Coconut Crab") then return end
+				local rig = workspace:FindFirstChild("CrabModel")
+				if not rig then
+					local toys = workspace:FindFirstChild("Toys")
+					rig = toys and toys:FindFirstChild("CrabModel")
+				end
+				if not rig or not rig:IsA("Model") then return end
+				local humanoid = rig:FindFirstChildOfClass("Humanoid")
+				if humanoid and humanoid.Health <= 0 then return end
+				local claws = rig:FindFirstChild("Claws")
+				if not claws then return end
+				local left = claws:FindFirstChild("LeftClaw")
+				local right = claws:FindFirstChild("RightClaw")
+				local hasLeft = left and drawClaw(left)
+				local hasRight = right and drawClaw(right)
+				-- Some rigs hold only the animated claws. Keep the monster body in that case.
+				for _, part in ipairs(rig:GetDescendants()) do
+					if part:IsA("BasePart") and part.Transparency < 1 and not part:IsDescendantOf(claws) then
+						return rig, hasLeft and hasRight
+					end
+				end
+				return nil, hasLeft and hasRight
+			end
+			local function drawMob(mob, cube, rig)
+				local target = mob == rig and "Coconut Crab" or identify(mob.Name)
+				if not selected(target) or (rig and mob ~= rig and target == "Coconut Crab") then return end
+				local silhouette = mob == rig or target:sub(1, 5) == "Stick"
 				local name = mob.Name:lower()
 				local bee = name:find("vicious", 1, true)
 				if mob:IsA("BasePart") then
@@ -66895,7 +66946,7 @@ do
 				local anchor = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChildWhichIsA("BasePart", true)
 				if not anchor or not anchor:IsA("BasePart") then return end
 				local crab = name:find("crab", 1, true)
-				if not cube and not stick then
+				if not cube and not silhouette then
 					local visible, shapes = {}, {}
 					for _, part in ipairs(mob:GetDescendants()) do
 						if not part:IsA("BasePart") or markers[part] then continue end
@@ -66915,7 +66966,7 @@ do
 						return
 					end
 				end
-				if stick and not cube then
+				if silhouette and not cube then
 					local outline = boxes[mob]
 					if not outline or not outline:IsA("Highlight") then
 						clear(mob)
@@ -66975,7 +67026,9 @@ do
 				elapsed = 0
 				table.clear(drawn)
 				local cube = t12.combat.mobShape == "Cube"
-				for _, mob in ipairs(monsters:GetChildren()) do drawMob(mob, cube) end
+				local rig, bothClaws = drawCrabRig()
+				if rig then drawMob(rig, cube, rig) end
+				for _, mob in ipairs(monsters:GetChildren()) do drawMob(mob, cube, rig) end
 				for mob in pairs(extras) do drawMob(mob, cube) end
 				local npcs = workspace:FindFirstChild("NPCBees")
 				if npcs then
@@ -66988,6 +67041,7 @@ do
 				local now, server = os.clock(), workspace:GetServerTimeNow()
 				for part, mark in pairs(markers) do
 					local owner = mark.owner
+					if bothClaws and owner == "Coconut Crab" and mark.kind == "claw" then continue end
 					local size = part.Size
 					if part.Name == "WarningDisk" then
 						if part.BrickColor.Name == "Royal purple" or part:FindFirstChild("GuiAttach")

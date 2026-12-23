@@ -10,6 +10,9 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Follow Coconut Crab's animated CrabModel, both jaws on each claw and
+  the two DamagePos attachments. Document the body fallback in the ESP guide.
+
 - Restore the Mob ESP box and hitbox logic from ad6f25f. Keep Zombie,
   Slime, larger countdowns and Spinner arrows without timers. Update the guide.
 

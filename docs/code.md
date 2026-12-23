@@ -73,6 +73,12 @@ named hitboxes, visible parts or model bounds. Cube uses the longest side
 for all three axes. Mob Color and Attack Color reset to orange and red.
 Transparency ranges from 0 (solid) to 100 (invisible) and defaults to 50.
 
+For Coconut Crab, ESP looks for CrabModel in Workspace or Toys. Auto
+highlights the rig when it has a visible body outside Claws. Otherwise
+the regular monster supplies the body. Both modes track Claw1 and Claw2
+on each side. The dot follows Part1.DamagePos. It marks an attachment,
+not a confirmed damage radius.
+
 A gold arrow follows Spinner movement along the ground. It hides at rest.
 Spinners have no timer. Other countdowns use a high-contrast 19 px label.
 IN counts down to activation, HIT to a warning disk ending and END to expiry.
