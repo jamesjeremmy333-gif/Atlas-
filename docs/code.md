@@ -68,11 +68,9 @@ Vicious Bee, Commando Chick, Coconut Crab, Zombie and Slime. New presets
 start with all types checked. Existing selections stay unchanged.
 Uncheck every type to hide everything. Unlisted mobs such as Windy are excluded.
 
-Auto checks parts and parent groups for hitbox, hurtbox and collision names
-or true IsHitbox and Hitbox attributes. It follows invisible parts too.
-Coconut Crab and the Stick Bug family keep their full silhouettes. Other
-mobs fall back to visible parts or model bounds. Cube uses the longest
-side for all three axes. Mob Color and Attack Color reset to orange and red.
+Auto highlights the whole Stick Bug model and its relatives. Other mobs use
+named hitboxes, visible parts or model bounds. Cube uses the longest side
+for all three axes. Mob Color and Attack Color reset to orange and red.
 Transparency ranges from 0 (solid) to 100 (invisible) and defaults to 50.
 
 A gold arrow follows Spinner movement along the ground. It hides at rest.
@@ -82,12 +80,6 @@ Atlas reads server timestamps or durations where available. Otherwise it
 learns from complete marker lifetimes during this session. A ~ marks an
 estimate. Unknown times stay hidden until a sample is available. Fire Ant
 tiles have no timer and require Hide Flowers to be off.
-
-Coconut Crab claws keep the attack color when their part or parent name
-contains Claw, Pincer or Pincher. When Atlas receives a falling crab coconut,
-ESP uses its position and fall duration for the HIT timer. The 40-stud
-square encloses the circular impact area, so corners may be safe. A nearby
-warning disk serves as a fallback when no matching fall is available.
 
 Shared disks and spikes may not identify their owner. Atlas uses disk size
 and marker names as hints. Shared Vicious attacks follow either Vicious
