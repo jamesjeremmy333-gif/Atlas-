@@ -66665,11 +66665,11 @@ do
 			"Stick Bug", "Stick Nymph", "Stick Bug Totem",
 			"Cogmower", "Gold Cogmower", "Cogturret", "Mechsquito", "Mega Mechsquito",
 			"Party Cogmower", "Party Cogturret", "Party Mechsquito", "Party Mega Mechsquito",
-			"Ant", "Army Ant", "Flying Ant", "Fire Ant", "Giant Ant",
+			"Ant", "Army Ant", "Flying Ant", "Fire Ant", "Giant Ant", "Zombie", "Slime",
 			"Mondo Chick", "Vicious Bee", "Gifted Vicious Bee", "Commando Chick", "Coconut Crab"
 		}
 		combat.mobESP = v3818("Mob Box Filled ESP", esp, nil, combat2, "mobESP", {
-			Tooltip = "Auto highlights Stick Bug silhouettes. Cube encloses the whole mob. ~ means estimated time.\nFire Ant trails require Hide Flowers to be off."
+			Tooltip = "Auto highlights Stick Bug and Crab silhouettes. Cube encloses the whole mob. ~ means estimated time.\nFire Ant trails require Hide Flowers to be off."
 		})
 		combat.mobTargets = v3820("Show Mobs", esp, targets, nil, nil, combat2, "mobTargets", {
 			Multiple = true, Full = true
@@ -66708,7 +66708,8 @@ do
 			ScreenGui.Destroying:Connect(function() highlights:Destroy() end)
 			local function extraMob(item)
 				local name = identify(item.Name)
-				if name and (name:find("Cog") or name:find("Mechsquito") or name == "Stick Bug Totem") then
+				if name and (name:find("Cog") or name:find("Mechsquito") or name == "Stick Bug Totem"
+					or name == "Coconut Crab" or name == "Zombie" or name == "Slime") then
 					extras[item] = true
 				end
 			end
@@ -66722,6 +66723,9 @@ do
 			local attacks = {grenade = "Commando Chick", spinner = "Stick Bug", spike = "Vicious Bee",
 				spikes = "Vicious Bee", viciousspike = "Vicious Bee", impale = "Vicious Bee"}
 			local damage = {damagebox = true, damagezone = true, damagepart = true, attackhitbox = true}
+			local function claw(name)
+				return name:find("claw", 1, true) or name:find("pincer", 1, true) or name:find("pincher", 1, true)
+			end
 			local function track(part, existing)
 				if not enabled or not part:IsA("BasePart") then return end
 				local node, source, kind, owner = part
@@ -66729,12 +66733,15 @@ do
 					local key = node.Name:lower()
 					if node.Parent == monsters then owner = identify(node.Name) end
 					if node.Parent == particles then owner = identify(node.Name) or (key == "spinner" and "Stick Bug" or nil) end
-					if not source then
-						if attacks[key] and (key ~= "spinner" or part == node or part.Name == "Part") then
+					if key == "spinner" then
+						if part ~= node and part.Name ~= "Part" then return end
+						source, kind = node, key
+					elseif not source then
+						if attacks[key] then
 							source, kind = node, key
 						elseif key == "warningdisk" or damage[key] then
 							source, kind = node, key
-						elseif key:find("claw", 1, true) or key:find("pincer", 1, true) then
+						elseif claw(key) then
 							source, kind = node, "claw"
 						elseif node.Parent == particles and key:find("vicious", 1, true) then
 							source, kind = node, "viciousspike"
@@ -66751,7 +66758,12 @@ do
 			local function timingKey(mark, part)
 				return mark.kind == "warningdisk" and mark.kind .. math.round(part.Size.X) or mark.kind
 			end
+			local impacts = {}
 			local function clear(item)
+				if impacts[item] then
+					impacts[item]:Destroy()
+					impacts[item] = nil
+				end
 				if boxes[item] then
 					boxes[item]:Destroy()
 					boxes[item] = nil
@@ -66759,7 +66771,7 @@ do
 			end
 			local function forget(item)
 				local mark = markers[item]
-				if mark and mark.start and mark.kind ~= "claw" then
+				if mark and mark.start and mark.kind ~= "claw" and mark.kind ~= "spinner" then
 					local age = os.clock() - mark.start
 					if age >= 0.25 and age <= 120 then
 						local key = timingKey(mark, item)
@@ -66788,7 +66800,7 @@ do
 				box.CFrame = offset
 			end
 			-- Screen-space timer and a world-space arrow use separate frames of reference.
-			local function countdown(part, mark, now, server)
+			local function remaining(part, mark, now, server)
 				local source = mark.source
 				local activate = source:GetAttribute("ActivateAt") or source:GetAttribute("SpawnTime")
 				local finish = source:GetAttribute("ExpiresAt") or source:GetAttribute("EndTime")
@@ -66806,7 +66818,10 @@ do
 						prefix = (exact and "" or "~") .. (mark.kind == "warningdisk" and "HIT " or "END ")
 					end
 				end
-				local box = boxes[part]
+				return left, prefix
+			end
+			local function countdown(item, anchor, left, prefix)
+				local box = boxes[item]
 				local timer = box:FindFirstChild("Countdown")
 				if not left or left <= 0 or left > 120 then
 					if timer then timer.Enabled = false end
@@ -66814,21 +66829,27 @@ do
 				end
 				if not timer then
 					timer = instanceNew("BillboardGui")
-					timer.Name, timer.Adornee = "Countdown", part
-					timer.Size = UDim2.fromOffset(86, 23)
-					timer.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
-					timer.AlwaysOnTop, timer.MaxDistance = true, 180
+					timer.Name, timer.Adornee = "Countdown", anchor
+					timer.Size = UDim2.fromOffset(130, 34)
+					timer.StudsOffsetWorldSpace = Vector3.new(0, 3.5, 0)
+					timer.AlwaysOnTop, timer.MaxDistance = true, 240
+					timer.LightInfluence = 0
 					local label = instanceNew("TextLabel")
 					label.Name, label.Size = "Time", UDim2.fromScale(1, 1)
-					label.BackgroundColor3 = Color3.fromRGB(23, 29, 42)
-					label.BackgroundTransparency = 0.12
-					label.Font, label.TextSize = Enum.Font.GothamBold, 13
+					label.BackgroundColor3 = Color3.fromRGB(13, 19, 30)
+					label.BackgroundTransparency = 0.04
+					label.Font, label.TextSize = Enum.Font.GothamBold, 19
+					local rim = instanceNew("UIStroke")
+					rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+					rim.Name, rim.Thickness = "Rim", 1.5
+					rim.Parent = label
 					local corner = instanceNew("UICorner")
 					corner.CornerRadius, corner.Parent = UDim.new(0, 7), label
 					label.Parent, timer.Parent = timer, box
 				end
 				timer.Enabled = true
-				timer.Time.TextColor3 = left <= 1 and Color3.fromRGB(255, 129, 109) or Color3.fromRGB(242, 247, 255)
+				timer.Time.TextColor3 = left <= 1 and Color3.fromRGB(255, 138, 114) or Color3.fromRGB(255, 255, 255)
+				timer.Time.Rim.Color = left <= 1 and Color3.fromRGB(255, 85, 65) or Color3.fromRGB(117, 162, 220)
 				timer.Time.Text = string.format("%s%.1fs", prefix, math.ceil(left * 10) / 10)
 			end
 			local function direction(part, mark)
@@ -66869,6 +66890,21 @@ do
 				local edge = math.max(size.X, size.Y, size.Z)
 				return Vector3.new(edge, edge, edge)
 			end
+			-- A hitbox can be a single invisible part or a group of named or numbered parts.
+			local function bodyHitbox(part, mob)
+				local node = part
+				while node and node ~= mob do
+					local key = node.Name:lower():gsub("[%s_%-]", "")
+					if key:find("attack", 1, true) or key:find("damage", 1, true) then return false end
+					if key:find("hitbox", 1, true) or key:find("hurtbox", 1, true)
+						or key == "collision" or key == "collider" or key == "collisionbox"
+						or node:GetAttribute("IsHitbox") == true or node:GetAttribute("Hitbox") == true then
+						return true
+					end
+					node = node.Parent
+				end
+				return false
+			end
 			local function drawMob(mob, cube)
 				local target = identify(mob.Name)
 				if not selected(target) then return end
@@ -66884,28 +66920,24 @@ do
 				if humanoid and humanoid.Health <= 0 then return end
 				local anchor = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChildWhichIsA("BasePart", true)
 				if not anchor or not anchor:IsA("BasePart") then return end
-				local crab = name:find("crab", 1, true)
-				if not cube and not stick then
+				local silhouette = stick or target == "Coconut Crab"
+				if not cube then
 					local visible, shapes = {}, {}
 					for _, part in ipairs(mob:GetDescendants()) do
 						if not part:IsA("BasePart") or markers[part] then continue end
-						local key = part.Name:lower()
-						if key:find("hitbox", 1, true) or key == "hurtbox" or key == "collision" then
+						if bodyHitbox(part, mob) then
 							table.insert(shapes, part)
-						elseif part.Transparency < 1 then
+						elseif not silhouette and not bee and part.Transparency < 1 then
 							table.insert(visible, part)
 						end
 					end
-					-- Crab limbs can extend far outside the central collision part.
-					local parts = (#shapes > 0 and not crab) and shapes or visible
-					if #parts > 0 and (not bee or #shapes > 0) then
-						for _, part in ipairs(parts) do
-							show(part, part, part.Size, CFrame.identity, false)
-						end
-						return
+					local parts = #shapes > 0 and shapes or visible
+					for _, part in ipairs(parts) do
+						show(part, part, part.Size, CFrame.identity, false)
 					end
+					if #parts > 0 and not silhouette then return end
 				end
-				if stick and not cube then
+				if silhouette and not cube then
 					local outline = boxes[mob]
 					if not outline or not outline:IsA("Highlight") then
 						clear(mob)
@@ -66976,6 +67008,25 @@ do
 					end
 				end
 				local now, server = os.clock(), workspace:GetServerTimeNow()
+				-- FallingCoconut carries the impact position and duration even without a visible disk.
+				if selected("Coconut Crab") and t18 and t18.crabcoconut then
+					for position, fall in pairs(t18.crabcoconut) do
+						if fall.End <= now then continue end
+						local anchor = impacts[position]
+						if not anchor then
+							anchor = instanceNew("Part")
+							anchor.Name = "AtlasCoconutImpact"
+							anchor.Anchored, anchor.Transparency = true, 1
+							anchor.CanCollide = false
+							anchor.CanQuery, anchor.CanTouch = false, false
+							anchor.Position = position
+							anchor.Parent = highlights
+							impacts[position] = anchor
+						end
+						show(position, anchor, Vector3.new(40, 0.5, 40), CFrame.identity, true)
+						countdown(position, anchor, fall.End - now, "HIT ")
+					end
+				end
 				for part, mark in pairs(markers) do
 					local owner = mark.owner
 					local size = part.Size
@@ -66983,12 +67034,26 @@ do
 						if part.BrickColor.Name == "Royal purple" or part:FindFirstChild("GuiAttach")
 							or (size.X ~= 10 and size.X <= 38) then continue end
 						owner = owner or (size.X == 10 and "Vicious Bee" or "Coconut Crab")
+						if owner == "Coconut Crab" then
+							local duplicate = false
+							for position in pairs(impacts) do
+								local delta = part.Position - position
+								if drawn[position] and delta.X^2 + delta.Z^2 < 4 then
+									duplicate = true
+									break
+								end
+							end
+							if duplicate then continue end
+						end
 						size = Vector3.new(size.X, math.max(size.Y, 0.5), size.Z)
 					end
 					if not selected(owner) and not (mark.shared and owner == "Vicious Bee" and selected("Gifted Vicious Bee")) then continue end
 					show(part, part, size, CFrame.identity, true)
-					if mark.kind == "spinner" then direction(part, mark) end
-					if mark.kind ~= "claw" then countdown(part, mark, now, server) end
+					if mark.kind == "spinner" then
+						direction(part, mark)
+					elseif mark.kind ~= "claw" then
+						countdown(part, part, remaining(part, mark, now, server))
+					end
 				end
 				for effect, tile in pairs(fires) do
 					if selected("Fire Ant") and (not effect:IsA("ParticleEmitter") or effect.Enabled) then

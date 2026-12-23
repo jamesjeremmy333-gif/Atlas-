@@ -10,6 +10,12 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Add Zombie and Slime to Mob ESP. Read nested client hitboxes in Auto,
+  enlarge countdowns and keep Spinner arrows without timers. Update the ESP guide.
+
+- Show the full Coconut Crab silhouette in Auto. Recognize Pincher parts
+  and use falling coconut positions and durations for impact markers.
+  Document the warning disk fallback.
 - Move ESP to a collapsible Combat section with per-mob checkmarks.
   Highlight full Stick Bug models, add Spinner direction arrows and show
   attack countdowns. Document timing estimates and filtering limits.
