@@ -54492,12 +54492,17 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 			local function checkMaterials(stats, row)
 				local recipe = definition(row.Recipe)
-				if not recipe or not recipe.Ingredients then return "Unknown recipe" end
-				if recipe.Requirements and not u60(t11.StatReqs, stats, recipe.Requirements) then return "Requirements missing" end
-				for _, item in ipairs(recipe.Ingredients) do
-					local need = table.clone(item)
-					need.Amount *= row.Count
-					if not u60(t11.ItemPackages.PlayerHas, need, stats) then
+				local parts = recipe and recipe.Ingredients
+				if type(parts) ~= "table" or not parts[1] then return "Recipe unavailable" end
+				-- Match the Blender ingredient packages in main.lua. The game confirms placement.
+				for _, item in ipairs(parts) do
+					local need = {Category = item.Category, Type = item.Type, Amount = item.Amount * row.Count}
+					local have = need.Category == "Eggs" and stats.Eggs[need.Type]
+					if type(have) == "number" then
+						if have < need.Amount then
+							return string.format("%s %d/%d  •  Missing %d", need.Type, have, need.Amount, need.Amount - have)
+						end
+					elseif not u60(t11.ItemPackages.PlayerHas, need, stats) then
 						return "Need " .. tostring(need.Type or need.Category) .. " x" .. need.Amount
 					end
 				end
@@ -54601,7 +54606,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				if not t12 or t12.toys.blenderOrders ~= queue or queue[1] ~= row then return true end
 				if result == false then
 					row.phase, row.stop = phase, nil
-					blender.note = "Command rejected"
+					blender.note = "Blender rejected " .. row.Recipe
 					blender.save()
 				elseif not phase and type(result) == "table" and matches(row, result) then
 					row.phase, row.started = "crafting", result.StartTime
@@ -64907,7 +64912,7 @@ do
 			sources[key] = sources[key] or {"Blender"}
 		end
 
-		local function requirements(key, amount, stats)
+		local function costsFor(key, stats)
 			local category = categories[key]
 			local costs
 			if category == "Blender" then
@@ -64918,6 +64923,70 @@ do
 				costs = u60(t11.ItemPackages.GetCost, package, stats)
 				if costs and costs.Category then costs = {costs} end
 			end
+			return costs
+		end
+
+		-- Project the queue first so pending crafts neither double-spend stock nor get made twice.
+		local function plan(key, count, data, queue)
+			assert(data and data.Eggs and categories[key], "Inventory or target unavailable")
+			local stock = table.clone(data.Eggs)
+			stock.Honey = LocalPlayer.CoreStats.Honey.Value
+			for _, order in ipairs(queue) do
+				assert(t3.blender.valid(order), "Invalid queue item")
+				if not order.phase then
+					for _, part in ipairs(ingredients(order.Recipe)) do
+						local name = part.Category == "Honey" and "Honey" or part.Type
+						stock[name] = math.max(0, (stock[name] or 0) - part.Amount * order.Count)
+					end
+				elseif order.phase ~= "crafting" or order.stop then
+					error("Wait for Blender confirmation", 0)
+				end
+				stock[order.Recipe] = (stock[order.Recipe] or 0) + order.Count
+			end
+			local function available(name) return stock[name] or 0 end
+			local function recipe(name)
+				if categories[name] == "Blender" then return ingredients(name) end
+			end
+			local _, base, tree, seconds = calculate(costsFor(key, data), count, available, recipe)
+			local needed, steps, missing = {}, {}, {}
+			local function collect(nodes)
+				for _, node in ipairs(nodes) do
+					if node.children and node.need > node.have then
+						needed[node.key] = (needed[node.key] or 0) + node.need - node.have
+						collect(node.children)
+					end
+				end
+			end
+			collect(tree)
+			-- Emit a shared ingredient only once, before any of its consumers.
+			local function emit(name)
+				local amount = needed[name]
+				if not amount then return end
+				needed[name] = nil
+				for _, part in ipairs(ingredients(name)) do emit(part.Type) end
+				local order = {Recipe = name, Count = amount}
+				assert(t3.blender.valid(order), "Batch too large")
+				table.insert(steps, order)
+			end
+			for _, node in ipairs(tree) do emit(node.key) end
+			if categories[key] == "Blender" then
+				local _, unit = ingredients(key)
+				seconds = seconds and unit and seconds + unit * count
+				needed[key] = count
+				emit(key)
+			end
+			for name, amount in pairs(base) do
+				if amount > available(name) then
+					table.insert(missing, {name = name, count = amount - available(name)})
+				end
+			end
+			table.sort(missing, function(a, b) return a.name < b.name end)
+			return steps, missing, duration(seconds)
+		end
+
+		local function requirements(key, amount, stats)
+			local category = categories[key]
+			local costs = costsFor(key, stats)
 			local function stock(name)
 				if name == "Honey" then return LocalPlayer.CoreStats.Honey.Value end
 				return stats.Eggs[name] or 0
@@ -65131,6 +65200,10 @@ do
 			arrow.Parent = parent
 			return arrow
 		end
+		t3.blender.catalog = {
+			groups = groups, categories = categories, plan = plan, display = display,
+			icon = icon, label = label, chevron = chevron,
+		}
 		local tab, second = v3815("Goals", "rbxassetid://10709781824", true)
 		local function panel(title, field, default, calculator)
 			local folder = v3816(title, tab, calculator and second or nil)
@@ -67407,7 +67480,7 @@ do
 		end, toys2, "autoblender")
 		local status = v3814("Checking Blender", folder)
 		local note = v3814("Select a recipe", folder)
-		local height = 26
+		local height = 31
 		local function list(lines)
 			local frame = instanceNew("ScrollingFrame")
 			frame.Size = UDim2.new(1, -6, 0, height * lines)
@@ -67426,24 +67499,189 @@ do
 			button.Parent = frame
 			return button
 		end
-		local recipes = list(3)
-		recipes.CanvasSize = UDim2.fromOffset(0, height * #blender.names)
-		local chosen
-		for i, name in ipairs(blender.names) do
-			local button = item(recipes, i)
-			button.Text = name
-			button.BackgroundTransparency = 0.6
-			button.Activated:Connect(function()
-				if chosen then chosen.BackgroundTransparency = 0.6 end
-				chosen, recipe = button, name
-				button.BackgroundTransparency = 0
-				blender.note = name .. " selected"
-				note.Text = blender.note
-			end)
+		local ui = blender.catalog
+		local chain, browsing, shown, revision = false, true, nil, 0
+		local muted = Color3.fromRGB(202, 216, 234)
+		status.Font = Enum.Font.GothamBold
+		note.TextColor3 = muted
+		note.TextTruncate = Enum.TextTruncate.AtEnd
+		local function strip(h)
+			local frame = instanceNew("Frame")
+			frame.BackgroundTransparency = 1
+			frame.Size = UDim2.new(1, -6, 0, h)
+			frame.Parent = folder.Box
+			return frame
 		end
-		local amount = v3819("Amount", folder, nil, nil, nil, {Number = true})
-		t5.SetTextBox(amount, 1)
+		local function button(parent, text, x, w)
+			local b = t7.button:Clone()
+			b.Text = text
+			b.Size = UDim2.new(w, -3, 1, 0)
+			b.Position = UDim2.new(x, 0, 0, 0)
+			b.Parent = parent
+			return b
+		end
+		local modes = strip(26)
+		local single = button(modes, "Single", 0, 0.5)
+		local complex = button(modes, "Craft Chain", 0.5, 0.5)
+		local selector = button(strip(34), "", 0, 1)
+		selector.BackgroundTransparency = 0.58
+		local title = ui.label(selector, "Choose a recipe", 38, 0, 68, 34)
+		local thumb = instanceNew("Frame")
+		thumb.Size = UDim2.fromOffset(34, 34)
+		thumb.BackgroundTransparency = 1
+		thumb.Parent = selector
+		local arrow = ui.chevron(selector, 90)
+		arrow.Position = UDim2.new(1, -24, 0.5, -8)
+		local area = strip(155)
+		local search = instanceNew("TextBox")
+		search.Text = ""
+		search.PlaceholderText = "Search recipes..."
+		search.ClearTextOnFocus = false
+		search.Font = Enum.Font.GothamSemibold
+		search.TextSize = 13
+		search.TextColor3 = Color3.fromRGB(245, 248, 255)
+		search.PlaceholderColor3 = muted
+		search.BackgroundColor3 = color33
+		search.BorderSizePixel = 0
+		search.Size = UDim2.new(1, -3, 0, 26)
+		search.Parent = area
+		instanceNew("UICorner").Parent = search
+		local summary = ui.label(area, "", 3, 0, 6, 26)
+		local choices = list(4)
+		choices.Parent = area
+		choices.Position = UDim2.fromOffset(0, 30)
+		choices.Size = UDim2.new(1, 0, 0, 124)
+		local amountBar = strip(26)
+		ui.label(amountBar, "Amount", 5, 0, 110, 26).TextColor3 = muted
+		local amount = t7.textbox:Clone()
+		amount.Position = UDim2.new(1, -99, 0, 0)
+		amount.Size = UDim2.fromOffset(96, 26)
+		amount.TextBox.Text = "1"
+		amount.TextBox.TextXAlignment = Enum.TextXAlignment.Center
+		amount.TextBox.Position = UDim2.fromOffset(0, 0)
+		amount.TextBox.Size = UDim2.fromScale(1, 1)
+		amount.Parent = amountBar
+		local function resetView()
+			choices:ClearAllChildren()
+			choices.CanvasPosition = Vector2.zero
+		end
+		local switchView
+		local function showPicker()
+			resetView()
+			local query = search.Text:lower():gsub("[%s%-]", "")
+			local n = 0
+			for _, group in ipairs(ui.groups) do
+				if chain or group[2] == "Blender" then
+					for i = 3, #group do
+						local key = group[i]
+						local text = ui.display(key)
+						local searchable = (text .. group[1]):lower():gsub("[%s%-]", "")
+						if not searchable:find(query, 1, true) then continue end
+						local tile = button(choices, "", 0, 0.5)
+						tile.Size = UDim2.new(0.5, -6, 0, 37)
+						tile.Position = UDim2.new(n % 2 * 0.5, 0, 0, n // 2 * 41)
+						tile.BackgroundTransparency = key == recipe and 0.1 or 0.75
+						ui.icon(tile, key, 5, 6, 25)
+						local name = ui.label(tile, text, 34, 0, 37, 37)
+						name.TextSize = 12
+						name.TextWrapped = true
+						tile.Activated:Connect(function()
+							recipe = key
+							title.Text = text
+							thumb:ClearAllChildren()
+							ui.icon(thumb, key, 4, 4, 26)
+							switchView(false)
+						end)
+						n += 1
+					end
+				end
+			end
+			if n == 0 then ui.label(choices, "No matches", 6, 0, 12, 32) end
+			choices.CanvasSize = UDim2.fromOffset(0, math.ceil(n / 2) * 41)
+		end
+		local function orders()
+			local count = tonumber(amount.TextBox.Text)
+			assert(recipe and count and count % 1 == 0 and count > 0 and count <= 2147483647, "Check item and amount")
+			if chain then return ui.plan(recipe, count, u60(ClientStatCache.Get), toys2.blenderOrders) end
+			return {{Recipe = recipe, Count = count}}, {}, nil
+		end
+		local function preview()
+			if browsing then return end
+			local version = revision
+			local ok, steps, missing, time = pcall(orders)
+			if version ~= revision then return end
+			if not ok then
+				resetView()
+				shown = nil
+				summary.Text = tostring(steps):match("([^:]+)$")
+				return
+			end
+			local parts = {time or "single"}
+			for _, step in ipairs(steps) do table.insert(parts, step.Recipe .. ":" .. step.Count) end
+			for _, need in ipairs(missing) do table.insert(parts, "-" .. need.name .. ":" .. need.count) end
+			local signature = table.concat(parts, "|")
+			if signature == shown then return steps, signature end
+			shown = signature
+			resetView()
+			summary.TextColor3 = muted
+			summary.Text = chain and string.format("%d steps  •  %s  •  %d missing types", #steps, time, #missing) or "Single batch"
+			local n = 0
+			local function line(key, text, shortage)
+				local y = n * 31
+				ui.icon(choices, key, 5, y + 3, 24)
+				ui.label(choices, ui.display(key), 36, y, 158, 30)
+				local value = ui.label(choices, text, 0, y, 12, 30)
+				value.TextXAlignment = Enum.TextXAlignment.Right
+				value.TextColor3 = shortage and Color3.fromRGB(255, 157, 142) or Color3.fromRGB(121, 227, 184)
+				n += 1
+			end
+			for i, step in ipairs(steps) do line(step.Recipe, i .. "   ×" .. step.Count, false) end
+			for _, need in ipairs(missing) do line(need.name, "Missing " .. v48(need.count), true) end
+			if n == 0 then ui.label(choices, "All materials in stock", 6, 0, 12, 32) end
+			choices.CanvasSize = UDim2.fromOffset(0, n * 31)
+			return steps, signature
+		end
+		switchView = function(open)
+			revision += 1
+			browsing, shown = open, nil
+			search.Visible, summary.Visible = open, not open
+			arrow.Rotation = open and 90 or -90
+			single.BackgroundTransparency = chain and 0.75 or 0.08
+			complex.BackgroundTransparency = chain and 0.08 or 0.75
+			search.PlaceholderText = chain and "Search equipment or recipes..." or "Search recipes..."
+			if open then
+				showPicker()
+			else
+				blender.note = ui.display(recipe) .. " selected"
+				note.Text = blender.note
+				preview()
+			end
+		end
+		local function mode(value)
+			if chain == value then return end
+			chain = value
+			if recipe and not chain and ui.categories[recipe] ~= "Blender" then
+				recipe = nil
+				title.Text = "Choose a recipe"
+				thumb:ClearAllChildren()
+			end
+			search.Text = ""
+			switchView(not recipe or browsing)
+		end
+		single.Activated:Connect(function() mode(false) end)
+		complex.Activated:Connect(function() mode(true) end)
+		selector.Activated:Connect(function() switchView(not browsing or not recipe) end)
+		search:GetPropertyChangedSignal("Text"):Connect(function() if browsing then showPicker() end end)
+		amount.TextBox:GetPropertyChangedSignal("Text"):Connect(function()
+			revision += 1
+			shown = nil
+			preview()
+		end)
+		switchView(true)
+		local queueTitle = v3814("Queue", folder)
+		queueTitle.TextColor3 = muted
 		local queueView = list(4)
+		local badges = {}
 		local function firstMovable(queue)
 			return (blender.busy or (queue[1] and queue[1].phase)) and 2 or 1
 		end
@@ -67452,12 +67690,19 @@ do
 			if selected and not table.find(queue, selected) then selected = nil end
 			for i = #rows, #queue + 1, -1 do
 				rows[i]:Destroy()
-				rows[i] = nil
+				rows[i], badges[i] = nil, nil
 			end
+			queueTitle.Text = "Queue  •  " .. #queue .. "   /   Drag to reorder"
 			queueView.CanvasSize = UDim2.fromOffset(0, height * #queue)
 			for i, row in ipairs(queue) do
 				if not rows[i] then
 					local button = item(queueView, i)
+					button.Text = ""
+					local holder = instanceNew("Frame")
+					holder.BackgroundTransparency = 1
+					holder.Size = UDim2.fromOffset(30, 29)
+					holder.Parent = button
+					badges[i] = {holder = holder, title = ui.label(button, "", 34, 0, 39, 29)}
 					rows[i] = button
 					button.InputBegan:Connect(function(input)
 						local kind = input.UserInputType
@@ -67472,7 +67717,13 @@ do
 					end)
 				end
 				local target = drag and drag.target == i
-				rows[i].Text = (target and "> " or "") .. i .. ". " .. row.Recipe .. " x" .. row.Count .. (row.phase and " [" .. row.phase .. "]" or "")
+				local badge = badges[i]
+				if badge.key ~= row.Recipe then
+					badge.holder:ClearAllChildren()
+					ui.icon(badge.holder, row.Recipe, 4, 3, 23)
+					badge.key = row.Recipe
+				end
+				badge.title.Text = i .. ".  " .. ui.display(row.Recipe) .. "  ×" .. row.Count .. (row.phase and "  •  " .. row.phase or "")
 				rows[i].BackgroundTransparency = row == selected and 0 or target and 0.25 or 0.65
 			end
 		end
@@ -67517,19 +67768,32 @@ do
 			target = math.min(#drag.queue, math.max(firstMovable(drag.queue), target))
 			if drag.target ~= target then drag.target = target draw() end
 		end
-		v3817("Add to Queue", folder, function()
-			local row = {Recipe = recipe, Count = tonumber(amount.Instance.Text)}
-			if not blender.valid(row) then blender.note = "Check recipe and amount" return end
+		local actions = strip(29)
+		local add = button(actions, "Add to Queue", 0, 0.5)
+		local remove = button(actions, "Remove Selected", 0.5, 0.5)
+		remove.BackgroundTransparency = 0.68
+		remove.TextColor3 = muted
+		add.Activated:Connect(function()
+			if browsing or not recipe then blender.note = "Choose an item first" return end
 			local queue = toys2.blenderOrders
-			table.insert(queue, row)
-			selected = row
+			local previous = shown
+			local steps, signature = preview()
+			if not steps then blender.note = "Check preview" return end
+			if #steps == 0 then blender.note = "No Blender steps needed" return end
+			if signature ~= previous or queue ~= toys2.blenderOrders then
+				blender.note = "Plan changed • review before adding"
+				return
+			end
+			local empty = #queue == 0
+			for _, step in ipairs(steps) do table.insert(queue, step) end
+			selected = steps[#steps]
 			blender.save()
-			blender.note = "Queued " .. recipe
-			if #queue == 1 then wakeBlender() end
+			blender.note = "Queued " .. #steps .. "  •  " .. ui.display(recipe)
+			if empty then wakeBlender() end
 			draw()
 			queueView.CanvasPosition = Vector2.new(0, math.max(0, (#queue - 4) * height))
 		end)
-		v3817("Remove Selected", folder, function()
+		remove.Activated:Connect(function()
 			local queue, row = toys2.blenderOrders, selected
 			local i = table.find(queue, row)
 			if not i then blender.note = "Select a queue item" return end
@@ -67553,14 +67817,15 @@ do
 		local function refresh()
 			local data = u60(ClientStatCache.Get)
 			local job = data and data.BlenderState
+			if chain and folder.Open and Toys.Parent.Parent then preview() end
 			if job then
 				local done, left = blender.progress(data, job)
 				status.Text = done and string.format("%s %d/%d  %02d:%02d:%02d", job.Recipe, done, job.Count,
 					left // 3600, left // 60 % 60, left % 60) or "Timer unavailable"
 			else
 				local count = #toys2.blenderOrders
-				status.Text = not data and "Cache unavailable" or count == 0 and "Queue empty • use Add to Queue"
-					or string.format("%d queued  •  Next: %s ×%d", count, toys2.blenderOrders[1].Recipe, toys2.blenderOrders[1].Count)
+				status.Text = not data and "Cache unavailable" or count == 0 and "Blender idle  •  Queue empty"
+					or string.format("%d queued  •  Next: %s ×%d", count, ui.display(toys2.blenderOrders[1].Recipe), toys2.blenderOrders[1].Count)
 			end
 			local reason
 			if toys2.autoblender and toys2.blenderOrders[1] then

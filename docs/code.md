@@ -68,11 +68,25 @@ After arrival the player stops for up to two seconds or until the drop disappear
 The route skips the visited point for 45 seconds.
 The local place snapshot is stored in local-data/3719762683.rbxl outside Git.
 
-In Toys > Blender, pick a recipe in the top list, enter Amount and press
-Add to Queue. Select a row in the lower list to remove it with Remove Selected.
+In Toys > Blender, choose Single for one batch or Craft Chain for a recipe
+and its ingredients. Search by name or category and pick an icon. Enter
+Amount and review the steps before pressing Add to Queue.
+
+Craft Chain accounts for stock and expected results of queued orders.
+It groups shared ingredients and puts them before the recipes that use them.
+For equipment, it only prepares missing parts. It never buys the target.
+The time estimate covers new batches only. Missing raw materials are shown
+in the preview. You can still queue the steps, but crafting waits for supplies.
+
+Select a row in the lower list to remove it with Remove Selected.
 Drag a waiting row up or down to reorder it. Hold near an edge to scroll.
 The current preset stores the order. Active crafts stay pinned. Remove Selected
 can discard a stale first entry only after a refresh confirms an idle Blender.
+
+Auto Blender checks recipe ingredients for the whole batch before travel
+and again on arrival. It reads numeric Eggs counts like Craft Calculator
+and uses ItemPackages.PlayerHas for other packages. The game confirms
+whether it accepts the order.
 
 Auto Blender enables Auto Toys. An empty queue waits for Add to Queue.
 During Autofarm, Blender gets its own scheduler turn before the general

@@ -10,6 +10,13 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Atlas 1.2 adds a searchable icon picker and Craft Chain mode to Auto
+  Blender. Preview batches, time and shortages for recipes and equipment.
+  Updated the Blender guide in docs/code.md.
+
+- Atlas 1.2 checks Blender ingredients directly to avoid false
+  “Requirements missing” messages. It shows the shortfall for known counts.
+
 - Hive Composition uses 3% of base speed per level above one. Attack
   per hit no longer scales with level.
 
