@@ -58,6 +58,15 @@ Server > Copy Join Link fills a text box and tries the clipboard. The link targe
 the current instance and does not grant private server access. Rejoin requests
 that same instance. A manual failure does not trigger the automatic retry.
 
+Manual Rejoin queues atlas1.2.lua from jamesjeremmy333-gif/Atlas- on main.
+It stops if the teleport queue is unavailable. Automatic retries still
+teleport if queuing fails.
+
+Combat > Bosses > Mob Attack ESP draws filled boxes on WarningDisk,
+DamageBox, DamagePart and DamageZone parts under Particles or Monsters.
+These are client hints. A box includes the corners outside a round disk.
+Attacks without these markers are not shown. Spawners are ignored.
+
 ### Toys in Atlas 1.2
 
 Toys > Map Treasure > Map treasure loot enables Auto Toys. It checks visible sparkling drops in

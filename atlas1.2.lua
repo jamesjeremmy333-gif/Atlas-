@@ -755,6 +755,7 @@ do
 						stingers2 = false,
 						starsaw = false,
 						starsaw2 = false,
+						mobESP = false,
 						babylove = false,
 						babylovefarm = false,
 						tunnelbear = false,
@@ -40390,6 +40391,17 @@ do
 
 			local clear_teleport_queue_ = clear_teleport_queue or clearteleportqueue or clearqueueonteleport
 			local queue_on_teleport_ = queue_on_teleport or queueonteleport or queueteleport
+			function t18.queueAtlas()
+				if not queue_on_teleport_ then return false end
+				if clear_teleport_queue_ then
+					if not pcall(clear_teleport_queue_) then return false end
+				elseif t18.atlasQueued then
+					return true
+				end
+				local ok, result = pcall(queue_on_teleport_, [[loadstring(game:HttpGet("https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/main/atlas1.2.lua"))()]])
+				t18.atlasQueued = ok and result ~= false
+				return t18.atlasQueued
+			end
 
 			do
 				t10:Add("disconnect", v13("GuiService").ErrorMessageChanged:Connect(function(p162)
@@ -40444,13 +40456,7 @@ do
 					if t12.misc.autorejoin then
 						TeleportService:TeleportCancel()
 
-						if clear_teleport_queue_ then
-							clear_teleport_queue_()
-						end
-
-						if queue_on_teleport_ then
-							queue_on_teleport_(game:HttpGet(v151("rewrite.lua")))
-						end
+						t18.queueAtlas()
 
 						TeleportService:Teleport(game.PlaceId, LocalPlayer)
 					end
@@ -40463,13 +40469,7 @@ do
 					wait(3)
 					TeleportService:TeleportCancel()
 
-					if clear_teleport_queue_ then
-						clear_teleport_queue_()
-					end
-
-					if queue_on_teleport_ then
-						queue_on_teleport_(game:HttpGet(v151("rewrite.lua")))
-					end
+					t18.queueAtlas()
 
 					TeleportService:Teleport(game.PlaceId, LocalPlayer)
 				end))
@@ -64717,6 +64717,51 @@ do
 		home.uptime = v3814("Uptime: 00:00:00", Home2)
 		home.server_uptime = v3814("Server Uptime: 00:00:00", Home2)
 		local metrics = v3814("FPS: --   Ping: -- ms", Home2)
+		do
+			local boxes = {}
+			local enabled = false
+			local function add(part)
+				if not enabled or boxes[part] or not part:IsA("BasePart") then return end
+				local name = part.Name
+				if name ~= "WarningDisk" and name ~= "DamageBox" and name ~= "DamagePart" and name ~= "DamageZone" then return end
+				local box = instanceNew("BoxHandleAdornment")
+				box.Name = "AtlasAttack"
+				box.Adornee = part
+				box.Size = part.Size
+				box.Color3 = Color3.fromRGB(255, 83, 74)
+				box.Transparency = 0.58
+				box.AlwaysOnTop = true
+				box.ZIndex = 1
+				box.Parent = metrics
+				boxes[part] = box
+			end
+			local function remove(part)
+				if boxes[part] then
+					boxes[part]:Destroy()
+					boxes[part] = nil
+				end
+			end
+			local roots = {workspace.Particles, workspace.Monsters}
+			for i, root in ipairs(roots) do
+				t10:Add("attackAdded" .. i, root.DescendantAdded:Connect(add))
+				t10:Add("attackRemoved" .. i, root.DescendantRemoving:Connect(remove))
+			end
+			t10:Add("attackESP", RunService.Heartbeat:Connect(function()
+				if enabled ~= t12.combat.mobESP then
+					enabled = t12.combat.mobESP
+					if enabled then
+						for _, root in ipairs(roots) do
+							for _, part in ipairs(root:GetDescendants()) do add(part) end
+						end
+					else
+						for part in pairs(boxes) do remove(part) end
+					end
+				end
+				for part, box in pairs(boxes) do
+					if box.Size ~= part.Size then box.Size = part.Size end
+				end
+			end))
+		end
 		local elapsed, frames = 0, 0
 		t10:Add("homeMetrics", RunService.RenderStepped:Connect(function(dt)
 			elapsed += dt
@@ -64764,6 +64809,10 @@ do
 			local function failed(reason)
 				t18.manualRejoinFailed = nil
 				status.Text = "Rejoin: " .. reason
+			end
+			if not t18.queueAtlas() then
+				status.Text = "Rejoin unavailable • cannot queue Atlas"
+				return
 			end
 			t18.manualRejoinFailed = failed
 			status.Text = "Rejoining..."
@@ -66731,6 +66780,7 @@ do
 			t3.kingbeetle()
 		end
 
+		combat.mobESP = v3818("Mob Attack ESP", Bosses, nil, combat2, "mobESP")
 		combat.babylove = v3818("Wait For Baby Love", Bosses, v4587, combat2, "babylove")
 		combat.babylovefarm = v3818("Farm Baby Love", Bosses, v4587, combat2, "babylovefarm", {
 			Icon = "rbxassetid://10709812485"
@@ -70934,6 +70984,7 @@ if built ~= 1 then
 		t5.SetDropdown(combat.stingers2, combat2.stingers2)
 		t5.ToggleSwitch(combat.starsaw, combat2.starsaw)
 		t5.SetDropdown(combat.starsaw2, combat2.starsaw2)
+		t5.ToggleSwitch(combat.mobESP, combat2.mobESP)
 		t5.ToggleSwitch(combat.babylove, combat2.babylove)
 		t5.ToggleSwitch(combat.tunnelbear, combat2.tunnelbear)
 		t5.ToggleSwitch(combat.kingbeetle, combat2.kingbeetle)

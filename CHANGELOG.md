@@ -10,6 +10,9 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Queue Atlas 1.2 for manual and automatic rejoins. Add Mob Attack ESP
+  under Combat and document marker limits in the code guide.
+
 - Atlas 1.2 adds a searchable icon picker and Craft Chain mode to Auto
   Blender. Preview batches, time and shortages for recipes and equipment.
   Updated the Blender guide in docs/code.md.
