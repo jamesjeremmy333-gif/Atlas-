@@ -930,28 +930,14 @@ do
 							farmfield = false,
 							ignoresmoking = false,
 							ignorefielddeg = true,
-							preset = "Red",
+							preset = "Blue",
+							goals = false,
 							allowedplanters = false,
 							blacklistedfields = false,
 							harvestatpercentage = false,
 							harvestat = 100,
 							harvestaftertime = true,
 							timetoharvest = 2,
-							comforting = false,
-							motivating = false,
-							satisfying = false,
-							refreshing = false,
-							invigorating = false,
-							comfortingp = 1,
-							motivatingp = 2,
-							satisfyingp = 3,
-							refreshingp = 4,
-							invigoratingp = 5,
-							comfortingmin = 16,
-							motivatingmin = 16,
-							satisfyingmin = 16,
-							refreshingmin = 16,
-							invigoratingmin = 16,
 							comfortinglastfield = "",
 							motivatinglastfield = "",
 							satisfyinglastfield = "",
@@ -1212,6 +1198,22 @@ do
 											end
 										end
 									elseif type_(v2) == "table" and type_(v198) == "table" then
+										if k == "planters" and k2 == "nectar" and v198.goals == nil then
+											-- Older custom presets store minimum hours and separate on/off flags.
+											v2.goals = false
+											if v198.preset == "Custom" then
+												local order = {"Comforting", "Satisfying", "Motivating", "Refreshing", "Invigorating"}
+												local goals = {order = order}
+												for _, name in ipairs(order) do
+													local key = name:lower()
+													goals[name] = v198[key] and math.round((tonumber(v198[key .. "min"]) or 19.2) * 100 / 24) or 0
+												end
+												table.sort(order, function(a, b)
+													return (tonumber(v198[a:lower() .. "p"]) or 5) < (tonumber(v198[b:lower() .. "p"]) or 5)
+												end)
+												v2.goals = goals
+											end
+										end
 										for k3 in pairs(v2) do
 											local v200 = v198[k3]
 
@@ -43165,6 +43167,89 @@ do
 				end
 			}
 
+			t20.nectarPresets = {
+				Blue = {"Comforting", "Satisfying", "Motivating", "Refreshing", "Invigorating"},
+				Red = {"Refreshing", "Invigorating", "Motivating", "Comforting", "Satisfying"},
+				White = {"Satisfying", "Invigorating", "Motivating", "Refreshing", "Comforting"}
+			}
+
+			function t20.nectarGoals(settings)
+				local goals = settings.goals
+				if type(goals) ~= "table" then
+					goals = {}
+					settings.goals = goals
+				end
+				local order = goals.order
+				local seen = {}
+				if type(order) == "table" and #order == 5 then
+					for _, name in ipairs(order) do
+						if seen[name] or not table.find(t20.nectarPresets.Blue, name) then break end
+						seen[name] = true
+					end
+				end
+				for _, name in ipairs(t20.nectarPresets.Blue) do
+					if not seen[name] then order = nil end
+					goals[name] = math.clamp(math.round(tonumber(goals[name]) or 80), 0, 100)
+				end
+				if not order then
+					if not t20.nectarPresets[settings.preset] then settings.preset = "Blue" end
+					goals.order = table.clone(t20.nectarPresets[settings.preset])
+				end
+				return goals
+			end
+
+			local nectarPots = table.clone(t20.planters)
+			nectarPots.PaperPlanter = {DisplayName = "Paper Planter", NectarTypes = {}, GrowthFields = {}}
+			function t20.nectarChoice(settings, active, owned, inventory)
+				local goals = t20.nectarGoals(settings)
+				local busy, planted, count = {}, {}, 0
+				for _, pot in ipairs(active) do
+					if pot.IsMine then
+						count += 1
+						local field = v67(pot.Pos)
+						if field then busy[field] = true end
+						planted[pot.PotModel.Name] = true
+					end
+				end
+				if count >= 3 or not settings.allowedplanters then return end
+
+				-- Reserve one slot per deficient nectar, in the user's order.
+				for _, name in ipairs(goals.order) do
+					if goals[name] == 0 then continue end
+					local key = name:lower()
+					local fields = t20[key]
+					local growing = false
+					for _, field in ipairs(fields) do
+						if busy[field] then growing = true break end
+					end
+					if growing then continue end
+					local tile = u60(BuffTile.GetBuffTile, name .. " Nectar")
+					local bg = tile and tile.Obj and tile.Obj:FindFirstChild("BG")
+					local bar = bg and bg:FindFirstChild("Bar")
+					if tile and not bar then continue end
+					if bar and bar.Size.Y.Scale * 100 + 0.00001 >= goals[name] then continue end
+
+					local best, bestField, score
+					for _, field in ipairs(fields) do
+						if not t13[field] or busy[field] or (settings.blacklistedfields and settings.blacklistedfields[field])
+							or (not settings.ignorefielddeg and settings[key .. "lastfield"] == field) then continue end
+						for id, pot in pairs(nectarPots) do
+							local display = pot.DisplayName
+							if not settings.allowedplanters[display] or planted[display] then continue end
+							local amount = inventory[id]
+							if amount == nil then
+								if not owned[id] then continue end
+							elseif amount <= 0 then continue end
+							local value = (pot.NectarTypes[key] or 1) * (pot.GrowthFields[field] or 1)
+							if not score or value > score or (value == score and display < best) then
+								best, bestField, score = display, field, value
+							end
+						end
+					end
+					if best then return best, bestField, name end
+				end
+			end
+
 			do
 				local t75 = {}
 
@@ -51150,14 +51235,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								if not (nectar.allowedplanters and next(nectar.allowedplanters)) then
 									t5.ToggleSwitch(t8.planters.enabled, false)
 									u43("Auto Planters", "You must select at least one planter")
-								elseif nectar.comforting or nectar.motivating or nectar.satisfying or nectar.refreshing or nectar.invigorating then
-									if not (nectar.harvestatpercentage or nectar.harvestaftertime) then
-										t5.ToggleSwitch(t8.planters.enabled, false)
-										u43("Auto Planters", "You must select a harvest condition")
-									end
-								else
+								elseif not (nectar.harvestatpercentage or nectar.harvestaftertime) then
 									t5.ToggleSwitch(t8.planters.enabled, false)
-									u43("Auto Planters", "You must select at least one nectar type")
+									u43("Auto Planters", "You must select a harvest condition")
 								end
 							elseif t12.planters.method == "Cycles" then
 								local cycles = t12.planters.cycles
@@ -51680,190 +51760,17 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							if t12.planters.enabled then
 								if t12.planters.method == "Nectar" then
 									local nectar = t12.planters.nectar
-									local allowedplanters = nectar.allowedplanters
-									local n65 = 0
-									local exitTo
-
-									while true do
-										if not (n65 < 4) then
-											exitTo = 1
-
-											break
-										end
-
-										local t163 = {}
-
-										n65 += 1
-
-										local v2491, v2492, v2493 = ipairs({
-											"Comforting",
-											"Motivating",
-											"Satisfying",
-											"Refreshing",
-											"Invigorating"
-										})
-
-										for _, v in v2491, v2492, v2493 do
-											local v2496 = string.lower(v)
-
-											if nectar[v2496] then
-												local n66 = 0
-												local v2498, v2499, v2500 = ipairs(p377)
-
-												for _, v2 in v2498, v2499, v2500 do
-													if v2.IsMine and table.find(t20[v2496], v67(v2.Pos)) then
-														n66 += 1
-													end
-												end
-
-												local v2503 = u60(BuffTile.GetBuffTile, v .. " Nectar")
-												local BG = v2503 and v2503.Obj:FindFirstChild("BG")
-												local v2505 = BG and BG.Bar.Size.Y.Scale * 24 or 0
-
-												if n66 == 0 or n66 == 1 and v2505 < nectar[v2496 .. "min"] then
-													table.insert(t163, {
-														name = v2496,
-														nectar = v2505,
-														p = nectar[v2496 .. "p"]
-													})
-
-													if v2505 < nectar[v2496 .. "min"] then
-														table.insert(t163, {
-															name = v2496,
-															nectar = v2505,
-															p = nectar[v2496 .. "p"]
-														})
-													end
-												end
-											end
-										end
-
-										table.sort(t163, function(p378, p379)
-											local n67 = 0
-											local n68 = 0
-
-											if p378.nectar < p379.nectar then
-												n67 += 1
-											else
-												n68 += 1
-											end
-
-											if p378.nectar < nectar[p378.name .. "min"] then
-												if p378.p < p379.p then
-													n67 += 1
-												else
-													n68 += 1
-												end
-
-												n67 += 2
-											end
-
-											if p379.nectar < nectar[p379.name .. "min"] then
-												if p378.p < p379.p then
-													n67 += 1
-												else
-													n68 += 1
-												end
-
-												n68 += 2
-											end
-
-											return n67 > n68
-										end)
-
-										local v2508, v2509, v2510 = ipairs(t163)
-										local exitTo2
-
-										for _, v in v2508, v2509, v2510 do
-											local n69 = 0
-											local v2515
-											local v2516
-											local name_3 = v.name
-											local v2518, v2519, v2520 = ipairs(t20[name_3])
-
-											for _, v2 in v2518, v2519, v2520 do
-												if t13[v2] then
-													local v2523
-													local v2524, v2525, v2526 = ipairs(p377)
-													local v2527 = geniter(v2524, v2525, v2526)
-
-													while true do
-														local v2528 = table.pack(v2527())
-
-														if not v2528[1] then
-															break
-														end
-
-														local v2529 = v2528[3]
-
-														if v2529.IsMine and v67(v2529.Pos) == v2 then
-															v2523 = true
-
-															break
-														end
-													end
-
-													if not v2523 and (nectar.ignorefielddeg or nectar[name_3 .. "lastfield"] ~= v2) and (not nectar.blacklistedfields or not nectar.blacklistedfields[v2]) then
-														local v2530, v2531, v2532 = pairs(t20.planters)
-
-														for k, v3 in v2530, v2531, v2532 do
-															local DisplayName = v3.DisplayName
-
-															if allowedplanters[DisplayName] and t162[k] and not v2310(p377, DisplayName) then
-																local v2536 = v3.NectarTypes[name_3] or 0
-																local v2537 = v3.GrowthFields[v2] or 0
-
-																if n69 < v2536 + v2537 then
-																	n69 = v2536 + v2537
-																	v2515 = DisplayName
-																	v2516 = v2
-																end
-															end
-														end
-													end
-												end
-											end
-
-											if v2515 then
-												local v2538 = v2306(p376, v2515, v2516, name_3)
-
-												if p376.cancelled then
-													exitTo2 = 1
-
-													break
-												elseif v2538 then
-													exitTo2 = 2
-
-													break
-												end
-											end
-										end
-
-										if exitTo2 == 1 then
-											exitTo = 2
-
-											break
-										end
-
-										if exitTo2 == 2 then
-											p377 = v2313()
-
-											if p377 then
-												continue
-											end
-										else
-											continue
-										end
-
-										break
-									end
-
-									if exitTo ~= 1 then
-										if exitTo == 2 then
-											return true
-										end
-
-										return
+									for _ = 1, 3 - n59 do
+										if p376.cancelled or not t12.planters.enabled or t12.planters.method ~= "Nectar" then return end
+										local inventory = u60(ClientStatCache.Get, nil, "Eggs") or {}
+										local pot, field, name = t20.nectarChoice(nectar, p377, t162, inventory)
+										if p376.cancelled then return true end
+										if not pot then break end
+										local placed = v2306(p376, pot, field, name)
+										if p376.cancelled then return true end
+										p377 = v2313()
+										if not p377 then return end
+										if not placed or not v2310(p377, pot) then break end
 									end
 								elseif t12.planters.method == "Cycles" and (lastcycle or #p377 < 3) then
 									local cycles = t12.planters.cycles
@@ -66669,7 +66576,7 @@ do
 			"Mondo Chick", "Vicious Bee", "Gifted Vicious Bee", "Commando Chick", "Coconut Crab"
 		}
 		combat.mobESP = v3818("Mob Box Filled ESP", esp, nil, combat2, "mobESP", {
-			Tooltip = "Auto highlights Stick Bug silhouettes. Cube encloses the whole mob. ~ means estimated time.\nFire Ant trails require Hide Flowers to be off."
+			Tooltip = "Auto highlights Stick Bug silhouettes. Crab Cube fits the body and tracks claws separately. ~ means estimated time.\nFire Ant trails require Hide Flowers to be off."
 		})
 		combat.mobTargets = v3820("Show Mobs", esp, targets, nil, nil, combat2, "mobTargets", {
 			Multiple = true, Full = true
@@ -66930,6 +66837,28 @@ do
 				end
 				return nil, hasLeft and hasRight
 			end
+			-- Keep the cube centered on the body as the independently marked claws lunge.
+			local function crabCube(model)
+				local claws = model:FindFirstChild("Claws")
+				local anchor = model:FindFirstChild("HumanoidRootPart")
+				if anchor and not anchor:IsA("BasePart") then anchor = nil end
+				local low, high
+				for _, part in ipairs(model:GetDescendants()) do
+					if not part:IsA("BasePart") or part.Transparency >= 1 or markers[part]
+						or (claws and part:IsDescendantOf(claws)) then continue end
+					anchor = anchor or part
+					local relative = anchor.CFrame:ToObjectSpace(part.CFrame)
+					local half = part.Size * 0.5
+					local extent = relative.RightVector:Abs() * half.X + relative.UpVector:Abs() * half.Y
+						+ relative.LookVector:Abs() * half.Z
+					local a, b = relative.Position - extent, relative.Position + extent
+					low = low and low:Min(a) or a
+					high = high and high:Max(b) or b
+				end
+				if not low then return false end
+				show(model, anchor, bodySize(high - low, true, false), CFrame.new((low + high) * 0.5), false)
+				return true
+			end
 			local function drawMob(mob, cube, rig)
 				local target = mob == rig and "Coconut Crab" or identify(mob.Name)
 				if not selected(target) or (rig and mob ~= rig and target == "Coconut Crab") then return end
@@ -66984,6 +66913,7 @@ do
 				elseif boxes[mob] and boxes[mob]:IsA("Highlight") then
 					clear(mob)
 				end
+				if cube and crab and crabCube(mob) then return end
 				local center, size = mob:GetBoundingBox()
 				show(mob, anchor, bodySize(size, cube, bee), anchor.CFrame:ToObjectSpace(center), false)
 			end
@@ -67654,61 +67584,150 @@ do
 
 	planters.nectar = nectar
 
-	local Nectar = v3816("Nectar", Planters)
+	local Nectar = v3816("Automatic Nectars", Planters)
 	local nectar2 = planters2.nectar
 
 	nectar.folder = Nectar
+	do
+		local icons = {
+			Comforting = "8137322789", Motivating = "8137317537", Satisfying = "8137320184",
+			Refreshing = "8137318809", Invigorating = "8137321630"
+		}
+		local buttons, rows = {}, {}
+		local blue = Color3.fromRGB(91, 166, 240)
+		local function panel(height)
+			local frame = t7.ha:Clone()
+			frame.Size = UDim2.new(1, -6, 0, height)
+			frame.Parent = Nectar.Box
+			return frame
+		end
+		local function control(parent, text, position, size)
+			local button = t7.button:Clone()
+			button.Position, button.Size, button.Text = position, size, text
+			button.Parent = parent
+			return button
+		end
+		local presets = panel(28)
+		local list = panel(5 * 40)
+		local goals
+		local function draw()
+			for color, button in pairs(buttons) do
+				button.BackgroundTransparency = nectar2.preset == color and 0 or 0.72
+				button.TextColor3 = nectar2.preset == color and Color3.new(1, 1, 1) or Color3.fromRGB(193, 211, 233)
+			end
+			for i, name in ipairs(goals.order) do
+				local row = rows[name]
+				local value = goals[name]
+				row.frame.Position = UDim2.fromScale(0, (i - 1) / 5)
+				row.rank.Text = tostring(i)
+				row.value.Text = value .. "%"
+				row.fill.Size = UDim2.fromScale(value / 100, 1)
+				row.knob.Position = UDim2.fromScale(value / 100, 0.5)
+				row.value.TextColor3 = value > 0 and Color3.new(1, 1, 1) or Color3.fromRGB(154, 165, 183)
+			end
+		end
+		local function save()
+			draw()
+			t3.planters()
+			writefile("atlas1/" .. u62 .. ".json", HttpService:JSONEncode(t12))
+		end
+		local function reorder(name, index)
+			local from = table.find(goals.order, name)
+			if index == from then return end
+			table.remove(goals.order, from)
+			table.insert(goals.order, index, name)
+			nectar2.preset = "Custom"
+			draw()
+		end
+		for i, color in ipairs({"Blue", "Red", "White"}) do
+			local button = control(presets, color, UDim2.fromScale((i - 1) / 3, 0), UDim2.new(1 / 3, -3, 1, 0))
+			buttons[color] = button
+			button.Activated:Connect(function()
+				nectar2.preset = color
+				goals.order = table.clone(t20.nectarPresets[color])
+				save()
+			end)
+		end
+		local function drag(button, update, finish)
+			local detector = instanceNew("UIDragDetector")
+			detector.ResponseStyle = Enum.UIDragDetectorResponseStyle.CustomOffset
+			detector.Parent = button
+			detector.DragStart:Connect(update)
+			detector.DragContinue:Connect(update)
+			detector.DragEnd:Connect(finish)
+		end
+		for _, name in ipairs(t20.nectarPresets.Blue) do
+			local row = {}
+			rows[name] = row
+			local frame = control(list, "", UDim2.new(), UDim2.new(1, -3, 0.2, -3))
+			row.frame = frame
+			frame.BackgroundTransparency = 0.78
+			local handle = control(frame, "≡", UDim2.new(), UDim2.new(0, 26, 1, 0))
+			handle.TextSize, handle.BackgroundTransparency = 19, 1
+			local icon = instanceNew("ImageLabel")
+			icon.Image = "rbxassetid://" .. icons[name]
+			icon.BackgroundTransparency = 1
+			icon.Position, icon.Size = UDim2.new(0, 26, 0.5, -10), UDim2.fromOffset(20, 20)
+			icon.Parent = frame
+			local title = t7.label:Clone()
+			title.Text, title.TextSize = name, 12
+			title.Position, title.Size = UDim2.fromOffset(50, 0), UDim2.new(0, 84, 1, 0)
+			title.Parent = frame
+			row.rank = instanceNew("TextBox")
+			row.rank.Position, row.rank.Size = UDim2.new(1, -34, 0.5, -12), UDim2.fromOffset(28, 24)
+			row.rank.Font, row.rank.TextSize = Enum.Font.GothamBold, 13
+			row.rank.BackgroundColor3, row.rank.TextColor3 = color35, Color3.new(1, 1, 1)
+			row.rank.BorderSizePixel = 0
+			row.rank.Parent = frame
+			instanceNew("UICorner").Parent = row.rank
+			row.rank.FocusLost:Connect(function()
+				local index = tonumber(row.rank.Text)
+				if index and index % 1 == 0 and index >= 1 and index <= 5 then
+					reorder(name, index)
+					save()
+				else draw() end
+			end)
+			drag(handle, function(pos)
+				if list.AbsoluteSize.Y <= 0 then return end
+				frame.BackgroundTransparency = 0.32
+				reorder(name, math.clamp(math.floor((pos.Y - list.AbsolutePosition.Y) * 5 / list.AbsoluteSize.Y) + 1, 1, 5))
+			end, function()
+				frame.BackgroundTransparency = 0.78
+				save()
+			end)
+			row.value = t7.label:Clone()
+			row.value.Position, row.value.Size = UDim2.new(1, -82, 0, 0), UDim2.new(0, 44, 1, 0)
+			row.value.TextXAlignment = Enum.TextXAlignment.Center
+			row.value.Parent = frame
+			local slider = control(frame, "", UDim2.fromOffset(135, 0), UDim2.new(1, -222, 1, 0))
+			slider.BackgroundTransparency = 1
+			local track = instanceNew("Frame")
+			track.BorderSizePixel = 0
+			track.Position, track.Size = UDim2.new(0, 6, 0.5, -3), UDim2.new(1, -12, 0, 6)
+			track.BackgroundColor3 = Color3.fromRGB(68, 84, 105)
+			track.Parent = slider
+			row.fill = instanceNew("Frame")
+			row.fill.BackgroundColor3, row.fill.BorderSizePixel, row.fill.Parent = blue, 0, track
+			row.knob = instanceNew("Frame")
+			row.knob.Size, row.knob.AnchorPoint = UDim2.fromOffset(12, 12), Vector2.new(0.5, 0.5)
+			row.knob.BackgroundColor3, row.knob.BorderSizePixel, row.knob.Parent = Color3.new(1, 1, 1), 0, track
+			for _, piece in ipairs({track, row.fill, row.knob}) do instanceNew("UICorner").Parent = piece end
+			drag(slider, function(pos)
+				if track.AbsoluteSize.X <= 0 then return end
+				goals[name] = math.clamp(math.round(100 * (pos.X - track.AbsolutePosition.X) / track.AbsoluteSize.X), 0, 100)
+				draw()
+			end, save)
+		end
+		nectar.refresh = function()
+			goals = t20.nectarGoals(nectar2)
+			draw()
+		end
+		nectar.refresh()
+		v3814("Drag to rank  •  1 first  •  0% off", Nectar)
+	end
 	nectar.farmfield = v3818("Farm In Field", Nectar, t3.planters, nectar2, "farmfield")
 	nectar.ignoresmoking = v3818("Don't Harvest Smoking", Nectar, t3.planters, nectar2, "ignoresmoking")
 	nectar.ignorefielddeg = v3818("Ignore Field Degradation", Nectar, t3.planters, nectar2, "ignorefielddeg")
-	nectar.preset = v3820("Preset", Nectar, {
-		"Blue",
-		"Red",
-		"White",
-		"Custom"
-	}, nil, function(p728)
-		if p728 == "Blue" then
-			for i_, v in ipairs({
-				"Comforting",
-				"Motivating",
-				"Satisfying",
-				"Refreshing",
-				"Invigorating"
-			}) do
-				t5.ToggleSwitch(nectar["farm" .. v], true, true)
-				t5.SetSlider(nectar[v .. "p"], i_, true)
-				t5.SetSlider(nectar[v .. "min"], i_ < 4 and 18 or i_ == 4 and 15 or 10, true)
-			end
-		elseif p728 == "Red" then
-			for i_, v in ipairs({
-				"Invigorating",
-				"Refreshing",
-				"Motivating",
-				"Satisfying",
-				"Comforting"
-			}) do
-				t5.ToggleSwitch(nectar["farm" .. v], true, true)
-				t5.SetSlider(nectar[v .. "p"], i_, true)
-				t5.SetSlider(nectar[v .. "min"], i_ < 4 and 18 or i_ == 4 and 15 or 10, true)
-			end
-		elseif p728 == "White" then
-			for i_, v in ipairs({
-				"Satisfying",
-				"Motivating",
-				"Refreshing",
-				"Comforting",
-				"Invigorating"
-			}) do
-				t5.ToggleSwitch(nectar["farm" .. v], true, true)
-				t5.SetSlider(nectar[v .. "p"], i_, true)
-				t5.SetSlider(nectar[v .. "min"], i_ < 4 and 18 or i_ == 4 and 15 or 10, true)
-			end
-		end
-
-		t3.planters()
-	end, nectar2, "preset", {
-		Width = 250
-	})
 	nectar.allowedplanters = v3820("Allowed Planters", Nectar, t295, nil, t3.planters, nectar2, "allowedplanters", {
 		Planter = true,
 		Multiple = true,
@@ -67728,33 +67747,6 @@ do
 	nectar.timetoharvest = v3821("Time To Harvest (hours)", Nectar, t3.planters, 1, 6, nectar2, "timetoharvest", {
 		Left = true
 	})
-
-	for _, v in ipairs({
-		"Comforting",
-		"Motivating",
-		"Satisfying",
-		"Refreshing",
-		"Invigorating"
-	}) do
-		nectar["farm" .. v] = v3818("Farm " .. v .. " Nectar", Nectar, function()
-			t5.SetDropdown(nectar.preset, "Custom")
-			t3.planters()
-		end, nectar2, string.lower(v))
-		nectar[v .. "p"] = v3821("Priority", Nectar, function()
-			t5.SetDropdown(nectar.preset, "Custom")
-			t3.planters()
-		end, 1, 5, nectar2, string.lower(v) .. "p", {
-			Left = true
-		})
-		nectar[v .. "min"] = v3821("Minimum (hours)", Nectar, function()
-			t5.SetDropdown(nectar.preset, "Custom")
-			t3.planters()
-		end, 1, 24, nectar2, string.lower(v) .. "min", {
-			Left = true
-		})
-	end
-
-	v3814("Priority 1 is more important", Nectar)
 
 	if v98 then
 		t5.ToggleFolder(Nectar, true)
@@ -71499,25 +71491,13 @@ if built ~= 1 then
 		t5.ToggleSwitch(nectar.farmfield, nectar2.farmfield)
 		t5.ToggleSwitch(nectar.ignoresmoking, nectar2.ignoresmoking)
 		t5.ToggleSwitch(nectar.ignorefielddeg, nectar2.ignorefielddeg)
-		t5.SetDropdown(nectar.preset, nectar2.preset, true)
+		nectar.refresh()
 		t5.SetDropdown(nectar.allowedplanters, nectar2.allowedplanters)
 		t5.SetDropdown(nectar.blacklistedfields, nectar2.blacklistedfields)
 		t5.ToggleSwitch(nectar.harvestatpercentage, nectar2.harvestatpercentage)
 		t5.SetSlider(nectar.harvestat, nectar2.harvestat)
 		t5.ToggleSwitch(nectar.harvestaftertime, nectar2.harvestaftertime)
 		t5.SetSlider(nectar.timetoharvest, nectar2.timetoharvest)
-
-		for _, v in ipairs({
-			"Comforting",
-			"Motivating",
-			"Satisfying",
-			"Refreshing",
-			"Invigorating"
-		}) do
-			t5.ToggleSwitch(nectar["farm" .. v], nectar2[string.lower(v)], true)
-			t5.SetSlider(nectar[v .. "p"], nectar2[string.lower(v) .. "p"], true)
-			t5.SetSlider(nectar[v .. "min"], nectar2[string.lower(v) .. "min"], true)
-		end
 
 		local cycles = planters.cycles
 

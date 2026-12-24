@@ -70,7 +70,8 @@ Uncheck every type to hide everything. Unlisted mobs such as Windy are excluded.
 
 Auto highlights the whole Stick Bug model and its relatives. Other mobs use
 named hitboxes, visible parts or model bounds. Cube uses the longest side
-for all three axes. Mob Color and Attack Color reset to orange and red.
+for all three axes. The crab cube fits the visible body only. Moving claws
+and invisible helpers do not enlarge it. Mob Color and Attack Color reset to orange and red.
 Transparency ranges from 0 (solid) to 100 (invisible) and defaults to 50.
 
 For Coconut Crab, ESP looks for CrabModel in Workspace or Toys. Auto
@@ -90,6 +91,35 @@ tiles have no timer and require Hide Flowers to be off.
 Shared disks and spikes may not identify their owner. Atlas uses disk size
 and marker names as hints. Shared Vicious attacks follow either Vicious
 checkbox. These client markers do not establish server damage bounds.
+
+### Automatic Nectars in Atlas 1.2
+
+In Planters, set Method to Nectar. Open Automatic Nectars, select allowed
+planters, check Allowed Fields and the harvest settings, then turn on Auto
+Planters. Existing field restrictions and harvest conditions still apply.
+Manual and Cycles remain separate.
+
+Each target starts at 80% of the 24-hour cap (19 h 12 min). The sliders set
+nectar targets, separate from planter growth. Set a target to 0% to skip it.
+Drag a row by its handle or edit its rank from 1 to 5. Rank 1 goes first.
+The color buttons restore these orders and keep edited percentages.
+
+| Preset | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| Blue | Comforting | Satisfying | Motivating | Refreshing | Invigorating |
+| Red | Refreshing | Invigorating | Motivating | Comforting | Satisfying |
+| White | Satisfying | Invigorating | Motivating | Refreshing | Comforting |
+
+New configs start on Blue. Older Custom settings convert enabled hour
+minimums to percentages and keep disabled nectars at zero.
+
+After quest placements, Atlas checks each free slot in priority order.
+It skips goals already met, nectars already growing and unavailable fields
+or planters. For each goal it ranks eligible pairs by nectar multiplier
+times field growth multiplier. It checks placement before choosing again.
+If no goal needs a planter, free slots stay open. Existing planters still
+follow their harvest settings. Nectar drains over time, so the targets are
+thresholds for new placements and do not guarantee a constant buff.
 
 ### Toys in Atlas 1.2
 

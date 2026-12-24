@@ -10,6 +10,11 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Add Automatic Nectars to the Nectar method. Set percentage targets,
+  choose Blue, Red or White and reorder priorities by drag or number.
+  Reuse field and planter filters and document placement rules.
+- Fit the Coconut Crab cube to visible body parts separately from its claws.
+  Keep Auto ESP unchanged.
 - Follow Coconut Crab's animated CrabModel, both jaws on each claw and
   the two DamagePos attachments. Document the body fallback in the ESP guide.
 
