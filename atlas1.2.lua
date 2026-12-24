@@ -750,6 +750,7 @@ do
 					},
 					combat = {
 						demonmask = false,
+						coconutShield = false,
 						dmwhitelist = false,
 						stingers = false,
 						stingers2 = false,
@@ -932,6 +933,7 @@ do
 							ignorefielddeg = true,
 							preset = "Blue",
 							goals = false,
+							hours = false,
 							allowedplanters = false,
 							blacklistedfields = false,
 							harvestatpercentage = false,
@@ -1182,6 +1184,21 @@ do
 				v63 = function(p44)
 					for k, v in pairs(t12) do
 						local v195 = p44[k]
+
+						if k == "planters" and type_(v195) == "table" and type_(v195.nectar) == "table" then
+							local saved = v195.nectar
+							-- The previous release stored percentage goals under Method = Nectar.
+							if v195.method == "Nectar" and saved.goals ~= nil and saved.hours == nil then
+								v195.method = "Automatic Nectar"
+							end
+							if saved.hours == nil then
+								saved.hours = {}
+								for _, name in ipairs({"Comforting", "Satisfying", "Motivating", "Refreshing", "Invigorating"}) do
+									local key = name:lower()
+									saved.hours[name] = saved[key] == false and 0 or tonumber(saved[key .. "min"]) or 16
+								end
+							end
+						end
 
 						if (k ~= "beesmas" or Value3) and type_(v195) == "table" then
 							for k2, v2 in pairs(v) do
@@ -43117,7 +43134,7 @@ do
 						end
 					end
 
-					if not v1041 and t12.planters.method == "Nectar" and t12.planters.nectar.harvestaftertime then
+					if not v1041 and t20.isNectar(t12.planters.method) and t12.planters.nectar.harvestaftertime then
 						local v1044 = t12.planters.nectar.timetoharvest - p235.GrowthPercent * t11.PlanterTypes[p235.Type].MaxGrowth / 3600
 
 						if v1044 < 0 then
@@ -43173,7 +43190,11 @@ do
 				White = {"Satisfying", "Invigorating", "Motivating", "Refreshing", "Comforting"}
 			}
 
-			function t20.nectarGoals(settings)
+			function t20.isNectar(method)
+				return method == "Automatic Nectar" or method == "Nectar"
+			end
+
+			function t20.nectarGoals(settings, method)
 				local goals = settings.goals
 				if type(goals) ~= "table" then
 					goals = {}
@@ -43195,13 +43216,20 @@ do
 					if not t20.nectarPresets[settings.preset] then settings.preset = "Blue" end
 					goals.order = table.clone(t20.nectarPresets[settings.preset])
 				end
-				return goals
+				if method == "Nectar" then
+					if type(settings.hours) ~= "table" then settings.hours = {} end
+					for _, name in ipairs(goals.order) do
+						settings.hours[name] = math.clamp(math.round(tonumber(settings.hours[name]) or 16), 0, 24)
+					end
+					return goals, settings.hours, 24
+				end
+				return goals, goals, 100
 			end
 
 			local nectarPots = table.clone(t20.planters)
 			nectarPots.PaperPlanter = {DisplayName = "Paper Planter", NectarTypes = {}, GrowthFields = {}}
-			function t20.nectarChoice(settings, active, owned, inventory)
-				local goals = t20.nectarGoals(settings)
+			function t20.nectarChoice(settings, active, owned, inventory, method)
+				local goals, targets, maximum = t20.nectarGoals(settings, method)
 				local busy, planted, count = {}, {}, 0
 				for _, pot in ipairs(active) do
 					if pot.IsMine then
@@ -43215,7 +43243,7 @@ do
 
 				-- Reserve one slot per deficient nectar, in the user's order.
 				for _, name in ipairs(goals.order) do
-					if goals[name] == 0 then continue end
+					if targets[name] == 0 then continue end
 					local key = name:lower()
 					local fields = t20[key]
 					local growing = false
@@ -43227,7 +43255,7 @@ do
 					local bg = tile and tile.Obj and tile.Obj:FindFirstChild("BG")
 					local bar = bg and bg:FindFirstChild("Bar")
 					if tile and not bar then continue end
-					if bar and bar.Size.Y.Scale * 100 + 0.00001 >= goals[name] then continue end
+					if bar and bar.Size.Y.Scale * maximum + 0.00001 >= targets[name] then continue end
 
 					local best, bestField, score
 					for _, field in ipairs(fields) do
@@ -43346,7 +43374,7 @@ do
 									local Name = v.PotModel.Name
 									local v1076 = fields2[v1074] or v1074 .. " "
 
-									if t12.planters.method == "Nectar" then
+									if t20.isNectar(t12.planters.method) then
 										for _, v2 in ipairs({
 											"Comforting",
 											"Motivating",
@@ -45292,8 +45320,55 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						t6.error("Failed to equip", p264)
 					end
 				end
+				do
+					local canister = "Coconut Canister"
+					local retryAt = 0
+
+					-- Emergency Coconut Shield is an on-hit passive of the equipped container.
+					function t3.coconutShield(ctx)
+						if not t12.combat.coconutShield or (ctx and (ctx.cancelled or os.clock() < retryAt)) then return end
+						local stats = u60(ClientStatCache.Get)
+						if (Character and Character:FindFirstChild(canister))
+							or (stats and stats.EquippedAccessories and stats.EquippedAccessories.Container == canister) then return end
+						if not stats or not stats.Accessories then return end
+						if not table.find(stats.Accessories, canister) then
+							t5.ToggleSwitch(t8.combat.coconutShield, false, true)
+							u43("Auto Coconut Shield", "Requires Coconut Canister")
+							return
+						end
+						if not ctx then
+							retryAt = 0
+							return
+						end
+
+						retryAt = os.clock() + 60
+						if v137("CoconutCrab") then
+							u43("Auto Coconut Shield", "Coconut Shop is closed. Skipping equip.")
+							return
+						end
+						if ctx.cancelled or not t12.combat.coconutShield then return end
+						t6.status(nil, "Equipping", canister)
+						local arrived = v133(ctx, t27.CoconutShop, "CoconutShop", nil, true)
+						if ctx.cancelled or not t12.combat.coconutShield then return end
+						if not arrived then
+							u43("Auto Coconut Shield", "Could not reach Coconut Shop")
+							return
+						end
+						local ok, equipped = pcall(function()
+							return Events.ItemPackageEvent:InvokeServer("Equip", {Type = canister, Category = "Accessory"})
+						end)
+						if not ok or not equipped then
+							u43("Auto Coconut Shield", "Could not equip Coconut Canister")
+							return
+						end
+						wait(0.25)
+						u60(ClientStatCache.Update)
+					end
+				end
 				v142 = function(p266, p267)
 					local combat = t12.combat
+					t3.coconutShield(p266)
+					if p266.cancelled then return true end
 
 					if combat.demonmask and combat.dmwhitelist and combat.dmwhitelist[p267] and not Character:FindFirstChild("Demon Mask") and v141(p266, "Demon Mask", true) then
 						return true
@@ -49430,6 +49505,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		end
 
 		local function v2036(p328, p329)
+			t3.coconutShield(p328)
+			if p328.cancelled or not p329[1].Parent then return true end
 			local WaitingThorn = workspace.Particles.WTs:FindFirstChild("WaitingThorn")
 			local v2038 = p329[1]
 			local v2039 = p329[2]
@@ -50651,6 +50728,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 				do
 					u2117 = function(p353, p354, p355, p356)
+						if not p355 or p356 then
+							t3.coconutShield(p353)
+							if p353.cancelled then return true end
+						end
 						local Position2 = p355 and Position or p354.Position
 						local Field = p355 and u65 or p354.Field
 						local Mobs = p355 and p354 or p354.Mobs
@@ -51229,7 +51310,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						end
 
 						if t12.planters.enabled then
-							if t12.planters.method == "Nectar" then
+							if t20.isNectar(t12.planters.method) then
 								local nectar = t12.planters.nectar
 
 								if not (nectar.allowedplanters and next(nectar.allowedplanters)) then
@@ -51432,7 +51513,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						end
 
 						if t12.planters.enabled then
-							if t12.planters.method == "Nectar" then
+							if t20.isNectar(t12.planters.method) then
 								local nectar = t12.planters.nectar
 								local v2395 = #p377
 								local n61 = -1
@@ -51758,12 +51839,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							end
 
 							if t12.planters.enabled then
-								if t12.planters.method == "Nectar" then
+								if t20.isNectar(t12.planters.method) then
 									local nectar = t12.planters.nectar
 									for _ = 1, 3 - n59 do
-										if p376.cancelled or not t12.planters.enabled or t12.planters.method ~= "Nectar" then return end
+										if p376.cancelled or not t12.planters.enabled or not t20.isNectar(t12.planters.method) then return end
 										local inventory = u60(ClientStatCache.Get, nil, "Eggs") or {}
-										local pot, field, name = t20.nectarChoice(nectar, p377, t162, inventory)
+										local pot, field, name = t20.nectarChoice(nectar, p377, t162, inventory, t12.planters.method)
 										if p376.cancelled then return true end
 										if not pot then break end
 										local placed = v2306(p376, pot, field, name)
@@ -51880,7 +51961,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					t3.planters = function()
 						u2299 = nil
 						t1:Cancel("planters", t12.planters.enabled or t12.autoquest.planters, t1.task1, "cancelled", true)
-						t1:Cancel("planterfield", t12.planters.enabled and (t12.planters.method == "Nectar" and t12.planters.nectar.farmfield or t12.planters.method == "Manual" and t12.planters.manual.farmfield), t1.task1, "cancelled", true)
+						t1:Cancel("planterfield", t12.planters.enabled and (t20.isNectar(t12.planters.method) and t12.planters.nectar.farmfield or t12.planters.method == "Manual" and t12.planters.manual.farmfield), t1.task1, "cancelled", true)
 					end
 					t1:Add("planters", function(p380)
 						if p380.nointerrupt then
@@ -55261,6 +55342,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						return true
 					end
 
+					if not ActiveChallenge then
+						t3.coconutShield(p434)
+						if p434.cancelled then return true end
+					end
 					local v2954 = t12.rbc[string.lower(t12.rbc.preset) .. "mask"]
 
 					if t12.rbc.mask and not Character:FindFirstChild(v2954) and v141(p434, v2954) then
@@ -55756,7 +55841,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		t1:Add("planterfield", function()
 			local v3015 = debug.getupvalue(CheckForNearbyHarvestablePlanters, 1)
 
-			if t12.planters.method == "Nectar" then
+			if t20.isNectar(t12.planters.method) then
 				for _, v in ipairs(v3015) do
 					if v.IsMine and v.GrowthPercent < 1 then
 						local v3018 = v67(v.Pos)
@@ -66576,7 +66661,7 @@ do
 			"Mondo Chick", "Vicious Bee", "Gifted Vicious Bee", "Commando Chick", "Coconut Crab"
 		}
 		combat.mobESP = v3818("Mob Box Filled ESP", esp, nil, combat2, "mobESP", {
-			Tooltip = "Auto highlights Stick Bug silhouettes. Crab Cube fits the body and tracks claws separately. ~ means estimated time.\nFire Ant trails require Hide Flowers to be off."
+			Tooltip = "Auto highlights Stick Bug silhouettes. Crab Cube follows the shell and tracks claws separately. ~ means estimated time.\nFire Ant trails require Hide Flowers to be off."
 		})
 		combat.mobTargets = v3820("Show Mobs", esp, targets, nil, nil, combat2, "mobTargets", {
 			Multiple = true, Full = true
@@ -66837,27 +66922,26 @@ do
 				end
 				return nil, hasLeft and hasRight
 			end
-			-- Keep the cube centered on the body as the independently marked claws lunge.
-			local function crabCube(model)
+			-- Legs and pincers move far outside the shell. Anchor the cube to one solid part.
+			local function crabCube(model, fallback)
 				local claws = model:FindFirstChild("Claws")
-				local anchor = model:FindFirstChild("HumanoidRootPart")
-				if anchor and not anchor:IsA("BasePart") then anchor = nil end
-				local low, high
+				local body, best
 				for _, part in ipairs(model:GetDescendants()) do
 					if not part:IsA("BasePart") or part.Transparency >= 1 or markers[part]
 						or (claws and part:IsDescendantOf(claws)) then continue end
-					anchor = anchor or part
-					local relative = anchor.CFrame:ToObjectSpace(part.CFrame)
-					local half = part.Size * 0.5
-					local extent = relative.RightVector:Abs() * half.X + relative.UpVector:Abs() * half.Y
-						+ relative.LookVector:Abs() * half.Z
-					local a, b = relative.Position - extent, relative.Position + extent
-					low = low and low:Min(a) or a
-					high = high and high:Max(b) or b
+					local name = part.Name:lower()
+					if name:find("claw", 1, true) or name:find("leg", 1, true) or name:find("arm", 1, true)
+						or name:find("hitbox", 1, true) or name == "collision" or name == "hurtbox" or name == "humanoidrootpart" then continue end
+					local size = part.Size
+					local thickness = math.min(size.X, size.Y, size.Z)
+					local shell = name == "carapace" or name == "shell" or name == "coconut" or name == "body"
+					local score = thickness * (shell and 2 or 1)
+					if not best or score > best then body, best = part, score end
 				end
-				if not low then return false end
-				show(model, anchor, bodySize(high - low, true, false), CFrame.new((low + high) * 0.5), false)
-				return true
+				body = body or fallback
+				local size = body.Size
+				local edge = math.clamp(math.max(size.X, size.Y, size.Z), 1, 14)
+				show(model, body, Vector3.new(edge, edge, edge), CFrame.identity, false)
 			end
 			local function drawMob(mob, cube, rig)
 				local target = mob == rig and "Coconut Crab" or identify(mob.Name)
@@ -66866,7 +66950,9 @@ do
 				local name = mob.Name:lower()
 				local bee = name:find("vicious", 1, true)
 				if mob:IsA("BasePart") then
-					if not markers[mob] then show(mob, mob, bodySize(mob.Size, cube, bee), CFrame.identity, false) end
+					if markers[mob] then return end
+					if cube and target == "Coconut Crab" then return crabCube(mob, mob) end
+					show(mob, mob, bodySize(mob.Size, cube, bee), CFrame.identity, false)
 					return
 				end
 				if not mob:IsA("Model") then return end
@@ -66913,7 +66999,7 @@ do
 				elseif boxes[mob] and boxes[mob]:IsA("Highlight") then
 					clear(mob)
 				end
-				if cube and crab and crabCube(mob) then return end
+				if cube and crab then return crabCube(mob, anchor) end
 				local center, size = mob:GetBoundingBox()
 				show(mob, anchor, bodySize(size, cube, bee), anchor.CFrame:ToObjectSpace(center), false)
 			end
@@ -66998,6 +67084,11 @@ do
 				end
 			end))
 		end
+		combat.coconutShield = v3818("Auto Coconut Shield", Combat2, function(enabled)
+			if enabled then t3.coconutShield() end
+		end, combat2, "coconutShield", {
+			Tooltip = "Equips your Coconut Canister before combat. The shield triggers on damage when ready."
+		})
 		combat.demonmask = v3818("Auto Demon Mask", Combat2, t3.mask, combat2, "demonmask", {
 			Tween = true,
 			Tooltip = "Default mask is located in\nconvert settings"
@@ -67450,40 +67541,17 @@ do
 	planters.method = v3820("Method", Planters2, {
 		"Manual",
 		"Nectar",
+		"Automatic Nectar",
 		"Cycles"
-	}, nil, function(p727)
-		if p727 == "Manual" then
-			for i_ = 1, 5 do
-				planters.cycles[i_].Instance.Visible = false
-			end
-
-			for i_ = 1, 3 do
-				planters.manual[i_].Instance.Visible = true
-			end
-
-			planters.nectar.folder.Instance.Visible = false
-		elseif p727 == "Nectar" then
-			for i_ = 1, 5 do
-				planters.cycles[i_].Instance.Visible = false
-			end
-
-			for i_ = 1, 3 do
-				planters.manual[i_].Instance.Visible = false
-			end
-
-			planters.nectar.folder.Instance.Visible = true
-		elseif p727 == "Cycles" then
-			for i_ = 1, 5 do
-				planters.cycles[i_].Instance.Visible = true
-			end
-
-			for i_ = 1, 3 do
-				planters.manual[i_].Instance.Visible = false
-			end
-
-			planters.nectar.folder.Instance.Visible = false
+	}, nil, function(method)
+		for i = 1, 5 do
+			planters.cycles[i].Instance.Visible = method == "Cycles"
 		end
-
+		for i = 1, 3 do
+			planters.manual[i].Instance.Visible = method == "Manual"
+		end
+		planters.nectar.folder.Instance.Visible = t20.isNectar(method)
+		if t20.isNectar(method) then planters.nectar.refresh() end
 		t3.planters()
 	end, planters2, "method", {
 		Width = 250
@@ -67584,7 +67652,7 @@ do
 
 	planters.nectar = nectar
 
-	local Nectar = v3816("Automatic Nectars", Planters)
+	local Nectar = v3816("Automatic Nectar", Planters)
 	local nectar2 = planters2.nectar
 
 	nectar.folder = Nectar
@@ -67594,7 +67662,6 @@ do
 			Refreshing = "8137318809", Invigorating = "8137321630"
 		}
 		local buttons, rows = {}, {}
-		local blue = Color3.fromRGB(91, 166, 240)
 		local function panel(height)
 			local frame = t7.ha:Clone()
 			frame.Size = UDim2.new(1, -6, 0, height)
@@ -67608,8 +67675,8 @@ do
 			return button
 		end
 		local presets = panel(28)
-		local list = panel(5 * 40)
-		local goals
+		local list = panel(5 * 28)
+		local goals, targets, maximum
 		local function draw()
 			for color, button in pairs(buttons) do
 				button.BackgroundTransparency = nectar2.preset == color and 0 or 0.72
@@ -67617,13 +67684,13 @@ do
 			end
 			for i, name in ipairs(goals.order) do
 				local row = rows[name]
-				local value = goals[name]
 				row.frame.Position = UDim2.fromScale(0, (i - 1) / 5)
 				row.rank.Text = tostring(i)
-				row.value.Text = value .. "%"
-				row.fill.Size = UDim2.fromScale(value / 100, 1)
-				row.knob.Position = UDim2.fromScale(value / 100, 0.5)
-				row.value.TextColor3 = value > 0 and Color3.new(1, 1, 1) or Color3.fromRGB(154, 165, 183)
+				local slider = row.slider
+				slider.Max = maximum
+				slider.Text.Text = "   " .. name .. (maximum == 24 and " (h)" or " (%)")
+				slider.Value.Text = tostring(targets[name])
+				slider.Indicator.Size = UDim2.new(targets[name] / maximum, 0, 0, 20)
 			end
 		end
 		local function save()
@@ -67648,20 +67715,13 @@ do
 				save()
 			end)
 		end
-		local function drag(button, update, finish)
-			local detector = instanceNew("UIDragDetector")
-			detector.ResponseStyle = Enum.UIDragDetectorResponseStyle.CustomOffset
-			detector.Parent = button
-			detector.DragStart:Connect(update)
-			detector.DragContinue:Connect(update)
-			detector.DragEnd:Connect(finish)
-		end
 		for _, name in ipairs(t20.nectarPresets.Blue) do
 			local row = {}
 			rows[name] = row
-			local frame = control(list, "", UDim2.new(), UDim2.new(1, -3, 0.2, -3))
+			local frame = t7.ha:Clone()
+			frame.Size, frame.Parent = UDim2.new(1, -3, 0.2, -4), list
 			row.frame = frame
-			frame.BackgroundTransparency = 0.78
+			frame.BackgroundTransparency = 1
 			local handle = control(frame, "≡", UDim2.new(), UDim2.new(0, 26, 1, 0))
 			handle.TextSize, handle.BackgroundTransparency = 19, 1
 			local icon = instanceNew("ImageLabel")
@@ -67669,10 +67729,13 @@ do
 			icon.BackgroundTransparency = 1
 			icon.Position, icon.Size = UDim2.new(0, 26, 0.5, -10), UDim2.fromOffset(20, 20)
 			icon.Parent = frame
-			local title = t7.label:Clone()
-			title.Text, title.TextSize = name, 12
-			title.Position, title.Size = UDim2.fromOffset(50, 0), UDim2.new(0, 84, 1, 0)
-			title.Parent = frame
+			local slider = v3821(name, {Box = frame}, function(value)
+				targets[name] = value
+			end, 0, 100, nil, nil, {Left = true, Scale = true})
+			slider.Instance.Position = UDim2.new(0, 50, 0.5, -10)
+			slider.Instance.Size = UDim2.new(1, -90, 0, 20)
+			slider.Instance.TextButton.UIDragDetector.DragEnd:Connect(t3.planters)
+			row.slider = slider
 			row.rank = instanceNew("TextBox")
 			row.rank.Position, row.rank.Size = UDim2.new(1, -34, 0.5, -12), UDim2.fromOffset(28, 24)
 			row.rank.Font, row.rank.TextSize = Enum.Font.GothamBold, 13
@@ -67687,43 +67750,26 @@ do
 					save()
 				else draw() end
 			end)
-			drag(handle, function(pos)
+			local detector = instanceNew("UIDragDetector")
+			detector.ResponseStyle = Enum.UIDragDetectorResponseStyle.CustomOffset
+			detector.Parent = handle
+			detector.DragContinue:Connect(function(pos)
 				if list.AbsoluteSize.Y <= 0 then return end
 				frame.BackgroundTransparency = 0.32
 				reorder(name, math.clamp(math.floor((pos.Y - list.AbsolutePosition.Y) * 5 / list.AbsoluteSize.Y) + 1, 1, 5))
-			end, function()
-				frame.BackgroundTransparency = 0.78
+			end)
+			detector.DragEnd:Connect(function()
+				frame.BackgroundTransparency = 1
 				save()
 			end)
-			row.value = t7.label:Clone()
-			row.value.Position, row.value.Size = UDim2.new(1, -82, 0, 0), UDim2.new(0, 44, 1, 0)
-			row.value.TextXAlignment = Enum.TextXAlignment.Center
-			row.value.Parent = frame
-			local slider = control(frame, "", UDim2.fromOffset(135, 0), UDim2.new(1, -222, 1, 0))
-			slider.BackgroundTransparency = 1
-			local track = instanceNew("Frame")
-			track.BorderSizePixel = 0
-			track.Position, track.Size = UDim2.new(0, 6, 0.5, -3), UDim2.new(1, -12, 0, 6)
-			track.BackgroundColor3 = Color3.fromRGB(68, 84, 105)
-			track.Parent = slider
-			row.fill = instanceNew("Frame")
-			row.fill.BackgroundColor3, row.fill.BorderSizePixel, row.fill.Parent = blue, 0, track
-			row.knob = instanceNew("Frame")
-			row.knob.Size, row.knob.AnchorPoint = UDim2.fromOffset(12, 12), Vector2.new(0.5, 0.5)
-			row.knob.BackgroundColor3, row.knob.BorderSizePixel, row.knob.Parent = Color3.new(1, 1, 1), 0, track
-			for _, piece in ipairs({track, row.fill, row.knob}) do instanceNew("UICorner").Parent = piece end
-			drag(slider, function(pos)
-				if track.AbsoluteSize.X <= 0 then return end
-				goals[name] = math.clamp(math.round(100 * (pos.X - track.AbsolutePosition.X) / track.AbsoluteSize.X), 0, 100)
-				draw()
-			end, save)
 		end
 		nectar.refresh = function()
-			goals = t20.nectarGoals(nectar2)
+			goals, targets, maximum = t20.nectarGoals(nectar2, planters2.method)
+			Nectar.Instance.TextButton.Text = maximum == 24 and "   Nectar" or "   Automatic Nectar"
 			draw()
 		end
 		nectar.refresh()
-		v3814("Drag to rank  •  1 first  •  0% off", Nectar)
+		v3814("Drag to rank  •  1 first  •  0 off", Nectar)
 	end
 	nectar.farmfield = v3818("Farm In Field", Nectar, t3.planters, nectar2, "farmfield")
 	nectar.ignoresmoking = v3818("Don't Harvest Smoking", Nectar, t3.planters, nectar2, "ignoresmoking")
@@ -71337,6 +71383,7 @@ if built ~= 1 then
 		local combat2 = t12.combat
 		local amulet3 = t12.amulet
 
+		t5.ToggleSwitch(combat.coconutShield, combat2.coconutShield)
 		t5.ToggleSwitch(combat.demonmask, combat2.demonmask)
 		t5.SetDropdown(combat.dmwhitelist, combat2.dmwhitelist)
 		t5.ToggleSwitch(combat.stingers, combat2.stingers)
@@ -71491,7 +71538,6 @@ if built ~= 1 then
 		t5.ToggleSwitch(nectar.farmfield, nectar2.farmfield)
 		t5.ToggleSwitch(nectar.ignoresmoking, nectar2.ignoresmoking)
 		t5.ToggleSwitch(nectar.ignorefielddeg, nectar2.ignorefielddeg)
-		nectar.refresh()
 		t5.SetDropdown(nectar.allowedplanters, nectar2.allowedplanters)
 		t5.SetDropdown(nectar.blacklistedfields, nectar2.blacklistedfields)
 		t5.ToggleSwitch(nectar.harvestatpercentage, nectar2.harvestatpercentage)

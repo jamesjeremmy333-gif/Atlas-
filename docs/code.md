@@ -70,8 +70,9 @@ Uncheck every type to hide everything. Unlisted mobs such as Windy are excluded.
 
 Auto highlights the whole Stick Bug model and its relatives. Other mobs use
 named hitboxes, visible parts or model bounds. Cube uses the longest side
-for all three axes. The crab cube fits the visible body only. Moving claws
-and invisible helpers do not enlarge it. Mob Color and Attack Color reset to orange and red.
+for all three axes. Coconut Crab uses one shell or solid body part, with
+an edge limit of 14 studs. Leg and claw motion does not resize the cube.
+Mob Color and Attack Color reset to orange and red.
 Transparency ranges from 0 (solid) to 100 (invisible) and defaults to 50.
 
 For Coconut Crab, ESP looks for CrabModel in Workspace or Toys. Auto
@@ -92,14 +93,29 @@ Shared disks and spikes may not identify their owner. Atlas uses disk size
 and marker names as hints. Shared Vicious attacks follow either Vicious
 checkbox. These client markers do not establish server damage bounds.
 
-### Automatic Nectars in Atlas 1.2
+### Auto Coconut Shield in Atlas 1.2
 
-In Planters, set Method to Nectar. Open Automatic Nectars, select allowed
-planters, check Allowed Fields and the harvest settings, then turn on Auto
-Planters. Existing field restrictions and harvest conditions still apply.
-Manual and Cycles remain separate.
+Turn on Auto Coconut Shield in Combat. If you do not own the bag, Atlas
+shows “Requires Coconut Canister” and turns the switch off. Before a
+planned mob or boss fight, Atlas checks the equipped container. If needed,
+it visits the Coconut Shop to equip an owned Canister. It leaves it on.
+If the crab blocks the shop, Atlas skips the trip and continues combat.
+Atlas also checks before a new Robo Bear Challenge. It skips shop trips
+during incidental mob avoidance.
 
-Each target starts at 80% of the 24-hour cap (19 h 12 min). The sliders set
+Emergency Coconut Shield is passive. The game triggers it on damage when
+ready. The switch cannot force a shield on a kill or reset its cooldown.
+
+### Automatic Nectar in Atlas 1.2
+
+In Planters, set Method to Automatic Nectar. Select Allowed Planters,
+check Allowed Fields and the harvest settings, then turn on Auto Planters.
+The previous percentage-based Nectar config loads as Automatic Nectar.
+The separate Nectar method uses hours from 0 to 24, with 16 as the default.
+The two methods keep separate targets and share priority order, fields,
+planters and harvest settings. Both use the standard Atlas sliders.
+
+Each Automatic Nectar target starts at 80% of the 24-hour cap (19 h 12 min). The sliders set
 nectar targets, separate from planter growth. Set a target to 0% to skip it.
 Drag a row by its handle or edit its rank from 1 to 5. Rank 1 goes first.
 The color buttons restore these orders and keep edited percentages.

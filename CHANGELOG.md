@@ -10,11 +10,14 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
-- Add Automatic Nectars to the Nectar method. Set percentage targets,
-  choose Blue, Red or White and reorder priorities by drag or number.
-  Reuse field and planter filters and document placement rules.
-- Fit the Coconut Crab cube to visible body parts separately from its claws.
-  Keep Auto ESP unchanged.
+- List Automatic Nectar separately from Nectar. Use standard Atlas sliders
+  for percentage and hour targets. Migrate saved percentage settings.
+  Keep the three presets, drag and rank controls, field and planter filters.
+- Add Auto Coconut Shield to Combat. Check ownership and equip an owned
+  Coconut Canister before fights when the shop is accessible.
+- Anchor Coconut Crab Cube ESP to the shell or body and cap the edge at
+  14 studs. Keep Auto ESP and claw markers unchanged.
+- Update the guide for both nectar methods, shield limits and crab sizing.
 - Follow Coconut Crab's animated CrabModel, both jaws on each claw and
   the two DamagePos attachments. Document the body fallback in the ESP guide.
 
