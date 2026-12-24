@@ -5,6 +5,10 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Added docs/mechanics/ with an index and 23 formula notes (bee stats, pollen,
+  honey, nectar, planters, bond, probabilities, crafting and more). Each note
+  marks facts, wiki data and models.
+
 - Atlas 1.2 Map Treasure groups its points by unlock requirement and skips
   closed ones. The point at -293.51, 50.18, 266.90 now needs 15 bees and
   32.65, 13.40, 405.86 is no longer farmed. Updated the Toys guide.

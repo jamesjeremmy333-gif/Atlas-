@@ -39,6 +39,7 @@ Atlas-/                     repository root (git, branch main)
 │   ├── code.md             Entry points, features, design notes.
 │   ├── libraries.md        Placeholder. "No libraries declared yet."
 │   ├── material-sources.md Where to find 55 Blender materials.
+│   ├── mechanics/          Game formula notes (see INDEX.md there).
 │   └── PROJECT_CONTEXT.md  This file.
 ├── assets/goals-v1.png     Sheet of 42 item icons, 7 columns of 64 px tiles.
 ├── AGENTS.md               Repository rules.
