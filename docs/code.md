@@ -154,11 +154,25 @@ thresholds for new placements and do not guarantee a constant buff.
 ### Toys in Atlas 1.2
 
 Toys > Map Treasure > Map treasure loot enables Auto Toys. It checks visible sparkling drops in
-Workspace.Collectibles within three studs of the 64 supplied positions.
+Workspace.Collectibles within three studs of the 61 farmed positions.
+Points come from docs/map-treasure.txt and keep their requirement groups.
+The point at 32.65, 13.40, 405.86 is not farmed. The point at -293.51, 50.18, 266.90 needs 15 bees.
+A group opens only when its thresholds pass. Bee counts use a minimum, not equality.
+Missing or unknown progress keeps the group closed.
+Groups: 0 bees (15 points), 5 (5), 10 (10), 15 (9), 20 (1), 25 (2), 30 (5), 35 (3),
+35 bees and a dead Coconut Crab (6), 1 Ace badge (1), 15 badges (1),
+Goo Hotshot with Gummy Bear's Lair access (3).
+Bee count comes from StatTools.CountBees. Badge data comes from ClientStatCache Badges.
+Ace means at least one set at Ace tier or higher. The badge total sums set tiers.
+Coconut Crab death uses MonsterTimes.CoconutCrab and the spawner cooldown.
+Lair access repeats the Gummy Bear shop gate: 15 bees and Goo Hotshot.
+Two points in the crab group also need Discover Bees Blue 4 and Red 4.
+They use StatReqs. A failed or unknown check closes the point.
 When a spawn supplies TreasureID, it checks the player's Treasures list too.
+Collected points stay skipped for the session. Other failed points retry after 45 seconds.
+Progress is read again on each three-second scan.
 The point numbers only index the route. Each point gets up to two attempts.
 After arrival the player stops for up to two seconds or until the drop disappears.
-The route skips the visited point for 45 seconds.
 The local place snapshot is stored in local-data/3719762683.rbxl outside Git.
 
 In Toys > Blender, choose Single for one batch or Craft Chain for a recipe

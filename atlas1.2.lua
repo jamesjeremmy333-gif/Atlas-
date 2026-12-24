@@ -54429,73 +54429,170 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 			end
-			local points = {
-				Vector3.new(110.86051177978516, 63.71779251098633, -59.57771682739258),
-				Vector3.new(314.3119201660156, 61.6384162902832, 213.96385192871094),
-				Vector3.new(-293.51275634765625, 50.17993927001953, 266.9001159667969),
-				Vector3.new(263.9461975097656, 57.138309478759766, 108.3685073852539),
-				Vector3.new(-64.23152160644531, 37.71692657470703, 113.38774108886719),
-				Vector3.new(218.61819458007812, 35.426795959472656, -29.125577926635742),
-				Vector3.new(-357.5382080078125, 129.8998565673828, -227.21456909179688),
-				Vector3.new(34.86427688598633, 57.96503829956055, 190.51075744628906),
-				Vector3.new(139.45660400390625, 64.43104553222656, 258.4818115234375),
-				Vector3.new(83.80662536621094, 69.47663879394531, -142.1493377685547),
-				Vector3.new(-122.99150085449219, 67.37088775634766, -218.43646240234375),
-				Vector3.new(142.53514099121094, 69.52711486816406, -217.0493927001953),
-				Vector3.new(6.461483955383301, 228.99264526367188, -169.16134643554688),
-				Vector3.new(-444.32275390625, 122.51593780517578, 353.5992431640625),
-				Vector3.new(-43.689491271972656, 148.99264526367188, -249.78903198242188),
-				Vector3.new(146.3509063720703, 37.49603271484375, 266.0859375),
-				Vector3.new(-380.6947021484375, 54.6801872253418, 206.6320037841797),
-				Vector3.new(-436.2663879394531, 94.3154296875, 49.612403869628906),
-				Vector3.new(5.215156078338623, 174.66423034667956, -96.96016693115234),
-				Vector3.new(-54.35238265991211, 19.424358367919922, -62.27788543701172),
-				Vector3.new(32.6508674621582, 13.400006294250488, 405.8634033203125),
-				Vector3.new(-168.46104431152344, 33.840431213378906, 76.9292984008789),
-				Vector3.new(48.22895050048828, 31.310012817382812, 705.0133666992188),
-				Vector3.new(41.73595428466797, 151.05587768554688, -531.8909301757812),
-				Vector3.new(-43.275428771972656, 194.35679626464844, -263.0542907714844),
-				Vector3.new(-219.29220581054688, 20.45829200744629, -59.90536880493164),
-				Vector3.new(191.82347106933594, 68.65254974365234, -163.64181518554688),
-				Vector3.new(272.8492431640625, 97.6637954711914, 457.2261657714844),
-				Vector3.new(131.64907836914062, 117.50926208496094, -63.04363250732422),
-				Vector3.new(-232.84506225585938, 184.9242706298828, -249.955322265625),
-				Vector3.new(175.8548583984375, 69.52711486816406, -223.7711944580078),
-				Vector3.new(-233.2725830078125, 43.782169342041016, 418.7121887207031),
-				Vector3.new(-383.7144470214844, 55.4559211730957, 82.08206176757812),
-				Vector3.new(338.76171875, 130.92079162597656, -233.84364318847656),
-				Vector3.new(369.31427001953125, 84.816162109375, -237.07652282714844),
-				Vector3.new(226.92938232421875, 25252.52734375, -716.011474609375),
-				Vector3.new(301.8563537597656, 25283.02734375, -807.7046508789062),
-				Vector3.new(271.97344970703125, 25294.12890625, -871.0853881835938),
-				Vector3.new(-336.5309143066406, 132.36778259277344, -384.9282531738281),
-				Vector3.new(-481.0661315917969, 71.7060546875, -0.2596874237060547),
-				Vector3.new(3.3575220108032227, 304.2304992675781, -266.304931640625),
-				Vector3.new(87.59656524658203, 310.2191162109375, -294.3338623046875),
-				Vector3.new(98.66006469726562, 35.20281219482422, 355.489013671875),
-				Vector3.new(14.022793769836426, 4.5928144454956055, 68.14900207519531),
-				Vector3.new(77.32489776611328, 180.08851623535156, -10000.5615234375),
-				Vector3.new(-374.18780517578125, 19.293209075927734, 494.7056884765625),
-				Vector3.new(-365.9684143066406, 18.3247127532959, 464.2096252441406),
-				Vector3.new(-189.31715393066406, 64.26322937011719, 367.29473876953125),
-				Vector3.new(-412.989501953125, 19.293210983276367, 467.024169921875),
-				Vector3.new(-312.02313232421875, 117.1653823852539, 477.46685791015625),
-				Vector3.new(-105.18533325195312, 71.71090698242188, 557.9666748046875),
-				Vector3.new(-115.2096176147461, 71.74689483642578, 558.1861572265625),
-				Vector3.new(-124.22305297851562, 71.74689483642578, 558.220947265625),
-				Vector3.new(87.33222961425781, 54.94021987915039, 396.049072265625),
-				Vector3.new(-468.9040832519531, 100.25933837890625, 173.32984924316406),
-				Vector3.new(600.6361083984375, 177.1673126220703, -436.89813232421875),
-				Vector3.new(499.40087890625, 177.16831970214844, -420.6256103515625),
-				Vector3.new(524.5060424804688, 151.90162658691406, -411.8759765625),
-				Vector3.new(518.9127807617188, 177.1676788330078, -291.61981201171875),
-				Vector3.new(-138.00503540039062, 161.06289672851562, -322.5448913574219),
-				Vector3.new(-132.0909423828125, 100.20962524414062, 545.749755859375),
-				Vector3.new(68.82431030273438, 65.60093688964844, 316.6397399902344),
-				Vector3.new(10.38427734375, 180.08851623535156, -10091.1845703125),
-				Vector3.new(535.6323852539062, 183.0349578857422, -351.06561279296875),
+			-- Map treasure points by unlock requirement. Order matches docs/map-treasure.txt.
+			-- A group opens when its thresholds pass. Missing data keeps the group closed.
+			local groups = {
+				{ bees = 0, points = {
+					Vector3.new(-168.46104431152344, 33.840431213378906, 76.9292984008789),
+					Vector3.new(14.022793769836426, 4.5928144454956055, 68.14900207519531),
+					Vector3.new(-64.23152160644531, 37.71692657470703, 113.38774108886719),
+					Vector3.new(-374.18780517578125, 19.293209075927734, 494.7056884765625),
+					Vector3.new(-365.9684143066406, 18.3247127532959, 464.2096252441406),
+					Vector3.new(-233.2725830078125, 43.782169342041016, 418.7121887207031),
+					Vector3.new(87.33222961425781, 54.94021987915039, 396.049072265625),
+					Vector3.new(68.82431030273438, 65.60093688964844, 316.6397399902344),
+					Vector3.new(139.45660400390625, 64.43104553222656, 258.4818115234375),
+					Vector3.new(34.86427688598633, 57.96503829956055, 190.51075744628906),
+					Vector3.new(-189.31715393066406, 64.26322937011719, 367.29473876953125),
+					Vector3.new(98.66006469726562, 35.20281219482422, 355.489013671875),
+					Vector3.new(272.8492431640625, 97.6637954711914, 457.2261657714844),
+					Vector3.new(314.3119201660156, 61.6384162902832, 213.96385192871094),
+					Vector3.new(146.3509063720703, 37.49603271484375, 266.0859375),
+				} },
+				{ bees = 5, points = {
+					Vector3.new(218.61819458007812, 35.426795959472656, -29.125577926635742),
+					Vector3.new(131.64907836914062, 117.50926208496094, -63.04363250732422),
+					Vector3.new(-219.29220581054688, 20.45829200744629, -59.90536880493164),
+					Vector3.new(110.86051177978516, 63.71779251098633, -59.57771682739258),
+					Vector3.new(-54.35238265991211, 19.424358367919922, -62.27788543701172),
+				} },
+				{ bees = 10, points = {
+					Vector3.new(338.76171875, 130.92079162597656, -233.84364318847656),
+					Vector3.new(535.6323852539062, 183.0349578857422, -351.06561279296875),
+					Vector3.new(518.9127807617188, 177.1676788330078, -291.61981201171875),
+					Vector3.new(524.5060424804688, 151.90162658691406, -411.8759765625),
+					Vector3.new(499.40087890625, 177.16831970214844, -420.6256103515625),
+					Vector3.new(600.6361083984375, 177.1673126220703, -436.89813232421875),
+					Vector3.new(369.31427001953125, 84.816162109375, -237.07652282714844),
+					Vector3.new(175.8548583984375, 69.52711486816406, -223.7711944580078),
+					Vector3.new(191.82347106933594, 68.65254974365234, -163.64181518554688),
+					Vector3.new(142.53514099121094, 69.52711486816406, -217.0493927001953),
+				} },
+				{ bees = 15, points = {
+					Vector3.new(-383.7144470214844, 55.4559211730957, 82.08206176757812),
+					Vector3.new(-357.5382080078125, 129.8998565673828, -227.21456909179688),
+					Vector3.new(-232.84506225585938, 184.9242706298828, -249.955322265625),
+					Vector3.new(-468.9040832519531, 100.25933837890625, 173.32984924316406),
+					Vector3.new(-43.689491271972656, 148.99264526367188, -249.78903198242188),
+					Vector3.new(-336.5309143066406, 132.36778259277344, -384.9282531738281),
+					Vector3.new(83.80662536621094, 69.47663879394531, -142.1493377685547),
+					Vector3.new(-122.99150085449219, 67.37088775634766, -218.43646240234375),
+					-- Moved from the 0 bee group: this point needs 15 bees.
+					Vector3.new(-293.51275634765625, 50.17993927001953, 266.9001159667969),
+				} },
+				{ bees = 20, points = {
+					Vector3.new(48.22895050048828, 31.310012817382812, 705.0133666992188),
+				} },
+				{ bees = 25, points = {
+					Vector3.new(6.461483955383301, 228.99264526367188, -169.16134643554688),
+					Vector3.new(5.215156078338623, 174.66423034667956, -96.96016693115234),
+				} },
+				{ bees = 30, points = {
+					Vector3.new(-138.00503540039062, 161.06289672851562, -322.5448913574219),
+					Vector3.new(87.59656524658203, 310.2191162109375, -294.3338623046875),
+					Vector3.new(3.3575220108032227, 304.2304992675781, -266.304931640625),
+					Vector3.new(41.73595428466797, 151.05587768554688, -531.8909301757812),
+					Vector3.new(-43.275428771972656, 194.35679626464844, -263.0542907714844),
+				} },
+				{ bees = 35, points = {
+					Vector3.new(-312.02313232421875, 117.1653823852539, 477.46685791015625),
+					Vector3.new(-412.989501953125, 19.293210983276367, 467.024169921875),
+					Vector3.new(-444.32275390625, 122.51593780517578, 353.5992431640625),
+				} },
+				{ bees = 35, crab = true, points = {
+					Vector3.new(-132.0909423828125, 100.20962524414062, 545.749755859375),
+					Vector3.new(-105.18533325195312, 71.71090698242188, 557.9666748046875),
+					Vector3.new(-115.2096176147461, 71.74689483642578, 558.1861572265625),
+					Vector3.new(-124.22305297851562, 71.74689483642578, 558.220947265625),
+					-- The last two points also need Discover Bees quest progress.
+					Vector3.new(263.9461975097656, 57.138309478759766, 108.3685073852539),
+					Vector3.new(-380.6947021484375, 54.6801872253418, 206.6320037841797),
+				}, extra = {
+					[5] = { Color = "Blue", Amount = 4 },
+					[6] = { Color = "Red", Amount = 4 },
+				} },
+				{ ace = 1, points = {
+					Vector3.new(-481.0661315917969, 71.7060546875, -0.2596874237060547),
+				} },
+				{ badges = 15, points = {
+					Vector3.new(-436.2663879394531, 94.3154296875, 49.612403869628906),
+				} },
+				{ goo = 2, lair = true, points = {
+					Vector3.new(226.92938232421875, 25252.52734375, -716.011474609375),
+					Vector3.new(301.8563537597656, 25283.02734375, -807.7046508789062),
+					Vector3.new(271.97344970703125, 25294.12890625, -871.0853881835938),
+				} },
 			}
-			local retry = {}
+			local points, groupOf, slotOf = {}, {}, {}
+			for index, group in ipairs(groups) do
+				for slot, pos in ipairs(group.points) do
+					table.insert(points, pos)
+					groupOf[#points], slotOf[#points] = index, slot
+				end
+			end
+			-- Progress comes from the game cache. Missing values keep a group closed.
+			local function readProgress()
+				local stats = u60(ClientStatCache.Get)
+				if not stats then return end
+				local bees = tonumber(u60(t11.StatTools.CountBees, stats)) or tonumber(u108)
+				local badges = type(stats.Badges) == "table" and stats.Badges or nil
+				local total, ace, goo
+				if badges then
+					total, ace = 0, 0
+					for _, tier in pairs(badges) do
+						if type(tier) == "number" then
+							total += tier
+							if tier >= 3 then ace += 1 end
+						end
+					end
+					goo = tonumber(badges.Goo)
+				end
+				local cooldown = u60(ClientMonsterTools.GetSpawnerCooldown, "CoconutCrab")
+				local killedAt = stats.MonsterTimes and stats.MonsterTimes.CoconutCrab
+				return {
+					stats = stats,
+					bees = bees,
+					badges = badges and total or nil,
+					ace = badges and ace or nil,
+					goo = goo,
+					crab = (cooldown and killedAt) and os.time() - killedAt < cooldown or nil,
+					-- Lair access repeats the Gummy Bear shop gate.
+					lair = bees and bees >= 15 and goo and goo >= 2 or nil,
+				}
+			end
+
+			local function groupOpen(group, progress)
+				if group.bees and not ((progress.bees or -1) >= group.bees) then return false end
+				if group.crab and progress.crab ~= true then return false end
+				if group.ace and not ((progress.ace or -1) >= group.ace) then return false end
+				if group.badges and not ((progress.badges or -1) >= group.badges) then return false end
+				if group.goo and not ((progress.goo or -1) >= group.goo) then return false end
+				if group.lair and progress.lair ~= true then return false end
+				return true
+			end
+
+			local function extraOpen(extra, stats)
+				if not extra then return true end
+				local ok, met = pcall(function()
+					return u60(t11.StatReqs, stats, { { Type = "Discover Bees", Color = extra.Color, Amount = extra.Amount } })
+				end)
+				return ok and met ~= nil and met ~= false
+			end
+
+			local function openPoints()
+				local progress = readProgress()
+				local open = {}
+				if not progress then return open end
+				for id = 1, #points do
+					local group = groups[groupOf[id]]
+					if groupOpen(group, progress) and extraOpen(group.extra and group.extra[slotOf[id]], progress.stats) then
+						open[id] = true
+					end
+				end
+				return open
+			end
+
+			local retry, done = {}, {}
 			local nextScan, nextBlend = 0, 0
 
 			local function findTreasure(pos)
@@ -54512,11 +54609,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local folder = workspace:FindFirstChild("Collectibles")
 				if not folder then return end
 				local claimed = u60(ClientStatCache.Get, nil, "Treasures") or {}
+				local open = openPoints()
 				local best, nearest, index = math.huge
 				for _, body in ipairs(folder:GetChildren()) do
 					if body:IsA("BasePart") and body.Transparency < 0.7 and body:FindFirstChild("Sparkles") and body:FindFirstChild("FrontDecal") then
 						local id = findTreasure(body.Position)
-						if not id or (retry[id] or 0) > os.clock() then continue end
+						if not id or not open[id] or done[id] or (retry[id] or 0) > os.clock() then continue end
 						local treasure = t18.treasureIds[body.Position]
 						if treasure and table.find(claimed, treasure) then continue end
 						local distance = (body.Position - HumanoidRootPart.Position).Magnitude
@@ -54543,7 +54641,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					local id = t18.treasureIds[nearest.Position]
 					if id and table.find(u60(ClientStatCache.Get, nil, "Treasures") or {}, id) then break end
 				end
-				retry[index] = os.clock() + 45
+				local treasure = t18.treasureIds[nearest.Position]
+				if treasure and table.find(u60(ClientStatCache.Get, nil, "Treasures") or {}, treasure) then
+					done[index] = true
+				else
+					retry[index] = os.clock() + 45
+				end
 				nextScan = 0
 				return true
 			end

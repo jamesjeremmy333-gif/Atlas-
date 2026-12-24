@@ -18,6 +18,14 @@ Lazy = efficient.
 - Explain why when code alone cannot. No comments that repeat code.
 - Never commit secrets or generated clutter.
 
+## Project context
+
+Перед выполнением новых задач прочитай docs/PROJECT_CONTEXT.md. Используй его
+как базовый контекст проекта. Изучай только те участки исходного кода, которые
+необходимы для текущей задачи. Не перечитывай весь репозиторий без
+необходимости. При изменении архитектуры или функционала актуализируй
+документацию.
+
 ## AtlasRAGE
 
 - Target game is Bee Swarm Simulator on Roblox.

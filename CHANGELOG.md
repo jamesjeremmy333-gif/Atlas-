@@ -5,6 +5,13 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Atlas 1.2 Map Treasure groups its points by unlock requirement and skips
+  closed ones. The point at -293.51, 50.18, 266.90 now needs 15 bees and
+  32.65, 13.40, 405.86 is no longer farmed. Updated the Toys guide.
+
+- Added docs/PROJECT_CONTEXT.md with the repository map, architecture,
+  settings, known issues and checks. AGENTS.md asks to read it first.
+
 - Atlas 1.2 adds recipe branches in Equipment Goals and a Hive tab with
   gifted counts, expandable bee rows and shared token source totals.
 
