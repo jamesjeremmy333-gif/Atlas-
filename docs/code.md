@@ -51,6 +51,20 @@ It stops on cancellation, removal, or a change of mode.
 Ticket and Honey token each match two icon variants from the local place snapshot.
 Both rare lists omit Choose-A-Mythic Egg, Plastic Egg and Photon Bee Egg.
 
+### Startup in Atlas 1.2
+
+Atlas uses Bee Swarm objects to choose the interface. Place IDs no longer
+control startup. Hive Hub follows the same rule and no longer loads a
+separate script. The existing executor requirements still apply.
+
+When BeeTypes and ClientStatCache are present, Atlas waits up to 60 seconds
+for the game UI, world objects and events. A missing loading screen is fine.
+The full script still needs compatible Bee Swarm modules and data.
+
+Other places open a compact Home panel with uptime, FPS, ping, a server
+link and Rejoin. The panel does not run Bee Swarm tasks or queue a script
+on teleport. Drag the panel to move it. Close it with ×.
+
 ### Home in Atlas 1.2
 
 Home shows rendered frames per second and GetNetworkPing in milliseconds once per second.
@@ -58,7 +72,7 @@ Server > Copy Join Link fills a text box and tries the clipboard. The link targe
 the current instance and does not grant private server access. Rejoin requests
 that same instance. A manual failure does not trigger the automatic retry.
 
-Manual Rejoin queues atlas1.2.lua from jamesjeremmy333-gif/Atlas- on main.
+In the full interface, manual Rejoin queues atlas1.2.lua from jamesjeremmy333-gif/Atlas- on main.
 It stops if the teleport queue is unavailable. Automatic retries still
 teleport if queuing fails.
 

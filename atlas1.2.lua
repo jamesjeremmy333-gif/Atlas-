@@ -48,6 +48,115 @@ local u80, u81, t21, t22, vector2, vector22, vector23, vector24, tweenInfo, u89
 local u90, u91, t23, color3, color32, color33, color34, ImageLabel, v98, color35
 local v100, Frame
 
+local function watchMetrics(metrics, uptime)
+	local started = os.clock()
+	local elapsed, frames = 0, 0
+	return RunService.RenderStepped:Connect(function(dt)
+		elapsed += dt
+		frames += 1
+		if elapsed < 1 then return end
+		local ok, seconds = pcall(function() return LocalPlayer:GetNetworkPing() end)
+		local ping = "--"
+		if ok and type(seconds) == "number" and seconds >= 0 and seconds < math.huge then
+			ping = tostring(math.round(seconds * 1000))
+		end
+		metrics.Text = string.format("FPS: %d   Ping: %s ms", math.round(frames / elapsed), ping)
+		if uptime then
+			local seconds = math.floor(os.clock() - started)
+			uptime.Text = string.format("Uptime: %02d:%02d:%02d", seconds // 3600, seconds // 60 % 60, seconds % 60)
+		end
+		elapsed, frames = 0, 0
+	end)
+end
+
+local function copyJoinLink(linkBox, status)
+	if game.JobId == "" or game.PlaceId <= 0 then
+		status.Text = "Server ID unavailable"
+		return
+	end
+	local link = "https://www.roblox.com/games/start?placeId=" .. game.PlaceId .. "&gameInstanceId=" .. game.JobId
+	linkBox.Text = link
+	local ok, result = pcall(function() return setclipboard(link) end)
+	status.Text = ok and result ~= false and "Link copied" or "Copy the link manually"
+end
+
+-- Home only needs Roblox services. Keep its lifetime independent of the Bee Swarm tasks.
+local function openHome(playerGui, teleport)
+	local gui = instanceNew("ScreenGui")
+	gui.Name, gui.ResetOnSpawn = "AtlasHome", false
+	local panel = instanceNew("Frame")
+	panel.Size = UDim2.fromOffset(264, 176)
+	panel.Position = UDim2.new(0.5, -132, 0.5, -88)
+	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 31)
+	panel.BorderSizePixel = 0
+	panel.Parent = gui
+	instanceNew("UICorner").Parent = panel
+
+	local function row(kind, text, x, y, width)
+		local item = instanceNew(kind)
+		item.Size, item.Position = UDim2.fromOffset(width, 24), UDim2.fromOffset(x, y)
+		item.Text, item.TextSize = text, 13
+		item.TextColor3 = Color3.fromRGB(236, 236, 240)
+		item.Font = Enum.Font.GothamSemibold
+		item.BackgroundColor3 = Color3.fromRGB(39, 72, 117)
+		item.BackgroundTransparency = kind == "TextLabel" and 1 or 0
+		item.BorderSizePixel = 0
+		item.Parent = panel
+		instanceNew("UICorner").Parent = item
+		return item
+	end
+
+	local title = row("TextLabel", "Atlas  •  Home", 8, 8, 218)
+	title.BackgroundTransparency = 0
+	title.BackgroundColor3 = Color3.fromRGB(55, 8, 53)
+	instanceNew("UIDragDetector").Parent = panel
+	local close = row("TextButton", "×", 232, 8, 24)
+	local uptime = row("TextLabel", "Uptime: 00:00:00", 8, 36, 248)
+	local metrics = row("TextLabel", "FPS: --   Ping: -- ms", 8, 58, 248)
+	local status = row("TextLabel", "Current server", 8, 82, 248)
+	local link = row("TextBox", "", 8, 110, 248)
+	link.PlaceholderText, link.ClearTextOnFocus = "Join link", false
+	link.BackgroundColor3 = Color3.fromRGB(52, 52, 54)
+	row("TextButton", "Copy Join Link", 8, 142, 144).Activated:Connect(function()
+		copyJoinLink(link, status)
+	end)
+	local rejoining
+	row("TextButton", "Rejoin", 158, 142, 98).Activated:Connect(function()
+		if rejoining then return end
+		if game.JobId == "" or game.PlaceId <= 0 then
+			status.Text = "Server ID unavailable"
+			return
+		end
+		local request = {}
+		rejoining = request
+		status.Text = "Rejoining..."
+		local ok = pcall(function()
+			teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+		end)
+		if not ok then
+			status.Text, rejoining = "Rejoin failed", nil
+		else
+			task.delay(30, function()
+				if rejoining == request and gui.Parent then status.Text, rejoining = "Rejoin: timeout", nil end
+			end)
+		end
+	end)
+	local failure = teleport.TeleportInitFailed:Connect(function(player)
+		if rejoining and player == LocalPlayer then
+			status.Text, rejoining = "Rejoin failed", nil
+		end
+	end)
+	local connection = watchMetrics(metrics, uptime)
+	close.Activated:Connect(function() gui:Destroy() end)
+	gui.Destroying:Connect(function()
+		connection:Disconnect()
+		failure:Disconnect()
+		if _G.atlas == gui then _G.atlas = nil end
+	end)
+	gui.Parent = playerGui
+	_G.atlas = gui
+end
+
 do
 	local Instance_ = Instance
 
@@ -101,34 +210,39 @@ do
 			Players = v13("Players")
 			LocalPlayer = Players.LocalPlayer
 
-			while not LocalPlayer.PlayerGui:FindFirstChild("LoadingScreenGui") or LocalPlayer.PlayerGui.LoadingScreenGui.LoadingMessage.Visible do
-				RunService.Heartbeat:Wait()
+			v151 = function(p2, p3)
+				if p3 then
+					return _G.websocketurl and _G.websocketurl .. "/" .. p2 or "ws://88.99.190.15:8080/" .. p2
+				end
+				return _G.weburl and _G.weburl .. "/" .. p2 or "https://chris12089.github.io/atlas/" .. p2
 			end
 
-			v151 = function(p2, p3)
-				if p2 ~= "rewrite.lua" then
-					if p2 ~= "hivehub.lua" then
-						if p3 then
-							return _G.websocketurl and _G.websocketurl .. "/" .. p2 or "ws://88.99.190.15:8080/" .. p2
-						end
-
-						return _G.weburl and _G.weburl .. "/" .. p2 or "https://chris12089.github.io/atlas/" .. p2
-					end
+			do
+				local playerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
+				if not playerGui then
+					_G.loading = nil
+					return
+				end
+				local function swarmReady()
+					local screen = playerGui:FindFirstChild("ScreenGui")
+					local loading = playerGui:FindFirstChild("LoadingScreenGui")
+					local message = loading and loading:FindFirstChild("LoadingMessage")
+					return not (message and message.Visible) and screen
+						and screen:FindFirstChild("MinigameLayer") and screen:FindFirstChild("NPC")
+						and workspace:FindFirstChild("FlowerZones") and workspace:FindFirstChild("Honeycombs")
+						and ReplicatedStorage:FindFirstChild("ClientStatCache")
+						and ReplicatedStorage:FindFirstChild("BeeTypes") and ReplicatedStorage:FindFirstChild("Events")
 				end
 
-				return _G.githuburl and _G.githuburl .. "/" .. p2 or "https://raw.githubusercontent.com/Chris12089/atlasbss/main/" .. p2
-			end
-
-			if game.PlaceId == 15579077077 then
-				return loadstring(game:HttpGet(v151("hivehub.lua")))()
-			end
-
-			if game.PlaceId ~= 1537690962 then
-				return StarterGui:SetCore("SendNotification", {
-					Title = "Warning",
-					Text = "You're not in Bee Swarm Simulator.",
-					Duration = 5
-				})
+				if ReplicatedStorage:FindFirstChild("BeeTypes") and ReplicatedStorage:FindFirstChild("ClientStatCache") then
+					local deadline = os.clock() + 60
+					while not swarmReady() and os.clock() < deadline do wait(0.1) end
+				end
+				if not swarmReady() then
+					if _G.atlas then _G.atlas:Destroy() end
+					_G.loading = nil
+					return openHome(playerGui, TeleportService)
+				end
 			end
 
 			if not setthreadidentity or not getthreadidentity or getthreadidentity() < 8 then
@@ -467,7 +581,8 @@ do
 				ClientMonsterTools = require(ReplicatedStorage.ClientMonsterTools)
 				CheckForNearbyHarvestablePlanters = require(ReplicatedStorage.LocalPlanters).CheckForNearbyHarvestablePlanters
 				ButtonText = require(ReplicatedStorage.Activatables.Toys).ButtonText
-				Value3 = v13("ReplicatedFirst").IsBeesmas.Value
+				local beesmas = v13("ReplicatedFirst"):FindFirstChild("IsBeesmas")
+				Value3 = beesmas and beesmas.Value or false
 				Events = ReplicatedStorage.Events
 				u60 = newcclosure(function(p40, ...)
 					local u180
@@ -64714,19 +64829,7 @@ do
 		home.uptime = v3814("Uptime: 00:00:00", Home2)
 		home.server_uptime = v3814("Server Uptime: 00:00:00", Home2)
 		local metrics = v3814("FPS: --   Ping: -- ms", Home2)
-		local elapsed, frames = 0, 0
-		t10:Add("homeMetrics", RunService.RenderStepped:Connect(function(dt)
-			elapsed += dt
-			frames += 1
-			if elapsed < 1 then return end
-			local ok, seconds = pcall(function() return LocalPlayer:GetNetworkPing() end)
-			local ping = "--"
-			if ok and type(seconds) == "number" and seconds >= 0 and seconds < math.huge then
-				ping = tostring(math.round(seconds * 1000))
-			end
-			metrics.Text = string.format("FPS: %d   Ping: %s ms", math.round(frames / elapsed), ping)
-			elapsed, frames = 0, 0
-		end))
+		t10:Add("homeMetrics", watchMetrics(metrics))
 		v3813(Home2)
 		home.session_honey = v3814("Session Honey: 0?", Home2)
 		home.honey_per_hour = v3814("Honey Per Hour: 0?", Home2)
@@ -64743,14 +64846,7 @@ do
 		local linkBox = v3819("Join link", server, nil, nil, nil, {Size = 190}).Instance
 		linkBox.ClearTextOnFocus = false
 		v3817("Copy Join Link", server, function()
-			if game.JobId == "" or game.PlaceId <= 0 then
-				status.Text = "Server ID unavailable"
-				return
-			end
-			local link = "https://www.roblox.com/games/start?placeId=" .. game.PlaceId .. "&gameInstanceId=" .. game.JobId
-			linkBox.Text = link
-			local ok, result = pcall(function() return setclipboard(link) end)
-			status.Text = ok and result ~= false and "Link copied" or "Copy the link manually"
+			copyJoinLink(linkBox, status)
 		end)
 		v3817("Rejoin", server, function()
 			if t18.manualRejoinFailed then return end

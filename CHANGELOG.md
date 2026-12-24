@@ -10,6 +10,10 @@ When releasing, move entries under the version and release date.
 
 ### Changed
 
+- Choose the Atlas 1.2 interface by game objects. Remove the place ID
+  restriction and Hive Hub redirect. Bound the Bee Swarm loading wait.
+- Add a portable Home panel for other places and document its limits.
+  Share the FPS, ping and join link logic with the full interface.
 - List Automatic Nectar separately from Nectar. Use standard Atlas sliders
   for percentage and hour targets. Migrate saved percentage settings.
   Keep the three presets, drag and rank controls, field and planter filters.
