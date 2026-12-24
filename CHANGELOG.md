@@ -5,6 +5,18 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Atlas 1.2 adds the Auto Progress tab after Toys: stage tracker, branch
+  bars, next gear line, Spiderfoot graph (Spider, Goal, Tree, Timeline,
+  Compact), details panel, local history and diagnostics. Settings cover
+  profile, view, status filters, search, history limit, custom item order
+  and an optional executor FPS cap (off by default). Adds five docs under
+  `docs/` for Auto Progress, Spiderfoot, the progression graph, the
+  PrivateBSS audit and the integration plan. A `Spiderfoot graph` button
+  in both Goals panels opens the selected item in the graph. Checks: a
+  Python bracket/block balance pass on atlas1.2.lua reported 0 problems;
+  no in-game run was done. Affected files: atlas1.2.lua, docs/*, this
+  changelog.
+
 - Expanded docs/material-sources.md and the Goals source list: named mobs,
   planter fields, planter chains, Memory Match and sprout names. Added the
   planter special drop table with cooldowns and a needs-verification list.

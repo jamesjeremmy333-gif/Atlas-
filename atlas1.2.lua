@@ -65405,7 +65405,7 @@ do
 		end
 		t3.blender.catalog = {
 			groups = groups, categories = categories, plan = plan, display = display,
-			icon = icon, label = label, chevron = chevron,
+			icon = icon, label = label, chevron = chevron, sources = sources,
 		}
 		local tab, second = v3815("Goals", "rbxassetid://10709781824", true)
 		local function panel(title, field, default, calculator)
@@ -65683,11 +65683,18 @@ do
 			end
 			name.Text = display(categories[t12.goals[field]] and t12.goals[field] or default)
 			if number then number.Text = tostring(t12.goals.amount) end
+			v3817("Spiderfoot graph", folder, function()
+				local ap = t3.progress2
+				if ap and ap.open then
+					ap.open(field, t12.goals[field])
+				end
+			end)
 			t5.ToggleFolder(folder, true)
 			return {folder = folder, update = update, dirty = function() return dirty end}
 		end
 		local goals = panel("Equipment Goals", "equipment", "Petal Wand", false)
 		local craft = panel("Craft Calculator", "recipe", "BlueExtract", true)
+		t3.goalsPanel = { equipment = goals, recipe = craft }
 		local elapsed, busy = 1, false
 		t10:Add("goalsRefresh", RunService.Heartbeat:Connect(function(dt)
 			if busy or not t12 or not tab.Parent.Parent or not (goals.folder.Open or craft.folder.Open) then return end
@@ -69036,6 +69043,1712 @@ do
 	toys.itemcosts = v3814("Requirements: ?", Progression, true)
 	toys.itemcosts.RichText = true
 	toys.progfolder = Progression
+end
+
+local p2ok, p2err = pcall(function()
+	-- Auto Progress 2.0: local information model, Spiderfoot graph, dashboard and history.
+	local ap = {}
+	t3.progress2 = ap
+
+	local cfg = t12.progress2
+	if type(cfg) ~= "table" then
+		cfg = {}
+		t12.progress2 = cfg
+	end
+	local function def(key, value)
+		if cfg[key] == nil then cfg[key] = value end
+	end
+	def("profile", "Blue")
+	def("view", "Spider")
+	def("showLocked", true)
+	def("showUnknown", true)
+	def("statusFilter", "All")
+	def("history", true)
+	def("historyLimit", 30)
+	def("fpsCap", 0)
+	def("custom", {})
+
+	local catalog = t3.blender.catalog or {}
+	local display = catalog.display or tostring
+	local iconFn = catalog.icon
+	local materialSources = catalog.sources or {}
+
+	local STATUS_COLORS = {
+		Completed = Color3.fromRGB(88, 196, 120),
+		InProgress = Color3.fromRGB(88, 156, 240),
+		Available = Color3.fromRGB(238, 200, 90),
+		MissingMaterials = Color3.fromRGB(240, 150, 70),
+		Locked = Color3.fromRGB(226, 92, 92),
+		Unknown = Color3.fromRGB(150, 156, 168),
+		Disabled = Color3.fromRGB(110, 114, 124),
+	}
+	local STATUS_LIST = {"All", "Completed", "InProgress", "Available", "MissingMaterials", "Locked", "Unknown"}
+	local VIEW_LIST = {"Spider", "Tree", "Timeline", "Goal", "Compact"}
+	local PROFILE_LIST = {"Blue", "Mixed", "Red", "White", "Custom"}
+	local FPS_LIST = {"Off", "30", "45", "60", "90", "120", "165", "240"}
+	local STAGES = {
+		{ id = "early", title = "Early Game", minBees = 0 },
+		{ id = "earlymid", title = "Early Mid Game", minBees = 5 },
+		{ id = "mid", title = "Mid Game", minBees = 10 },
+		{ id = "latemid", title = "Late Mid Game", minBees = 15 },
+		{ id = "earlylate", title = "Early Late Game", minBees = 25 },
+		{ id = "late", title = "Late Game", minBees = 35 },
+		{ id = "end", title = "End Game", minBees = 40 },
+		{ id = "post", title = "Post End Game", minBees = 50 },
+	}
+	local MILESTONES = {
+		{ title = "First Hive", bees = 1 },
+		{ title = "10 Bees", bees = 10 },
+		{ title = "15 Bees", bees = 15 },
+		{ title = "25 Bees", bees = 25 },
+		{ title = "35 Bees", bees = 35 },
+		{ title = "40 Bees", bees = 40 },
+		{ title = "45 Bees", bees = 45 },
+		{ title = "50 Bees", bees = 50 },
+	}
+	local TRACK_TITLES = {
+		tools = "Collectors", Container = "Backpacks", Hat = "Masks", ["Right Shoulder"] = "Right Guards",
+		["Left Shoulder"] = "Left Guards", Boots = "Boots", Belt = "Belts", sprinklers = "Sprinklers",
+		gliders = "Gliders", planters = "Planters",
+	}
+	local TRACK_ORDER = {"tools", "Container", "Hat", "Right Shoulder", "Left Shoulder", "Boots", "Belt", "sprinklers", "gliders", "planters"}
+	local NECTARS = {"Comforting", "Motivating", "Refreshing", "Satisfying", "Invigorating"}
+	local QUEST_NPCS = {
+		"Black Bear", "Brown Bear", "Mother Bear", "Science Bear", "Panda Bear", "Polar Bear", "Spirit Bear",
+		"Bucko Bee", "Riley Bee", "Bee Bear", "Gummy Bear", "Dapper Bear", "Stick Bug", "Honey Bee",
+	}
+	local ENDGAME_ITEMS = {
+		"Tide Popper", "Dark Scythe", "Gummyballer", "Petal Wand", "Coconut Canister", "Gummy Boots",
+		"Coconut Belt", "Petal Belt", "Diamond Mask", "Gummy Mask", "Demon Mask", "The Supreme Saturator",
+	}
+	local GATE_NAMES = {"RedHQ", "BlueHQ", "DapperShop", "BadgeGuild", "AceRoom"}
+	local BLUE_ORDER = {
+		"Backpack", "Magnet", "Canister", "Vacuum", "Belt Pocket", "Basic Boots", "Compressor", "Super-Scooper",
+		"Helmet", "Port-O-Hive", "Electro-Magnet", "Honey Dipper", "Propeller Hat", "Looker Guard", "Brave Guard",
+		"Hiking Boots", "Belt Bag", "Bubble Wand", "Basic Sprinkler", "PlasticPlanter", "Beekeeper's Mask",
+		"Beekeeper's Boots", "Mondo Belt Bag", "Blue Port-O-Hive", "Silver Soakers", "Elite Blue Guard",
+		"CandyPlanter", "Glider", "Porcelain Dipper", "Porcelain Port-O-Hive", "Blue ClayPlanter", "Red ClayPlanter",
+		"Bubble Mask", "Cobalt Guard", "Golden Gushers", "TackyPlanter", "Diamond Mask", "Petal Belt",
+		"Diamond Drenchers", "Coconut Canister", "PesticidePlanter", "Coconut Clogs", "Petal Wand",
+		"The Supreme Saturator", "Tide Popper", "HydroponicPlanter", "PetalPlanter", "Heat-TreatedPlanter",
+		"Gummy Boots", "Coconut Belt", "PlentyPlanter",
+	}
+	local BLUE_RANK = {}
+	for index, name in ipairs(BLUE_ORDER) do
+		BLUE_RANK[name] = index
+	end
+
+	local function listHas(list, value)
+		if type(list) ~= "table" then
+			return false
+		end
+		for _, item in ipairs(list) do
+			if item == value then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function cellGifted(cell)
+		if cell.Gifted == true then
+			return true
+		end
+		return listHas(cell.Traits, "Gifted")
+	end
+
+	local function equippedOf(stats, category)
+		if type(stats) ~= "table" then
+			return nil
+		end
+		if category == "tools" then
+			return stats.EquippedCollector
+		end
+		if category == "sprinklers" then
+			return stats.EquippedSprinkler
+		end
+		if category == "gliders" then
+			return stats.EquippedParachute
+		end
+		if type(stats.EquippedAccessories) == "table" then
+			return stats.EquippedAccessories[category]
+		end
+		return nil
+	end
+
+	local function owns(snap, category, item)
+		local stats = snap.stats
+		if type(stats) ~= "table" then
+			return nil
+		end
+		if equippedOf(stats, category) == item then
+			return true
+		end
+		if listHas(stats.Accessories, item) then
+			return true
+		end
+		if type(stats.Eggs) == "table" and (tonumber(stats.Eggs[item]) or 0) > 0 then
+			return true
+		end
+		return false
+	end
+
+	local function priceCategory(category)
+		if category == "tools" then
+			return "Collector"
+		end
+		if category == "sprinklers" then
+			return "Sprinkler"
+		end
+		if category == "gliders" then
+			return "Parachute"
+		end
+		if category == "planters" then
+			return "Planter"
+		end
+		return "Accessory"
+	end
+
+	local function priceOf(snap, category, item)
+		local stats = snap.stats
+		if type(stats) ~= "table" then
+			return nil
+		end
+		local ok, cost = pcall(function()
+			return u60(t11.ItemPackages.GetCost, { Category = priceCategory(category), Type = item, Amount = 1 }, stats)
+		end)
+		if not ok or type(cost) ~= "table" then
+			return nil
+		end
+		if tonumber(cost.Amount) then
+			return tonumber(cost.Amount)
+		end
+		local first = cost[1]
+		if type(first) == "table" then
+			return tonumber(first.Amount)
+		end
+		return nil
+	end
+
+	local function stageFor(bees)
+		if not bees then
+			return nil
+		end
+		local current = STAGES[1]
+		for _, stage in ipairs(STAGES) do
+			if bees >= stage.minBees then
+				current = stage
+			end
+		end
+		return current
+	end
+
+	local function clamp01(value)
+		if type(value) ~= "number" or value ~= value then
+			return nil
+		end
+		return math.clamp(value, 0, 1)
+	end
+
+	local function itemCount(snap, key)
+		if type(snap.items) == "table" then
+			return tonumber(snap.items[key]) or 0
+		end
+		return nil
+	end
+
+	function ap.snapshot()
+		local stats
+		local ok, data = pcall(u60, ClientStatCache.Get)
+		if ok and type(data) == "table" then
+			stats = data
+		end
+		local snap = { stats = stats, unknown = stats == nil }
+		local bees = tonumber(u108)
+		if not bees and stats then
+			local okb, count = pcall(function()
+				return u60(t11.StatTools.CountBees, stats)
+			end)
+			if okb then
+				bees = tonumber(count)
+			end
+		end
+		snap.bees = bees
+		snap.items = stats and type(stats.Eggs) == "table" and stats.Eggs or nil
+		local slots, gifted, lvlSum, lvlN, mythic, event = 0, 0, 0, 0, 0, 0
+		local cells = {}
+		local beetypes = t11.BeeTypes or {}
+		if stats and type(stats.Honeycomb) == "table" then
+			for _, row in pairs(stats.Honeycomb) do
+				if type(row) == "table" then
+					for _, cell in pairs(row) do
+						slots += 1
+						if type(cell) == "table" and type(cell.Type) == "string" and cell.Type ~= "" then
+							table.insert(cells, cell)
+							if cellGifted(cell) then
+								gifted += 1
+							end
+							local lvl = tonumber(cell.Lvl or cell.Level)
+							if lvl then
+								lvlSum += lvl
+								lvlN += 1
+							end
+							local beeDef = beetypes[cell.Type]
+							local rarity = type(beeDef) == "table" and beeDef.Rarity or nil
+							if rarity == "Mythic" then
+								mythic += 1
+							elseif rarity == "Event" then
+								event += 1
+							end
+						end
+					end
+				end
+			end
+		end
+		snap.slots = (stats and slots > 0) and slots or nil
+		snap.gifted = stats and gifted or nil
+		snap.giftedList = {}
+		snap.eventList = {}
+		if stats then
+			local seen = {}
+			for _, cell in ipairs(cells) do
+				if cellGifted(cell) and not seen[cell.Type] then
+					seen[cell.Type] = true
+					table.insert(snap.giftedList, cell.Type)
+				end
+			end
+			seen = {}
+			for _, cell in ipairs(cells) do
+				local beeDef = beetypes[cell.Type]
+				if type(beeDef) == "table" and beeDef.Rarity == "Event" and not seen[cell.Type] then
+					seen[cell.Type] = true
+					table.insert(snap.eventList, cell.Type)
+				end
+			end
+			table.sort(snap.giftedList)
+			table.sort(snap.eventList)
+		end
+		snap.avgLevel = lvlN > 0 and lvlSum / lvlN or nil
+		snap.mythic = stats and mythic or nil
+		snap.event = stats and event or nil
+		local honey
+		pcall(function()
+			honey = tonumber(LocalPlayer.CoreStats.Honey.Value)
+		end)
+		snap.honey = honey
+		snap.badgeTotal = nil
+		if stats and type(stats.Badges) == "table" then
+			local total = 0
+			for _, tier in pairs(stats.Badges) do
+				if type(tier) == "number" then
+					total += tier
+				end
+			end
+			snap.badgeTotal = total
+		end
+		snap.amulets = {}
+		if stats and type(stats.Amulets) == "table" then
+			for name in pairs(stats.Amulets) do
+				table.insert(snap.amulets, tostring(name))
+			end
+			table.sort(snap.amulets)
+		end
+		snap.nectar = {}
+		if type(BuffTile) == "table" and type(BuffTile.GetBuffTile) == "function" then
+			for _, name in ipairs(NECTARS) do
+				local pct
+				pcall(function()
+					local tile = u60(BuffTile.GetBuffTile, name .. " Nectar")
+					local bg = tile and tile.Obj and tile.Obj:FindFirstChild("BG")
+					if bg and bg:FindFirstChild("Bar") then
+						pct = clamp01(bg.Bar.Size.Y.Scale)
+					end
+				end)
+				snap.nectar[name] = pct
+			end
+		end
+		snap.gates = {}
+		for _, gate in ipairs(GATE_NAMES) do
+			snap.gates[gate] = type(t2.gates) == "table" and t2.gates[gate] == true or nil
+		end
+		return snap
+	end
+
+	local function walk(node, nodes, fn, seen)
+		if not node or seen[node.id] then
+			return
+		end
+		seen[node.id] = true
+		fn(node)
+		for _, id in ipairs(node.children) do
+			walk(nodes[id], nodes, fn, seen)
+		end
+	end
+
+	function ap.build(snap)
+		local nodes, order, branches = {}, {}, {}
+		local function add(id, data)
+			local node = nodes[id]
+			if not node then
+				node = { id = id, children = {}, deps = {} }
+				nodes[id] = node
+				table.insert(order, node)
+			end
+			for key, value in pairs(data) do
+				node[key] = value
+			end
+			return node
+		end
+		local function branch(id, title)
+			local node = add("branch:" .. id, { title = title, kind = "branch", category = id, status = "Unknown", progress = nil })
+			node.children = {}
+			table.insert(branches, node)
+			return node
+		end
+		local function child(parent, node)
+			if not listHas(parent.children, node.id) then
+				table.insert(parent.children, node.id)
+			end
+			if not node.parent then
+				node.parent = parent.id
+			end
+		end
+
+		-- Gear: tracks from t21.items. Blue profile sorts items by the Blue reference order.
+		local gearBranch = branch("gear", "Gear Progression")
+		local itemsTable = (type(t21) == "table" and type(t21.items) == "table") and t21.items or {}
+		local categories = catalog.categories or {}
+		for _, category in ipairs(TRACK_ORDER) do
+			local list = itemsTable[category]
+			if type(list) == "table" and #list > 0 then
+				local names = table.clone(list)
+				if cfg.profile == "Blue" then
+					table.sort(names, function(a, b)
+						local ra, rb = BLUE_RANK[a] or 999, BLUE_RANK[b] or 999
+						if ra == rb then
+							return tostring(a) < tostring(b)
+						end
+						return ra < rb
+					end)
+				elseif cfg.profile == "Custom" and type(cfg.custom) == "table" then
+					local rank = {}
+					for index, name in ipairs(cfg.custom) do
+						if rank[name] == nil then
+							rank[name] = index
+						end
+					end
+					table.sort(names, function(a, b)
+						local ra, rb = rank[a] or 9999, rank[b] or 9999
+						if ra == rb then
+							return tostring(a) < tostring(b)
+						end
+						return ra < rb
+					end)
+				end
+				local trackNode = add("track:" .. category, { title = TRACK_TITLES[category] or category, kind = "track", category = "gear", status = "Unknown" })
+				trackNode.children = {}
+				for _, item in ipairs(names) do
+					local owned = owns(snap, category, item)
+					local status, cost
+					if owned == true then
+						status = "Completed"
+					elseif owned == nil then
+						status = "Unknown"
+					else
+						cost = priceOf(snap, category, item)
+						if cost and snap.honey then
+							status = snap.honey >= cost and "Available" or "MissingMaterials"
+						else
+							status = "Unknown"
+						end
+					end
+					local node = add("gear:" .. category .. ":" .. item, {
+						title = item,
+						kind = "goal",
+						category = "gear",
+						status = status,
+						cost = cost,
+						desc = (TRACK_TITLES[category] or category) .. " - " .. item
+							.. (cost and (" - " .. v48(cost) .. " honey") or ""),
+						goal = categories[item] and { field = "equipment", key = item } or nil,
+					})
+					child(trackNode, node)
+				end
+				child(gearBranch, trackNode)
+			end
+		end
+
+		-- Materials: one node per sources key. Shared across craft recipes.
+		local materialBranch = branch("materials", "Material Progression")
+		local materialKeys = {}
+		for key in pairs(materialSources) do
+			table.insert(materialKeys, key)
+		end
+		table.sort(materialKeys)
+		for _, key in ipairs(materialKeys) do
+			local count = itemCount(snap, key)
+			local list = materialSources[key]
+			local desc = "Held: " .. (count and tostring(count) or "?")
+			if type(list) == "table" and #list > 0 then
+				desc ..= " - " .. tostring(list[1]) .. (#list > 1 and (" (+" .. tostring(#list - 1) .. " more)") or "")
+			end
+			local node = add("mat:" .. key, {
+				title = display(key),
+				kind = "material",
+				category = "materials",
+				status = count == nil and "Unknown" or (count > 0 and "InProgress" or "Available"),
+				desc = desc,
+				sourcesKey = key,
+			})
+			child(materialBranch, node)
+		end
+
+		-- Crafting: recipes from BlenderRecipes. Ingredient nodes are shared with materials.
+		local craftBranch = branch("crafting", "Crafting")
+		local recipeNames = (t3.blender and type(t3.blender.names) == "table") and t3.blender.names or {}
+		for _, key in ipairs(recipeNames) do
+			local held = itemCount(snap, key)
+			local node = add("craft:" .. key, {
+				title = display(key),
+				kind = "goal",
+				category = "crafting",
+				status = (held and held > 0) and "Completed" or "Unknown",
+				desc = "Blender recipe - " .. display(key) .. (held and (" - held " .. tostring(held)) or ""),
+				goal = categories[key] == "Blender" and { field = "recipe", key = key } or nil,
+			})
+			local ok, ingredients = pcall(function()
+				local def = u60(t11.GetBlenderRecipe, key)
+				if not def and t11.BlenderRecipes then
+					def = t11.BlenderRecipes[key]
+				end
+				return def and def.Ingredients
+			end)
+			if ok and type(ingredients) == "table" then
+				for name in pairs(ingredients) do
+					if type(name) == "string" then
+						local dep = add("mat:" .. name, {
+							title = display(name),
+							kind = "material",
+							category = "materials",
+							status = "Unknown",
+							desc = "Ingredient",
+							sourcesKey = name,
+						})
+						if not listHas(node.deps, dep.id) then
+							table.insert(node.deps, dep.id)
+						end
+					end
+				end
+			end
+			child(craftBranch, node)
+		end
+
+		-- Hive.
+		local hiveBranch = branch("hive", "Hive Progression")
+		local function numberGoal(parent, id, title, value, target, category)
+			local status, progress
+			if value == nil then
+				status = "Unknown"
+			else
+				progress = target and clamp01(value / target) or nil
+				if target and value >= target then
+					status = "Completed"
+				elseif target then
+					status = "InProgress"
+				else
+					status = "Available"
+				end
+			end
+			local node = add(id, {
+				title = title,
+				kind = "goal",
+				category = category or "hive",
+				status = status,
+				progress = progress,
+				desc = title .. ": " .. (value and tostring(math.floor(value * 10 + 0.5) / 10) or "?")
+					.. (target and (" / " .. tostring(target)) or ""),
+			})
+			child(parent, node)
+			return node
+		end
+		numberGoal(hiveBranch, "hive:bees", "Bee Count", snap.bees, 50)
+		numberGoal(hiveBranch, "hive:slots", "Hive Slots", snap.slots, 50)
+		numberGoal(hiveBranch, "hive:level", "Average Bee Level", snap.avgLevel, 25)
+		numberGoal(hiveBranch, "hive:gifted", "Gifted Bees", snap.gifted, nil)
+		numberGoal(hiveBranch, "hive:mythic", "Mythic Bees", snap.mythic, nil)
+		numberGoal(hiveBranch, "hive:event", "Event Bees", snap.event, nil)
+
+		-- Gifted collection.
+		local giftedBranch = branch("gifted", "Gifted Collection")
+		local giftedTypes = snap.giftedList and #snap.giftedList or nil
+		numberGoal(giftedBranch, "gifted:count", "Gifted Types", giftedTypes, 40, "gifted")
+		for _, name in ipairs(snap.giftedList or {}) do
+			local node = add("bee:gifted:" .. name, {
+				title = "Gifted " .. name .. " Bee",
+				kind = "goal",
+				category = "gifted",
+				status = "Completed",
+				desc = "Gifted " .. name .. " Bee",
+			})
+			child(giftedBranch, node)
+		end
+
+		-- Event bees.
+		local eventBranch = branch("eventbees", "Event Bees")
+		numberGoal(eventBranch, "event:count", "Event Bees", snap.event, nil, "eventbees")
+		for _, name in ipairs(snap.eventList or {}) do
+			local node = add("bee:event:" .. name, {
+				title = name .. " Bee",
+				kind = "goal",
+				category = "eventbees",
+				status = "Completed",
+				desc = name .. " Bee",
+			})
+			child(eventBranch, node)
+		end
+
+		-- Nectars.
+		local nectarBranch = branch("nectars", "Nectars")
+		for _, name in ipairs(NECTARS) do
+			local pct = snap.nectar and snap.nectar[name] or nil
+			local status = "Unknown"
+			if pct ~= nil then
+				status = pct >= 0.999 and "Completed" or (pct > 0 and "InProgress" or "Available")
+			end
+			local node = add("nectar:" .. name, {
+				title = name .. " Nectar",
+				kind = "goal",
+				category = "nectars",
+				status = status,
+				progress = pct,
+				desc = name .. " Nectar: " .. (pct and (tostring(math.floor(pct * 100 + 0.5)) .. "%") or "?"),
+			})
+			child(nectarBranch, node)
+		end
+
+		-- Planters.
+		local planterBranch = branch("planters", "Planters")
+		for _, name in ipairs(itemsTable.planters or {}) do
+			local held = itemCount(snap, name)
+			local node = add("planter:" .. name, {
+				title = display(name),
+				kind = "goal",
+				category = "planters",
+				status = held == nil and "Unknown" or (held > 0 and "Completed" or "Unknown"),
+				desc = display(name) .. ": " .. (held and tostring(held) or "?"),
+			})
+			child(planterBranch, node)
+		end
+
+		-- Badges.
+		local badgeBranch = branch("badges", "Badges")
+		local badgeNode = add("badges:total", {
+			title = "Badge Tiers",
+			kind = "goal",
+			category = "badges",
+			status = snap.badgeTotal == nil and "Unknown" or (snap.badgeTotal > 0 and "InProgress" or "Available"),
+			desc = "Total badge tiers: " .. (snap.badgeTotal and tostring(snap.badgeTotal) or "?"),
+		})
+		child(badgeBranch, badgeNode)
+
+		-- Amulets.
+		local amuletBranch = branch("amulets", "Amulets")
+		local amuletNames = {"Star Amulet", "Moon Amulet", "Ant Amulet", "King Beetle Amulet", "Shell Amulet", "Stick Bug Amulet", "Cog Amulet"}
+		local equippedAmulets = {}
+		for _, name in ipairs(snap.amulets) do
+			local title = display(name)
+			equippedAmulets[title] = true
+			equippedAmulets[name] = true
+			local node = add("amulet:" .. name, {
+				title = title,
+				kind = "goal",
+				category = "amulets",
+				status = "Completed",
+				desc = "Equipped amulet: " .. title,
+			})
+			child(amuletBranch, node)
+		end
+		for _, name in ipairs(amuletNames) do
+			if not equippedAmulets[name] then
+				local node = add("amulet:" .. name, {
+					title = name,
+					kind = "goal",
+					category = "amulets",
+					status = "Unknown",
+					desc = name .. ": not equipped",
+				})
+				child(amuletBranch, node)
+			end
+		end
+
+		-- Quests (local quest data is not available, so nodes stay Unknown).
+		local questBranch = branch("quests", "Quests")
+		for _, npc in ipairs(QUEST_NPCS) do
+			local node = add("quest:" .. npc, {
+				title = npc .. " Quests",
+				kind = "goal",
+				category = "quests",
+				status = "Unknown",
+				desc = "Local quest data is not available for " .. npc,
+			})
+			child(questBranch, node)
+		end
+
+		-- Zones.
+		local zoneBranch = branch("zones", "Zones")
+		for _, gate in ipairs(GATE_NAMES) do
+			local unlocked = snap.gates[gate]
+			local node = add("gate:" .. gate, {
+				title = gate,
+				kind = "goal",
+				category = "zones",
+				status = unlocked == true and "Completed" or (unlocked == nil and "Unknown" or "Locked"),
+				desc = gate .. ": " .. (unlocked == true and "unlocked" or (unlocked == nil and "?" or "locked")),
+			})
+			child(zoneBranch, node)
+		end
+
+		-- Endgame goals reuse gear nodes so one item is one node.
+		local endgameBranch = branch("endgame", "Endgame Goals")
+		local byTitle = {}
+		for _, node in ipairs(order) do
+			if node.kind == "goal" and node.category == "gear" and not byTitle[node.title] then
+				byTitle[node.title] = node
+			end
+		end
+		for _, item in ipairs(ENDGAME_ITEMS) do
+			local gearNode = byTitle[item]
+			if gearNode then
+				child(endgameBranch, gearNode)
+			end
+		end
+
+		-- Roll up progress and status from leaves to branches.
+		local function finish(node, seen)
+			if seen[node.id] then
+				return 0, 0
+			end
+			seen[node.id] = true
+			if #node.children == 0 then
+				return (node.status == "Completed") and 1 or 0, 1
+			end
+			local done, total = 0, 0
+			for _, id in ipairs(node.children) do
+				local childDone, childTotal = finish(nodes[id], seen)
+				done += childDone
+				total += childTotal
+			end
+			node.done, node.total = done, total
+			node.progress = total > 0 and done / total or nil
+			if total > 0 and done >= total then
+				node.status = "Completed"
+			elseif done > 0 then
+				node.status = "InProgress"
+			else
+				local fallback = "Unknown"
+				local seen2 = {}
+				walk(node, nodes, function(leaf)
+					if #leaf.children == 0 then
+						if leaf.status == "InProgress" then
+							fallback = "InProgress"
+						elseif leaf.status == "MissingMaterials" and fallback ~= "InProgress" then
+							fallback = "MissingMaterials"
+						elseif leaf.status == "Available" and fallback ~= "InProgress" and fallback ~= "MissingMaterials" then
+							fallback = "Available"
+						elseif leaf.status == "Locked" and fallback == "Unknown" then
+							fallback = "Locked"
+						end
+					end
+				end, seen2)
+				node.status = fallback
+			end
+			return done, total
+		end
+		for _, branchNode in ipairs(branches) do
+			finish(branchNode, {})
+		end
+
+		-- Dependency cycle check for diagnostics.
+		local cycles = {}
+		local state = {}
+		local function visit(id, trail)
+			if state[id] == 1 then
+				table.insert(cycles, table.concat(trail, " > ") .. " > " .. id)
+				return
+			end
+			if state[id] == 2 then
+				return
+			end
+			state[id] = 1
+			local node = nodes[id]
+			if node then
+				table.insert(trail, id)
+				for _, depId in ipairs(node.deps) do
+					visit(depId, trail)
+				end
+				table.remove(trail)
+			end
+			state[id] = 2
+		end
+		for _, node in ipairs(order) do
+			visit(node.id, {})
+		end
+
+		local done, total = 0, 0
+		for _, branchNode in ipairs(branches) do
+			done += branchNode.done or 0
+			total += branchNode.total or 0
+		end
+		return {
+			snap = snap,
+			nodes = nodes,
+			order = order,
+			branches = branches,
+			cycles = cycles,
+			done = done,
+			total = total,
+			overall = total > 0 and done / total or nil,
+			stage = stageFor(snap.bees),
+			profile = cfg.profile,
+			builtAt = os.clock(),
+		}
+	end
+
+	local model, lastBuild = nil, 0
+	ap.diag = { errors = 0, lastError = nil, builds = 0, lastMs = 0 }
+	local selected, focus = nil, nil
+	local dirty = true
+	local history = {}
+
+	local function saveConfig()
+		pcall(function()
+			writefile("atlas1/" .. u62 .. ".json", HttpService:JSONEncode(t12))
+		end)
+	end
+
+	function ap.refresh(force)
+		local now = os.clock()
+		if not force and model and now - lastBuild < 2.5 then
+			return model
+		end
+		local start = os.clock()
+		local ok, result = pcall(function()
+			return ap.build(ap.snapshot())
+		end)
+		if ok and result then
+			model = result
+			lastBuild = os.clock()
+			ap.diag.builds += 1
+			ap.diag.lastMs = math.floor((os.clock() - start) * 1000)
+		else
+			ap.diag.errors += 1
+			ap.diag.lastError = tostring(result)
+		end
+		return model
+	end
+
+	function ap.model()
+		return model or ap.refresh(true)
+	end
+
+	-- History: local file only, written when a change is detected.
+	local historyPath = "atlas1/progress_history.json"
+	local function loadHistory()
+		local ok, raw = pcall(function()
+			if type(isfile) == "function" and isfile(historyPath) then
+				return readfile(historyPath)
+			end
+			return nil
+		end)
+		if not ok or type(raw) ~= "string" or raw == "" then
+			return {}
+		end
+		local decoded
+		pcall(function()
+			decoded = HttpService:JSONDecode(raw)
+		end)
+		return type(decoded) == "table" and decoded or {}
+	end
+	local function saveHistory()
+		pcall(function()
+			local limit = math.clamp(tonumber(cfg.historyLimit) or 30, 5, 200)
+			while #history > limit do
+				table.remove(history, 1)
+			end
+			writefile(historyPath, HttpService:JSONEncode(history))
+		end)
+	end
+	local function addHistory(text)
+		if not cfg.history then
+			return
+		end
+		table.insert(history, { t = os.time(), text = text })
+		saveHistory()
+		dirty = true
+	end
+	ap.history = function()
+		return history
+	end
+	ap.clearHistory = function()
+		history = {}
+		saveHistory()
+		dirty = true
+	end
+	history = loadHistory()
+
+	local lastSnap = nil
+	local lastStatus = {}
+	local function trackChanges(newModel)
+		local snap = newModel and newModel.snap
+		if not snap then
+			return
+		end
+		local prev = lastSnap
+		if prev then
+			if snap.bees and prev.bees and snap.bees ~= prev.bees then
+				addHistory("Bees: " .. tostring(prev.bees) .. " -> " .. tostring(snap.bees))
+			end
+			if snap.slots and prev.slots and snap.slots ~= prev.slots then
+				addHistory("Hive slots: " .. tostring(prev.slots) .. " -> " .. tostring(snap.slots))
+			end
+			if snap.gifted and prev.gifted and snap.gifted ~= prev.gifted then
+				addHistory("Gifted bees: " .. tostring(prev.gifted) .. " -> " .. tostring(snap.gifted))
+			end
+			if snap.mythic and prev.mythic and snap.mythic ~= prev.mythic then
+				addHistory("Mythic bees: " .. tostring(prev.mythic) .. " -> " .. tostring(snap.mythic))
+			end
+			local prevStage = stageFor(prev.bees)
+			local newStage = stageFor(snap.bees)
+			if prevStage and newStage and prevStage.id ~= newStage.id then
+				addHistory("Stage: " .. prevStage.title .. " -> " .. newStage.title)
+			end
+			for _, milestone in ipairs(MILESTONES) do
+				if prev.bees and snap.bees and prev.bees < milestone.bees and snap.bees >= milestone.bees then
+					addHistory("Milestone reached: " .. milestone.title)
+				end
+			end
+		end
+		if newModel and newModel.nodes then
+			for _, node in ipairs(newModel.order) do
+				if node.kind == "goal" and node.status == "Completed" and lastStatus[node.id] ~= nil and lastStatus[node.id] ~= "Completed" then
+					addHistory("Completed: " .. tostring(node.title))
+				end
+			end
+			for _, node in ipairs(newModel.order) do
+				if node.kind == "goal" then
+					lastStatus[node.id] = node.status
+				end
+			end
+		end
+		lastSnap = snap
+	end
+
+	-- Optional FPS cap (executor function, applied only when chosen in Settings).
+	local fpsSet = rawget(_G, "setfpscap")
+	local fpsGet = rawget(_G, "getfpscap")
+	local originalCap = nil
+	ap.fpsActive = 0
+	function ap.applyFps()
+		local cap = tonumber(cfg.fpsCap) or 0
+		if type(fpsSet) ~= "function" then
+			ap.fpsActive = 0
+			return false
+		end
+		if cap <= 0 then
+			pcall(fpsSet, originalCap or 60)
+			ap.fpsActive = 0
+			originalCap = nil
+			return true
+		end
+		if not originalCap and type(fpsGet) == "function" then
+			local ok, value = pcall(fpsGet)
+			if ok and tonumber(value) then
+				originalCap = tonumber(value)
+			end
+		end
+		local ok = pcall(fpsSet, cap)
+		if ok then
+			ap.fpsActive = cap
+		else
+			ap.fpsActive = 0
+		end
+		return ok
+	end
+
+	function ap.select(id)
+		selected = id
+		local node = model and model.nodes[id]
+		if node and node.children and #node.children > 0 then
+			focus = (focus == id) and nil or id
+		end
+		dirty = true
+	end
+
+	function ap.focusNode(id)
+		selected = id
+		focus = nil
+		local node = model and model.nodes[id]
+		if node then
+			local parent = node.parent and model.nodes[node.parent]
+			if parent then
+				focus = parent.id
+			end
+		end
+		cfg.view = "Goal"
+		dirty = true
+	end
+
+	function ap.open(field, key)
+		if model then
+			local target
+			for _, node in ipairs(model.order) do
+				if node.goal and node.goal.field == field and node.goal.key == key then
+					target = node.id
+					break
+				end
+			end
+			if target then
+				ap.focusNode(target)
+				pcall(function()
+					if ScrollingFrame then
+						for _, button in ipairs(ScrollingFrame:GetChildren()) do
+							if button:IsA("TextButton") and type(button.Text) == "string" and string.find(button.Text, "Auto Progress", 1, true) then
+								firesignal(button.MouseButton1Click)
+								break
+							end
+						end
+					end
+				end)
+			end
+		end
+	end
+
+	model = ap.refresh(true)
+
+	local tab, right = v3815("Auto Progress", "rbxassetid://10709781824", true)
+	right = right or tab
+	local overview = v3816("Overview", tab)
+	local spiderFolder = v3816("Spiderfoot", tab)
+	local historyFolder = v3816("History", right)
+	local settingsFolder = v3816("Settings", right)
+	local detailsFolder = v3816("Details", right)
+	local diagFolder = v3816("Diagnostics", right)
+
+	local function makeBar(parent, height, clickable)
+		local holder = clickable and instanceNew("TextButton") or instanceNew("Frame")
+		if clickable then
+			holder.AutoButtonColor = false
+			holder.Text = ""
+		end
+		holder.Size = UDim2.new(1, -6, 0, height or 22)
+		holder.BackgroundColor3 = color35
+		holder.BackgroundTransparency = 0.25
+		holder.BorderSizePixel = 0
+		holder.Parent = parent
+		local corner = instanceNew("UICorner")
+		corner.CornerRadius = UDim.new(0, 4)
+		corner.Parent = holder
+		local fill = instanceNew("Frame")
+		fill.Size = UDim2.new(0, 0, 1, 0)
+		fill.BackgroundColor3 = Color3.fromRGB(88, 156, 240)
+		fill.BorderSizePixel = 0
+		fill.Parent = holder
+		local fillCorner = instanceNew("UICorner")
+		fillCorner.CornerRadius = UDim.new(0, 4)
+		fillCorner.Parent = fill
+		local label = instanceNew("TextLabel")
+		label.Size = UDim2.new(1, -10, 1, 0)
+		label.Position = UDim2.new(0, 6, 0, 0)
+		label.BackgroundTransparency = 1
+		label.TextColor3 = Color3.fromRGB(255, 255, 255)
+		label.Font = Enum.Font.GothamMedium
+		label.TextSize = 13
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.Text = ""
+		label.Parent = holder
+		return holder, fill, label
+	end
+
+	local ov = {}
+	ov.stage = v3814("Stage: ?", overview)
+	ov.overallBar, ov.overallFill, ov.overallLabel = makeBar(overview.Box, 24)
+	ov.snapshot = v3814("Bees: ? | Slots: ? | Honey: ?", overview)
+	ov.next = v3814("Next goal: ?", overview)
+	ov.next.RichText = true
+	v3813(overview, 8)
+	ov.branchRows = {}
+	for _, branchNode in ipairs(model and model.branches or {}) do
+		local holder, fill, label = makeBar(overview.Box, 22, true)
+		holder.MouseButton1Click:Connect(function()
+			if not model then
+				return
+			end
+			selected = branchNode.id
+			cfg.view = "Spider"
+			dirty = true
+		end)
+		table.insert(ov.branchRows, { id = branchNode.id, fill = fill, label = label })
+	end
+
+	v3813(overview, 8)
+	v3814("Click a branch bar to open it in Spiderfoot.", overview)
+	t5.RefreshFolder(overview)
+
+	v3820("Profile", settingsFolder, PROFILE_LIST, false, function(value)
+		cfg.profile = value or "Blue"
+		saveConfig()
+		ap.refresh(true)
+		dirty = true
+	end)
+	v3820("View", settingsFolder, VIEW_LIST, false, function(value)
+		cfg.view = value or "Spider"
+		saveConfig()
+		dirty = true
+	end)
+	v3820("Status filter", settingsFolder, STATUS_LIST, false, function(value)
+		cfg.statusFilter = value or "All"
+		saveConfig()
+		dirty = true
+	end)
+	v3820("History limit", settingsFolder, {"10", "20", "30", "50", "100"}, false, function(value)
+		cfg.historyLimit = tonumber(value) or 30
+		saveConfig()
+		dirty = true
+	end)
+	v3820("FPS cap", settingsFolder, FPS_LIST, false, function(value)
+		cfg.fpsCap = tonumber(value) or 0
+		ap.applyFps()
+		saveConfig()
+		dirty = true
+	end)
+	v3818("Show locked", settingsFolder, function(state)
+		cfg.showLocked = state
+		saveConfig()
+		dirty = true
+	end, cfg, "showLocked")
+	v3818("Show unknown", settingsFolder, function(state)
+		cfg.showUnknown = state
+		saveConfig()
+		dirty = true
+	end, cfg, "showUnknown")
+	v3818("Track history", settingsFolder, function(state)
+		cfg.history = state
+		saveConfig()
+		dirty = true
+	end, cfg, "history")
+
+	local function textBox(placeholder, initial, onDone)
+		local box = instanceNew("TextBox")
+		box.Size = UDim2.new(1, -6, 0, 28)
+		box.BackgroundColor3 = color35
+		box.BackgroundTransparency = 0.2
+		box.BorderSizePixel = 0
+		box.TextColor3 = Color3.fromRGB(255, 255, 255)
+		box.PlaceholderColor3 = Color3.fromRGB(190, 196, 210)
+		box.PlaceholderText = placeholder
+		box.Text = tostring(initial or "")
+		box.Font = Enum.Font.GothamMedium
+		box.TextSize = 14
+		box.ClearTextOnFocus = false
+		box.Parent = settingsFolder.Box
+		local corner = instanceNew("UICorner")
+		corner.CornerRadius = UDim.new(0, 4)
+		corner.Parent = box
+		box.FocusLost:Connect(function()
+			onDone(box.Text or "")
+		end)
+		return box
+	end
+	textBox("Search goals", cfg.search, function(text)
+		cfg.search = text
+		saveConfig()
+		dirty = true
+	end)
+	local customText = ""
+	pcall(function()
+		customText = table.concat(cfg.custom or {}, ", ")
+	end)
+	textBox("Custom items (comma separated)", customText, function(text)
+		local list = {}
+		for part in string.gmatch(text, "[^,]+") do
+			local name = string.match(part, "^%s*(.-)%s*$")
+			if name and name ~= "" then
+				table.insert(list, name)
+			end
+		end
+		cfg.custom = list
+		saveConfig()
+		ap.refresh(true)
+		dirty = true
+	end)
+	t5.RefreshFolder(settingsFolder)
+	v3817("Refresh now", settingsFolder, function()
+		ap.refresh(true)
+		dirty = true
+	end)
+	v3817("Reset selection", settingsFolder, function()
+		selected, focus = nil, nil
+		dirty = true
+	end)
+	v3814("FPS cap uses the executor setfpscap (off by default). Red/White reuse the Mixed gear order. Custom puts your items first.", settingsFolder)
+
+	ap.viewLabel = v3814("View: ?", spiderFolder)
+	ap.truncatedLabel = v3814("", spiderFolder)
+	local sfScroll = instanceNew("ScrollingFrame")
+	sfScroll.Size = UDim2.new(1, -6, 0, 340)
+	sfScroll.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
+	sfScroll.BorderSizePixel = 0
+	sfScroll.ScrollBarThickness = 4
+	sfScroll.CanvasSize = UDim2.fromOffset(760, 700)
+	sfScroll.Parent = spiderFolder.Box
+	local sfCanvas = instanceNew("Frame")
+	sfCanvas.Size = UDim2.fromOffset(760, 700)
+	sfCanvas.BackgroundTransparency = 1
+	sfCanvas.ZIndex = 1
+	sfCanvas.Parent = sfScroll
+	t5.RefreshFolder(spiderFolder)
+
+	local W, H = 760, 700
+	local renderState = { cards = {}, truncated = 0 }
+
+	local function visible(node)
+		if not node then
+			return false
+		end
+		local status = node.status or "Unknown"
+		if cfg.statusFilter and cfg.statusFilter ~= "All" and status ~= cfg.statusFilter then
+			return false
+		end
+		if status == "Unknown" and not cfg.showUnknown then
+			return false
+		end
+		if status == "Locked" and not cfg.showLocked then
+			return false
+		end
+		local search = cfg.search
+		if type(search) == "string" and search ~= "" then
+			local needle = string.lower(search)
+			if not string.find(string.lower(tostring(node.title or node.id)), needle, 1, true) then
+				return false
+			end
+		end
+		return true
+	end
+
+	local function clearCanvas()
+		sfCanvas:ClearAllChildren()
+		renderState.cards = {}
+		renderState.truncated = 0
+	end
+
+	local function placeCard(node, x, y, w, h)
+		local card = instanceNew("TextButton")
+		card.ZIndex = 3
+		card.Size = UDim2.fromOffset(w, h)
+		card.Position = UDim2.fromOffset(x, y)
+		card.BackgroundColor3 = Color3.fromRGB(34, 40, 54)
+		card.BorderSizePixel = 0
+		card.AutoButtonColor = true
+		card.Text = tostring(node.title or node.id)
+		card.TextColor3 = Color3.fromRGB(240, 243, 250)
+		card.Font = Enum.Font.GothamMedium
+		card.TextSize = w >= 200 and 13 or 11
+		card.TextWrapped = true
+		card.TextTruncate = Enum.TextTruncate.AtEnd
+		card.Parent = sfCanvas
+		local corner = instanceNew("UICorner")
+		corner.CornerRadius = UDim.new(0, 6)
+		corner.Parent = card
+		local stroke = instanceNew("UIStroke")
+		stroke.Color = STATUS_COLORS[node.status] or STATUS_COLORS.Unknown
+		stroke.Thickness = (node.id == selected) and 3 or 1.5
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = card
+		local id = node.id
+		card.MouseButton1Click:Connect(function()
+			ap.select(id)
+			dirty = true
+		end)
+		renderState.cards[id] = { x = x, y = y, w = w, h = h }
+		return card
+	end
+
+	local function drawEdge(from, to)
+		local ax, ay = from.x + from.w / 2, from.y + from.h / 2
+		local bx, by = to.x + to.w / 2, to.y + to.h / 2
+		local dx, dy = bx - ax, by - ay
+		local len = math.sqrt(dx * dx + dy * dy)
+		if len < 4 then
+			return
+		end
+		local edge = instanceNew("Frame")
+		edge.ZIndex = 2
+		edge.AnchorPoint = Vector2.new(0, 0.5)
+		edge.Position = UDim2.fromOffset(ax, ay)
+		edge.Size = UDim2.fromOffset(len, 2)
+		edge.Rotation = math.deg(math.atan2(dy, dx))
+		edge.BackgroundColor3 = Color3.fromRGB(92, 102, 126)
+		edge.BackgroundTransparency = 0.3
+		edge.BorderSizePixel = 0
+		edge.Parent = sfCanvas
+	end
+
+	local function renderRing(center, items)
+		local cx, cy = W / 2, H / 2
+		local limit = 18
+		renderState.truncated = math.max(0, #items - limit)
+		local count = math.min(#items, limit)
+		local radius, cw, ch = 282, 128, 36
+		for index = 1, count do
+			local node = items[index]
+			local angle = (index - 1) / math.max(count, 1) * math.pi * 2 - math.pi / 2
+			local x = math.floor(cx + math.cos(angle) * radius - cw / 2)
+			local y = math.floor(cy + math.sin(angle) * radius - ch / 2)
+			placeCard(node, x, y, cw, ch)
+		end
+		local centerRect = renderState.cards[center.id]
+		if centerRect then
+			for id, rect in pairs(renderState.cards) do
+				if id ~= center.id then
+					drawEdge(centerRect, rect)
+				end
+			end
+		end
+	end
+
+	local function renderSpider(mod)
+		clearCanvas()
+		local centerNode = focus and mod.nodes[focus] or nil
+		local center = {
+			id = centerNode and centerNode.id or "root",
+			title = centerNode and centerNode.title or "AUTO PROGRESS",
+			status = centerNode and centerNode.status or "InProgress",
+		}
+		placeCard(center, W / 2 - 80, H / 2 - 18, 160, 36)
+		local items = {}
+		if centerNode then
+			for _, id in ipairs(centerNode.children) do
+				local childNode = mod.nodes[id]
+				if visible(childNode) then
+					table.insert(items, childNode)
+				end
+			end
+		else
+			for _, branchNode in ipairs(mod.branches) do
+				if visible(branchNode) then
+					table.insert(items, branchNode)
+				end
+			end
+		end
+		renderRing(center, items)
+	end
+
+	local function renderGoal(mod)
+		clearCanvas()
+		local node = mod.nodes[selected or ""] or mod.nodes[focus or ""]
+		if not node then
+			for _, branchNode in ipairs(mod.branches) do
+				if branchNode.id == "branch:gear" then
+					node = branchNode
+				end
+			end
+		end
+		if not node then
+			return
+		end
+		local center = { id = node.id, title = node.title, status = node.status }
+		placeCard(center, W / 2 - 85, H / 2 - 18, 170, 36)
+		local items, seen = {}, { [node.id] = true }
+		local function push(id)
+			if not seen[id] then
+				local other = mod.nodes[id]
+				if other and visible(other) then
+					seen[id] = true
+					table.insert(items, other)
+				end
+			end
+		end
+		for _, id in ipairs(node.deps or {}) do
+			push(id)
+		end
+		if node.kind == "material" then
+			for _, other in ipairs(mod.order) do
+				if other.deps and listHas(other.deps, node.id) then
+					push(other.id)
+				end
+			end
+		end
+		for _, id in ipairs(node.children or {}) do
+			push(id)
+		end
+		if node.parent then
+			push(node.parent)
+		end
+		renderRing(center, items)
+	end
+
+	local function renderRows(rows)
+		clearCanvas()
+		local rowH = 26
+		local canvasH = math.max(340, #rows * (rowH + 2) + 20)
+		sfCanvas.Size = UDim2.fromOffset(W + 60, canvasH)
+		sfScroll.CanvasSize = UDim2.fromOffset(W + 60, canvasH)
+		for index, row in ipairs(rows) do
+			local node = row.node
+			local depth = row.depth or 0
+			local x = 8 + depth * 16
+			local y = 8 + (index - 1) * (rowH + 2)
+			local card = placeCard(node, x, y, (W + 44) - x, rowH)
+			card.TextXAlignment = Enum.TextXAlignment.Left
+			if row.label then
+				card.Text = row.label
+			end
+		end
+	end
+
+	local function buildTreeRows(mod)
+		local rows = {}
+		local open = focus
+		for _, branchNode in ipairs(mod.branches) do
+			local expanded = open == branchNode.id
+			if expanded or visible(branchNode) then
+				table.insert(rows, {
+					depth = 0,
+					node = {
+						id = branchNode.id,
+						title = (expanded and "- " or "+ ") .. branchNode.title .. " [" .. tostring(branchNode.done or 0) .. "/" .. tostring(branchNode.total or 0) .. "]",
+						status = branchNode.status,
+					},
+				})
+				if expanded then
+					for _, id in ipairs(branchNode.children) do
+						local node = mod.nodes[id]
+						if visible(node) then
+							table.insert(rows, {
+								depth = 1,
+								node = node,
+								label = node.title .. (node.total and (" [" .. tostring(node.done or 0) .. "/" .. tostring(node.total) .. "]") or ""),
+							})
+							if node.kind == "track" then
+								for _, childId in ipairs(node.children) do
+									local sub = mod.nodes[childId]
+									if visible(sub) then
+										table.insert(rows, {
+											depth = 2,
+											node = sub,
+											label = sub.title .. " - " .. tostring(sub.status),
+										})
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		return rows
+	end
+
+	local function buildTimelineRows(mod)
+		local rows = {}
+		local bees = mod.snap and mod.snap.bees or nil
+		for _, milestone in ipairs(MILESTONES) do
+			local reached = bees and bees >= milestone.bees
+			table.insert(rows, {
+				depth = 0,
+				node = {
+					id = "root",
+					title = (reached and "[done] " or "[    ] ") .. milestone.title,
+					status = reached and "Completed" or (bees and "Locked" or "Unknown"),
+				},
+			})
+		end
+		for _, stage in ipairs(STAGES) do
+			local active = mod.stage and mod.stage.id == stage.id
+			table.insert(rows, {
+				depth = 0,
+				node = {
+					id = "root",
+					title = (active and "> " or "  ") .. stage.title .. " (" .. tostring(stage.minBees) .. "+ bees)",
+					status = active and "InProgress" or ((bees and bees >= stage.minBees) and "Completed" or "Unknown"),
+				},
+			})
+		end
+		return rows
+	end
+
+	local function buildCompactRows(mod)
+		local rows = {}
+		for _, node in ipairs(mod.order) do
+			if (node.kind == "goal" or node.kind == "material") and visible(node) then
+				table.insert(rows, { depth = 0, node = node, label = node.title .. " - " .. tostring(node.status) })
+			end
+		end
+		return rows
+	end
+
+	local function render(mod)
+		if not mod then
+			return
+		end
+		local view = cfg.view or "Spider"
+		ap.viewLabel.Text = "View: " .. view .. " | Profile: " .. tostring(cfg.profile)
+		sfCanvas.Size = UDim2.fromOffset(W, H)
+		sfScroll.CanvasSize = UDim2.fromOffset(W, H)
+		if view == "Spider" then
+			renderSpider(mod)
+		elseif view == "Goal" then
+			renderGoal(mod)
+		elseif view == "Tree" then
+			renderRows(buildTreeRows(mod))
+		elseif view == "Timeline" then
+			renderRows(buildTimelineRows(mod))
+		else
+			renderRows(buildCompactRows(mod))
+		end
+		if renderState.truncated > 0 and (view == "Spider" or view == "Goal") then
+			ap.truncatedLabel.Text = "Showing first 18 nodes (+" .. tostring(renderState.truncated) .. " hidden) - open Tree or Compact view."
+		else
+			ap.truncatedLabel.Text = ""
+		end
+	end
+
+	local dt = {}
+	dt.title = v3814("Select a node in Spiderfoot.", detailsFolder)
+	dt.status = v3814("Status: -", detailsFolder)
+	dt.desc = v3814("", detailsFolder)
+	dt.progressBar, dt.progressFill, dt.progressLabel = makeBar(detailsFolder.Box, 20)
+	dt.info = v3814("", detailsFolder)
+	dt.info.TextWrapped = true
+	t5.RefreshFolder(detailsFolder)
+	v3817("Open in Goals", detailsFolder, function()
+		local mod = model
+		local node = mod and selected and mod.nodes[selected]
+		local goal = node and node.goal
+		local panels = t3.goalsPanel
+		if not goal or not panels or not panels[goal.field] then
+			dt.info.Text = "This node has no Goals entry."
+			return
+		end
+		t12.goals[goal.field] = goal.key
+		if goal.field == "recipe" then
+			t12.goals.amount = 1
+		end
+		local ok, data = pcall(u60, ClientStatCache.Get)
+		local panel = panels[goal.field]
+		if panel.update then
+			pcall(panel.update, ok and data or nil)
+		end
+		if panel.folder then
+			t5.ToggleFolder(panel.folder, true)
+		end
+	end)
+	v3817("Open dependency graph", detailsFolder, function()
+		if selected and model and model.nodes[selected] then
+			ap.focusNode(selected)
+			dirty = true
+		end
+	end)
+	v3817("Back to root", detailsFolder, function()
+		selected, focus = nil, nil
+		dirty = true
+	end)
+
+	local function pctText(value)
+		if type(value) ~= "number" then
+			return "?"
+		end
+		return tostring(math.floor(value * 100 + 0.5)) .. "%"
+	end
+
+	local function updateOverview(mod)
+		local snap = mod.snap or {}
+		ov.stage.Text = "Stage: " .. (mod.stage and mod.stage.title or "?") .. " (bees: " .. tostring(snap.bees or "?") .. ")"
+		ov.overallFill.Size = UDim2.new(mod.overall or 0, 0, 1, 0)
+		ov.overallFill.BackgroundColor3 = STATUS_COLORS[mod.overall and mod.overall >= 1 and "Completed" or "InProgress"] or STATUS_COLORS.InProgress
+		ov.overallLabel.Text = "Overall: " .. pctText(mod.overall) .. " (" .. tostring(mod.done or 0) .. "/" .. tostring(mod.total or 0) .. ")"
+		ov.snapshot.Text = "Bees: " .. tostring(snap.bees or "?") .. " | Slots: " .. tostring(snap.slots or "?")
+			.. " | Honey: " .. (snap.honey and v48(snap.honey) or "?") .. " | Gifted: " .. tostring(snap.gifted or "?")
+		for _, row in ipairs(ov.branchRows) do
+			local branchNode = mod.nodes[row.id]
+			if branchNode then
+				row.fill.Size = UDim2.new(branchNode.progress or 0, 0, 1, 0)
+				row.fill.BackgroundColor3 = STATUS_COLORS[branchNode.status] or STATUS_COLORS.Unknown
+				row.label.Text = branchNode.title .. "  " .. pctText(branchNode.progress)
+					.. " (" .. tostring(branchNode.done or 0) .. "/" .. tostring(branchNode.total or 0) .. ")"
+			end
+		end
+		local available, missing
+		for _, node in ipairs(mod.order) do
+			if node.kind == "goal" and node.category == "gear" then
+				if node.status == "Available" then
+					available = available or node
+				elseif node.status == "MissingMaterials" then
+					missing = missing or node
+				end
+			end
+		end
+		local nextNode = available or missing
+		if nextNode then
+			ov.next.Text = "Next gear: " .. nextNode.title .. " (" .. tostring(nextNode.status) .. ")"
+				.. (nextNode.cost and (" - " .. v48(nextNode.cost) .. " honey") or "")
+		else
+			ov.next.Text = "Next gear: none found"
+		end
+	end
+
+	local function updateDetails(mod)
+		local node = mod and selected and mod.nodes[selected]
+		if not node then
+			dt.title.Text = "Select a node in Spiderfoot."
+			dt.status.Text = "Status: -"
+			dt.desc.Text = mod and ("Overall: " .. pctText(mod.overall) .. " | Stage: " .. (mod.stage and mod.stage.title or "?")) or ""
+			dt.progressFill.Size = UDim2.new(mod and mod.overall or 0, 0, 1, 0)
+			dt.progressLabel.Text = ""
+			dt.info.Text = ""
+			return
+		end
+		dt.title.Text = tostring(node.title)
+		dt.status.Text = "Status: " .. tostring(node.status) .. " | Kind: " .. tostring(node.kind)
+			.. (node.category and (" | " .. tostring(node.category)) or "")
+		dt.desc.Text = tostring(node.desc or "")
+		local progress = node.progress
+		if progress == nil and node.total and node.total > 0 then
+			progress = (node.done or 0) / node.total
+		end
+		dt.progressFill.Size = UDim2.new(progress or 0, 0, 1, 0)
+		dt.progressFill.BackgroundColor3 = STATUS_COLORS[node.status] or STATUS_COLORS.Unknown
+		dt.progressLabel.Text = progress and (pctText(progress) .. (node.total and ("  " .. tostring(node.done or 0) .. "/" .. tostring(node.total)) or "")) or ""
+		local parts = {}
+		if node.cost then
+			table.insert(parts, "Cost: " .. v48(node.cost) .. " honey")
+		end
+		if node.deps and #node.deps > 0 then
+			local names = {}
+			for i = 1, math.min(#node.deps, 8) do
+				local dep = mod.nodes[node.deps[i]]
+				table.insert(names, dep and tostring(dep.title) or tostring(node.deps[i]))
+			end
+			table.insert(parts, "Needs: " .. table.concat(names, ", "))
+		end
+		if node.goal then
+			table.insert(parts, "Goals field: " .. tostring(node.goal.field))
+		end
+		dt.info.Text = table.concat(parts, "\n")
+	end
+
+	local diagLabels = {}
+	for index = 1, 8 do
+		diagLabels[index] = v3814("", diagFolder)
+	end
+	t5.RefreshFolder(diagFolder)
+
+	local function updateDiag(mod)
+		local d = ap.diag
+		local lines = {
+			"Nodes: " .. tostring(mod and #mod.order or 0) .. " | Branches: " .. tostring(mod and #mod.branches or 0),
+			"Builds: " .. tostring(d.builds) .. " | Last build: " .. tostring(d.lastMs) .. " ms | Errors: " .. tostring(d.errors),
+			"Cycles: " .. tostring(mod and #mod.cycles or 0) .. (mod and mod.cycles[1] and (" (" .. mod.cycles[1] .. ")") or ""),
+			"Last error: " .. tostring(d.lastError or "none"),
+			"FPS cap setting: " .. tostring(cfg.fpsCap) .. " | Active: " .. tostring(ap.fpsActive)
+				.. (type(fpsSet) == "function" and "" or " (setfpscap unavailable)"),
+			"History entries: " .. tostring(#history),
+			"Selection: " .. tostring(selected or "-") .. " | Focus: " .. tostring(focus or "root"),
+			"Snapshot: " .. (mod and mod.snap and not mod.snap.unknown and "ok" or "unavailable"),
+		}
+		for index, label in ipairs(diagLabels) do
+			label.Text = tostring(lines[index] or "")
+		end
+	end
+
+	local histRows = {}
+	local shownHistory = #history
+	local function rebuildHistory()
+		for _, label in ipairs(histRows) do
+			pcall(function()
+				label:Destroy()
+			end)
+		end
+		histRows = {}
+		local list = history
+		if #list == 0 then
+			table.insert(histRows, v3814("No history yet.", historyFolder))
+		end
+		for index = #list, 1, -1 do
+			local entry = list[index]
+			local text = tostring(type(entry) == "table" and entry.text or entry)
+			if type(entry) == "table" and type(entry.t) == "number" then
+				local ok, stamp = pcall(os.date, "!%m-%d %H:%M", entry.t)
+				if ok and stamp then
+					text = stamp .. "  " .. text
+				end
+			end
+			table.insert(histRows, v3814(text, historyFolder))
+		end
+		if t5.RefreshFolder then
+			t5.RefreshFolder(historyFolder)
+		end
+	end
+	v3817("Clear history", historyFolder, function()
+		ap.clearHistory()
+		shownHistory = 0
+		rebuildHistory()
+	end)
+	rebuildHistory()
+
+	ap.applyFps()
+
+	local lastRender = 0
+	local function updateAll(mod, forceRender)
+		if not mod then
+			return
+		end
+		updateOverview(mod)
+		updateDetails(mod)
+		updateDiag(mod)
+		if #history ~= shownHistory then
+			shownHistory = #history
+			rebuildHistory()
+		end
+		if forceRender or (spiderFolder.Open and (dirty or os.clock() - lastRender > 4)) then
+			render(mod)
+			lastRender = os.clock()
+			dirty = false
+		end
+	end
+	updateAll(model, true)
+
+	local acc = 0
+	t10:Add("autoProgress", RunService.Heartbeat:Connect(function(dt)
+		if not t12 or not tab or not tab.Parent or not tab.Parent.Parent then
+			return
+		end
+		acc += dt
+		if acc < 0.5 then
+			return
+		end
+		acc = 0
+		local ok = pcall(function()
+			local mod = ap.refresh(false)
+			if mod then
+				trackChanges(mod)
+				updateAll(mod, false)
+			end
+		end)
+		if not ok then
+			ap.diag.errors += 1
+		end
+	end))
+	ap.update = function()
+		local mod = ap.refresh(true)
+		if mod then
+			updateAll(mod, true)
+		end
+	end
+end)
+if not p2ok and warn then
+	warn("Auto Progress: " .. tostring(p2err))
 end
 
 do

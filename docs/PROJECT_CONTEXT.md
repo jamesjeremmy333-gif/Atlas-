@@ -28,7 +28,7 @@ Ideas and next steps are in [Recommendations](#recommendations).
 Atlas-/                     repository root (git, branch main)
 ├── loader.lua              1 line. Runs main.lua from GitHub raw.
 ├── main.lua                64,837 lines, about 2.4 MB. Production script.
-├── atlas1.2.lua            72,610 lines, about 1.8 MB. Atlas 1.2 development script.
+├── atlas1.2.lua            74,326 lines, about 1.9 MB. Atlas 1.2 development script.
 ├── reference/
 │   ├── Atlas1.0.lua        2.5 MB. Read-only archive of Atlas 1.0.
 │   ├── Atlas1.2.lua        1.7 MB. Read-only archive of Atlas 1.2.
@@ -40,6 +40,11 @@ Atlas-/                     repository root (git, branch main)
 │   ├── libraries.md        Placeholder. "No libraries declared yet."
 │   ├── material-sources.md Where to find 55 Blender materials.
 │   ├── mechanics/          Game formula notes (see INDEX.md there).
+│   ├── AUTO_PROGRESS_V2.md Auto Progress tab, settings, history, FPS cap.
+│   ├── SPIDERFOOT_ARCHITECTURE.md Graph model, canvas, render rules.
+│   ├── PROGRESSION_GRAPH.md Node ids, branches, statuses, edges, stages.
+│   ├── PRIVATEBSS_ANALYSIS.md Read-only bot audit and reuse decision.
+│   ├── INTEGRATION_PLAN.md Line map, cross-links, checks, rollback.
 │   └── PROJECT_CONTEXT.md  This file.
 ├── assets/goals-v1.png     Sheet of 42 item icons, 7 columns of 64 px tiles.
 ├── AGENTS.md               Repository rules.
@@ -175,6 +180,12 @@ Facts by line number:
   `groupOpen`, `extraOpen`, `openPoints`, `findTreasure`, `lootMap`.
 - 54708–54848: Blender comments in code.
 - 65058–65249: material sources, craft chain projection, icon key order.
+- 65406–65409: `t3.blender.catalog` also exposes `sources`.
+- 65686–65697: `Spiderfoot graph` button in Goals panels, `t3.goalsPanel`.
+- 69048–70749: Auto Progress 2.0 tab: snapshot, model, stages, profiles,
+  Spiderfoot graph (Spider, Goal, Tree, Timeline, Compact), local history
+  `atlas1/progress_history.json`, settings with optional FPS cap,
+  diagnostics. Handles: `t3.progress2`, settings in `t12.progress2`.
 - 66985–67174: timer/arrow comments and Coconut Crab ESP comments.
 - 71212–71258: icon variants from `local-data/3719762683.rbxl`.
 - 72436–72610: end-of-file eviction block (hive, beequips, stickers, HWID,

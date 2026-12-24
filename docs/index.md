@@ -9,6 +9,16 @@ Read what you need. Keep facts current.
   settings, known issues, and checks.
 - [Mechanics](mechanics/INDEX.md) — game formulas with confidence tags for
   calculators and analytics.
+- [Auto Progress 2.0](AUTO_PROGRESS_V2.md) — tab, settings, views,
+  statuses, history and FPS cap.
+- [Spiderfoot architecture](SPIDERFOOT_ARCHITECTURE.md) — graph model,
+  canvas rendering, filters and performance.
+- [Progression graph](PROGRESSION_GRAPH.md) — node ids, branches, status
+  rules, edges and stages.
+- [PrivateBSS analysis](PRIVATEBSS_ANALYSIS.md) — read-only reference
+  audit and what was or was not reused.
+- [Auto Progress integration](INTEGRATION_PLAN.md) — edits, line map,
+  cross-links, checks and rollback.
 
 Update the relevant page with each related change. Log the change in
 [CHANGELOG.md](../CHANGELOG.md).
