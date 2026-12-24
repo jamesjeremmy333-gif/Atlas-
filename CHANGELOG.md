@@ -5,6 +5,10 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Expanded docs/material-sources.md and the Goals source list: named mobs,
+  planter fields, planter chains, Memory Match and sprout names. Added the
+  planter special drop table with cooldowns and a needs-verification list.
+
 - Added docs/mechanics/ with an index and 23 formula notes (bee stats, pollen,
   honey, nectar, planters, bond, probabilities, crafting and more). Each note
   marks facts, wiki data and models.
