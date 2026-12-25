@@ -67,9 +67,10 @@ FPS cap:
 
 ## Views
 
-- `Spider`: center card plus up to 18 children on a ring with lines to the
-  center. With no focus the ring holds the branches. Clicking a node that
-  has children focuses it; clicking the center again returns to the root.
+- `Spider`: center card plus up to 12 children on an ellipse with lines to
+  the center. With no focus the ring holds the branches. Clicking a node
+  that has children focuses it; clicking the center again returns to the
+  root.
 - `Goal`: the selected node in the center, its dependencies (recipe
   ingredients), its children and its parent around it. For a material the
   ring also holds recipes that use it.
@@ -78,7 +79,7 @@ FPS cap:
 - `Timeline`: bee milestones and stage rows for the current bee count.
 - `Compact`: flat list of goal and material nodes that pass the filters.
 
-Ring views show the first 18 nodes and print how many were hidden. Use
+Ring views show the first 12 nodes and print how many were hidden. Use
 `Tree` or `Compact` for the full list.
 
 ## Status colours

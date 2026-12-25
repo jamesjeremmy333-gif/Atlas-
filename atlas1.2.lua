@@ -171,7 +171,7 @@ do
 	local fromMatrix = CFrame_ and CFrame_.fromMatrix
 	local cFrameNew = CFrame_ and CFrame_.new
 	local t24, u108, u109, u110, u111, u112, u113, u114, u115, u116
-	local BuffTile, t25, name_2, vector3, t26, v122, v123, v124, v125, u126
+	local BuffTile, name_2, vector3, t26, v122, v123, v124, v125, u126
 	local handlers, t27, u129, u130, v131, v132, v133, u134, t28, t29
 	local v137, u138, t30, u140, v141, v142, v143, u144
 
@@ -40215,7 +40215,7 @@ do
 				elseif t18.atlasQueued then
 					return true
 				end
-				local ok, result = pcall(queue_on_teleport_, [[loadstring(game:HttpGet("https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/main/atlas1.2.lua"))()]])
+				local ok, result = pcall(queue_on_teleport_, [[loadstring(game:HttpGet("https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/fa1b38b524529cf06306bf2944b3688f331e2b7d/atlas1.2.lua"))()]])
 				t18.atlasQueued = ok and result ~= false
 				return t18.atlasQueued
 			end

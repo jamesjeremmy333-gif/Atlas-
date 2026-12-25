@@ -2,7 +2,8 @@
 
 Spiderfoot is the graph panel of Auto Progress 2.0 in `atlas1.2.lua`.
 It draws the model built by `ap.build(snapshot)` into a `ScrollingFrame`
-canvas (`760 × 700` for ring views) placed inside the `Spiderfoot` folder.
+canvas (width from the frame, 360..1200, height 340 for ring views) placed
+inside the `Spiderfoot` folder.
 
 ## Data flow
 
@@ -44,15 +45,22 @@ canvas: edge Frames (ZIndex 2) + card TextButtons (ZIndex 3)
 
 ## Ring layout
 
-- Center: `(W/2, H/2)`. Ring radius 282, card `128 × 36`, up to 18
-  children placed from `-pi/2` clockwise.
+- Canvas height is 340, so ring views fit the folder without vertical
+  scroll. Width follows the frame (360..1200) on each `render`.
+- Center: `(W/2, H/2)`. Ring is an ellipse: `rx = (W - 128) / 2 - 12`,
+  `ry = (H - 36) / 2 - 8`; cards are `128 × 36`, up to 12 children placed
+  from `-pi/2` clockwise.
+- `placeCard` returns the card and its rect. `renderRing(centerRect, items)`
+  draws edges from the rect it was given; the center node id is filtered
+  out of `items`, so a duplicate node cannot move the hub.
 - `renderSpider`: center = focus node or the `AUTO PROGRESS` root pseudo
   node. Ring = children of the center, or all branches when the center is
   the root.
 - `renderGoal`: center = selected node (falls back to the gear branch).
   Ring = `deps`, then recipes that list this material as a dependency,
   then `children`, then `parent`.
-- Hidden count goes to the label under the canvas.
+- Hidden count goes to the label under the canvas. Diagnostics line 9
+  shows view, center id and item count.
 
 ## List layouts
 

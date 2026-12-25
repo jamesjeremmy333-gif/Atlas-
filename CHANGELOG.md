@@ -5,6 +5,30 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Security cleanup (audit P0-P3, commit `fa1b38b`). `atlas1.2.lua`:
+  removed the `t25` user id table, the `os.time()` kick, the `built` gate
+  and the whole block after `u33(t8, true)` (Eviction egg purchase,
+  `ConstructHiveCellFromEgg` for every hive cell, sticker and beequip
+  discard, amulet auto-accept, 9 item purchases, upload of hive, HWID and
+  executor, hidden alerts, HUD and Leave menu, `ClientStatCache` hooks,
+  avatar, bee and cell freeze, planter remote collect), the `while true`
+  trap in `LocalFlames` and automatic `Humanoid.Health = 0` resets.
+  `u79(true)` no longer starts `ws://88.99.190.15:8080`; `v151` has no
+  websocket URL; `queueAtlas` loads `atlas1.2.lua` from commit `fa1b38b`.
+  `main.lua`: removed `userIdFlags`, the AncientHUB `loadstring`, both
+  decoys, `Kick`, `LPH_CRASH`, `identifyexecutor` in embeds, `hivehub.lua`
+  and `script.lua` loadstring calls and the `http://88.99.190.15` honey and
+  graph relays; `getUrl` serves assets only. `loader.lua` pins `main.lua` to
+  commit `fa1b38b` and checks sha256 when `crypt` exists.
+- Safety settings: `t12.schema = 2`; `v63` turns `hive.buyeggs`,
+  `hive.buyrj` and `hive.neonberry` off for presets without the schema; the
+  hive defaults are false. Auto Discard Stickers and Auto Delete Beequips
+  need a second click within 4 s.
+- Spiderfoot fix: canvas height follows the 340 px folder and width follows
+  the frame; ring cards sit on an ellipse with a 12 card limit; edges start
+  from the rect returned by `placeCard` and the center id is filtered from
+  ring items; Progress Diagnostics shows view, center id and item count.
+  Updated docs/SPIDERFOOT_ARCHITECTURE.md.
 - Added docs/SECURITY_AUDIT.md: static, read-only audit of the hidden user
   id gate (`t25` / `userIdFlags`), the tail block in `atlas1.2.lua`
   (74145-74682), `main.lua` decoy and remote `loadstring`, network

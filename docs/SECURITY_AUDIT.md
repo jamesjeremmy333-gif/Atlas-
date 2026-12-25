@@ -255,3 +255,48 @@ Plan: print `selected`, `focus`, `center.id`, item count and card rects in
 Progress Diagnostics, take `centerRect` before placing the ring, exclude
 `center.id` from `items`, size the ring from the frame width, and reset
 `focus` on view change.
+
+## 10. Remediation applied
+
+Commit `fa1b38b` (2026-12-25), follow-up commit pins the loader.
+
+- P0.1 `atlas1.2.lua`: removed `t25` 1442-1514, the `os.time()` check
+  1516-1639, the `UserId` and `t25` gate 1641-1784 (line `v241` local
+  restored), the `built` field in 3 error payloads, the `u79(true)` start
+  and the tail block after `u33(t8, true)` (74135-74682). `u79` now only
+  closes; `v151` serves asset URLs only.
+- P0.2 `main.lua`: removed `userIdFlags`, the `userFlag == true` branch
+  (AncientHUB `loadstring`, `decoyMain`, `LPH_CRASH`), the blacklist
+  `Kick` with the second decoy, and the executor print. The gate condition
+  now checks only user ids.
+- P0.3: `ws://88.99.190.15:8080` is no longer started anywhere.
+- P0.4: `loader.lua` fetches `main.lua` at commit `fa1b38b` and checks
+  sha256 when `crypt` is available; `queueAtlas` (atlas1.2.lua 40218) uses
+  the same commit.
+- P1.6: removed the `http://88.99.190.15` honey and graph relays in
+  `main.lua`; `getUrl` has no server branch.
+- P1.8: removed `identifyexecutor()` from embed author names and the
+  console print; `hwid` upload is gone with the tail block.
+- P2.9: `hive.buyeggs`, `hive.buyrj`, `hive.neonberry` default to false;
+  `v63` turns them off for presets without `schema = 2`. Auto Discard
+  Stickers and Auto Delete Beequips need a second click within 4 s.
+- P2.10: removed automatic `Humanoid.Health = 0` resets (no-path,
+  gummy mask, material, convert paths).
+- P3.11: `t12.schema = 2`; `PROJECT_CONTEXT.md` notes the shift and lists
+  current anchors.
+- Extra: `LocalFlames` whitelist trap (`while true do end` when a listed
+  player lights a flame) removed with `t25`.
+- Spiderfoot: canvas 340 high and frame wide, ellipse ring with 12 card
+  limit, center rect from `placeCard`, center id filtered from items,
+  diagnostics line for view, center and item count.
+- Not changed: `reference/Atlas1.2.lua` keeps the old block (archive, not
+  loaded; AGENTS.md says keep reference unchanged). `api.gumtune.net`
+  endpoints stay behind opt-in settings. `amulets.json` is still fetched
+  from `chris12089.github.io`; config presets `configred.json` and
+  `configblue.json` too.
+- Checks: bracket and block balance 0 problems in `atlas1.2.lua`
+  (73,791 lines), `main.lua` (64,337), `loader.lua`. Pattern sweep:
+  no `Kick(`, `LPH_CRASH`, `t25`, `88.99.190.15`, `identifyexecutor`,
+  `eviction`, `gethwid`, `Humanoid.Health = 0` in the two scripts. Not run
+  in game.
+

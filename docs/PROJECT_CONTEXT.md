@@ -26,9 +26,10 @@ Ideas and next steps are in [Recommendations](#recommendations).
 
 ```
 Atlas-/                     repository root (git, branch main)
-├── loader.lua              1 line. Runs main.lua from GitHub raw.
-├── main.lua                64,837 lines, about 2.4 MB. Production script.
-├── atlas1.2.lua            74,682 lines, about 1.9 MB. Atlas 1.2 development script.
+├── loader.lua              Pinned loader. Fetches main.lua at commit fa1b38b,
+│                           checks sha256 when crypt exists.
+├── main.lua                64,337 lines, about 2.3 MB. Production script.
+├── atlas1.2.lua            73,791 lines, about 1.8 MB. Atlas 1.2 development script.
 ├── reference/
 │   ├── Atlas1.0.lua        2.5 MB. Read-only archive of Atlas 1.0.
 │   ├── Atlas1.2.lua        1.7 MB. Read-only archive of Atlas 1.2.
@@ -46,6 +47,7 @@ Atlas-/                     repository root (git, branch main)
 │   ├── PRIVATEBSS_ANALYSIS.md Read-only bot audit and reuse decision.
 │   ├── INTEGRATION_PLAN.md Line map, cross-links, checks, rollback.
 │   ├── UI_LAYOUT.md        Current tab/folder tree and old-to-new map.
+│   ├── SECURITY_AUDIT.md   Static audit, endpoints and remediation log.
 │   └── PROJECT_CONTEXT.md  This file.
 ├── assets/goals-v1.png     Sheet of 42 item icons, 7 columns of 64 px tiles.
 ├── AGENTS.md               Repository rules.
@@ -53,7 +55,7 @@ Atlas-/                     repository root (git, branch main)
 └── .gitignore              /local-data/, *.rbxl, *.rbxlx, locks, .env, .env.*
 ```
 
-- Fact: the repo has 24 commits. Remote is
+- Fact: the repo has 32 commits. Remote is
   `https://github.com/jamesjeremmy333-gif/Atlas-.git`.
 - Fact: there is no build step, no dependency manifest, no test command
   and no CI.
@@ -84,6 +86,14 @@ reference/* is not part of the chain. assets/goals-v1.png is used by atlas1.2.lu
 ```
 
 ### main.lua map
+
+Note: the security cleanup (commit `fa1b38b`) removed about 500 lines:
+`userIdFlags`, the executor print, the `userFlag` gate with the AncientHUB
+loadstring and decoy, the blacklist kick with the second decoy, the
+`http://88.99.190.15` honey and graph relays, the `hivehub.lua` and
+`script.lua` loadstring calls. Line numbers below describe commit `c7fdc32`;
+search by text for anything after the removed blocks. File size is now
+64,337 lines.
 
 Facts by line number:
 
@@ -130,6 +140,22 @@ Facts by line number:
 - 64809–64837: variables set to nil, then `LPH_CRASH()`.
 
 ### atlas1.2.lua map
+
+Note: the security cleanup (commit `fa1b38b`) removed about 900 lines and
+the Spiderfoot fix changed the graph layout. Line numbers below describe
+commit `c7fdc32`. Current anchors in the 73,791 line file: `t12` defaults
+655 (`schema = 2` at 656), `v63` 1311, `queueAtlas` 40218 (pinned commit
+`fa1b38b`), Auto Progress block 68826–70710, `renderRing` 70201,
+`renderSpider` 70226, `renderGoal` 70254, `ap.update` 70703, `u33` 73160,
+`u33(t8, true)` is the last line. Removed in this commit: `t25`, the
+`os.time()` kick, the `built` gate, the tail block (Eviction egg purchase,
+`ConstructHiveCellFromEgg` per cell, sticker and beequip discard, amulet
+auto-accept, item purchases, HWID and executor upload, hidden alerts and
+Leave menu, `ClientStatCache` hooks, avatar, bee and cell freeze),
+`ws://88.99.190.15:8080`, the `LocalFlames` loop trap, automatic
+`Humanoid.Health = 0` resets. New safety pieces: `schema` migration in
+`v63` 1385–1389, discard and beequip delete confirmations (around 68712
+and 70754).
 
 Facts by line number:
 
@@ -364,33 +390,38 @@ inside `pcall`), `v50` (deep table copy), `u43` (toast), `u60` (secure call),
 
 ## Known problems and possible errors
 
-Security. Facts from the code:
+Security. Facts from the code after the cleanup in commit `fa1b38b`
+(see docs/SECURITY_AUDIT.md for the full audit):
 
-- `main.lua` 60818–60819: for 39 ids where `userFlag == true` the script runs
-  `loadstring(game:HttpGet("…/Developer-Ural/AncientHUB/…/main.script"))()`.
-  Then it waits 60 s and runs the decoy loop with `LPH_CRASH()`.
-- `main.lua` 64667 and `atlas1.2.lua` 1637: `Kick("You are blacklisted…")`
-  for ids marked `false` or on a user id mismatch.
-- `atlas1.2.lua` 1492–1493: an `os.time()` sanity check kicks with
-  "This version of the script is outdated".
-- Telemetry: `api.gumtune.net` receives logs, inventory, hive state, sticker
-  index, macro stats, graphs and (72437–72507) HWID from
-  `gethwid()`/`RbxAnalyticsService:GetClientId()`, `identifyexecutor()`,
-  account name and age, avatar links. The dashboard WebSocket accepts
-  `remote_control`.
-- `ws://88.99.190.15:8080` and `http://88.99.190.15` use no TLS.
-- `loader.lua` has no version pin, no hash check and no `pcall`.
-- 70 user ids of other players are stored in plain text in both scripts.
+- Removed: the `t25` id table (40 `true`, 31 `false`), the `os.time()`
+  kick, the `built` gate, the tail block after `u33(t8, true)` (Eviction
+  egg purchase, `ConstructHiveCellFromEgg` per cell, sticker and beequip
+  discard, amulet auto-accept, item purchases, HWID and executor upload,
+  hidden alerts, HUD and Leave menu, `ClientStatCache` hooks, avatar, bee
+  and cell freeze), the `while true` trap in `LocalFlames`, the start call
+  `u79(true)` for `ws://88.99.190.15:8080`, and automatic
+  `Humanoid.Health = 0` resets.
+- `main.lua`: removed `userIdFlags` (39 `true`, 31 `false`), the AncientHUB
+  `loadstring`, both decoy loops, `Kick`, `LPH_CRASH`, `identifyexecutor`
+  in embeds, the `hivehub.lua` and `script.lua` loadstring calls and the
+  `http://88.99.190.15` honey and graph relays. `getUrl` serves assets only.
+- `loader.lua` pins `main.lua` to commit `fa1b38b` and checks sha256 when
+  `crypt` exists. `queueAtlas` (`atlas1.2.lua` 40218) loads `atlas1.2.lua`
+  from the same commit.
+- Still present: `api.gumtune.net` dashboard endpoints (logs, accounts,
+  macro-stats, inventory, hive-state, sticker-index, graph) and
+  `wss://api.gumtune.net/websocket` behind `webhook.dashboard` + key; the
+  Discord webhook behind `webhook.enabled` + url; `remote_control` tier
+  check; `amulets.json` fetch from `chris12089.github.io`.
+- `reference/Atlas1.2.lua` still contains the old tail block (archive copy,
+  not loaded by any script).
 
 Reliability. Facts:
 
 - `_G.loading = true` is not cleared on early `return` in `main.lua`
-  (122–125, 60804–60806, 60813–60814). A second run in the same session then
-  returns at once. `atlas1.2.lua` clears it at 223 and 243, but not in the
-  Kick/`LPH_CRASH` paths.
-- Decoy code (`bitCombine`, `extractBits`, `readUint32`, `readDouble`,
-  `decoyLoop`, ~80 lines) is copied at least four times
-  (`main.lua` 60822+, 64670+; `atlas1.2.lua` 1496+, 1640+).
+  (the `getUrl`/`PlaceId` guards near the top and the `gameApi` checks).
+  A second run in the same session then returns at once. The decoy copies
+  and the Kick/`LPH_CRASH` paths were removed in commit `fa1b38b`.
 - `mergeTable` skips an empty saved table, so a cleared table comes back with
   defaults after a restart.
 - `debug.getupvalue` numbers tie the script to the current game build.
@@ -403,7 +434,7 @@ Reliability. Facts:
 
 Maintainability. Facts:
 
-- File size: 64,837 and 72,507 lines in one file each.
+- File size: 64,337 and 73,791 lines in one file each.
 - Mixed styles: readable new code next to obfuscated names and decompiled
   boolean patterns.
 - No tests, no lint config, no CI. `CHANGELOG.md` lists changes without
