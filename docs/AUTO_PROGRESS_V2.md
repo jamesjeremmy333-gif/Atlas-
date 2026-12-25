@@ -1,8 +1,9 @@
 # Auto Progress 2.0
 
-An information panel in `atlas1.2.lua`: stage tracker, gear goals, a
-Spiderfoot graph, local history and a few tuning switches. It reads local
-game data only. It does not move the player, farm, buy or claim anything.
+An information panel in `atlas1.2.lua`: stage tracker, gear goals, the
+Task Flow scheme (formerly Spiderfoot), local history and a few tuning
+switches. It reads local game data only. It does not move the player, farm,
+buy or claim anything.
 
 Code: one block in `atlas1.2.lua` starting at the comment
 `Auto Progress 2.0: local information model`. The block is wrapped in
@@ -18,7 +19,7 @@ Auto Progress is not a tab. It lives inside the `Progress` tab (former
 | --- | --- | --- |
 | Overview | Progress left, slot 0 | Stage, overall bar, snapshot line, next gear, one bar per branch |
 | Collection | Progress left, slot 3 | Hive, gifted, event, nectars, badges, amulets, zones, quests note |
-| Spiderfoot | Progress right, slot 0 | Graph canvas with view label and truncation note |
+| Task Flow (was Spiderfoot) | Progress right, slot 0 | Scheme canvas: Start, Task dispatcher, algorithm cards with toggles; view label and truncation note |
 | Node Details | Progress right, slot 2 | Selected node: status, kind, progress, cost, needs, Goals link |
 | Progress Settings | Progress right, slot 3 | Profile, view, status filter, history limit, search, custom items |
 | History | Progress right, slot 4 | Newest local history entries, `Clear history` button |
@@ -29,8 +30,8 @@ toggles). `Home -> Next Step` shows the stage, overall % and next gear
 and links to Progress. `Planters & Nectar -> Nectar Status` shows the
 nectar bars from the same snapshot.
 
-Overview branch bars are clickable. A click focuses the branch, switches
-the view to `Spider` and expands the Spiderfoot folder.
+Overview branch bars are clickable. A click selects the branch, switches
+the view to `Flow` and expands the Task Flow folder.
 
 ## Settings
 
@@ -39,7 +40,8 @@ Stored in `t12.progress2` (preset file `atlas1/<preset>.json`):
 | Key | Default | Values | Notes |
 | --- | --- | --- | --- |
 | `profile` | `Blue` | `Blue`, `Mixed`, `Red`, `White`, `Custom` | Gear track order |
-| `view` | `Spider` | `Spider`, `Tree`, `Timeline`, `Goal`, `Compact` | Spiderfoot mode |
+| `view` | `Flow` | `Flow`, `Goal`, `Tree`, `Timeline`, `Compact` | Task Flow view; old `Spider` saves are read as `Flow` |
+| `flowDisabled` | `{}` | map `nodeId -> true` | Algorithms switched off in Task Flow; excluded from rollups |
 | `showLocked` | `true` | boolean | Hide `Locked` nodes |
 | `showUnknown` | `true` | boolean | Hide `Unknown` nodes |
 | `statusFilter` | `All` | status name | Keep one status only |
@@ -67,10 +69,17 @@ FPS cap:
 
 ## Views
 
-- `Spider`: center card plus up to 12 children on an ellipse with lines to
-  the center. With no focus the ring holds the branches. Clicking a node
-  that has children focuses it; clicking the center again returns to the
-  root.
+- `Flow` (default, replaces the old `Spider`): Task Flow scheme. A Start
+  card shows overall progress, the Task dispatcher card shows profile,
+  stage and active algorithms, and arrows lead to five group cards:
+  Farming: setup (Hive, Nectars, Planters), Primary algorithms (Gear,
+  Materials, Crafting), Secondary (Badges, Amulets, Zones), Collection
+  (Gifted, Event bees) and Collect / defeat (Quests, Endgame). Each row is
+  an algorithm with a status dot, status/progress line and a green toggle;
+  the toggle stores the id in `progress2.flowDisabled`, excludes it from
+  done/total and marks it `Disabled`. `+` expands a card to its first six
+  child algorithms (the rest are counted in the note under the canvas).
+  Clicking a row selects it for Node Details.
 - `Goal`: the selected node in the center, its dependencies (recipe
   ingredients), its children and its parent around it. For a material the
   ring also holds recipes that use it.
@@ -128,7 +137,7 @@ cells (`Type`, `Lvl`, `Traits`), `stats.Eggs` inventory counts,
 - Profile order for Red and White is not confirmed by the repo.
 - Model rebuild happens at most every 2.5 s, only while the Progress tab
   is visible and one of the Progress folders is open. The canvas redraws
-  on change, at most every 4 s, and only while `Spiderfoot` is open.
+  on change, at most every 4 s, and only while `Task Flow` is open.
 
 ## Storage and cost (post-reorg)
 

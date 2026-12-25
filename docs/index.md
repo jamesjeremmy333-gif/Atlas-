@@ -11,8 +11,9 @@ Read what you need. Keep facts current.
   calculators and analytics.
 - [Auto Progress 2.0](AUTO_PROGRESS_V2.md) — tab, settings, views,
   statuses, history and FPS cap.
-- [Spiderfoot architecture](SPIDERFOOT_ARCHITECTURE.md) — graph model,
-  canvas rendering, filters and performance.
+- [Task Flow architecture](SPIDERFOOT_ARCHITECTURE.md) — scheme cards,
+  algorithm toggles, canvas rendering, filters and performance (file keeps
+  the old Spiderfoot name for links).
 - [Progression graph](PROGRESSION_GRAPH.md) — node ids, branches, status
   rules, edges and stages.
 - [PrivateBSS analysis](PRIVATEBSS_ANALYSIS.md) — read-only reference

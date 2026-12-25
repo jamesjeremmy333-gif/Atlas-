@@ -1,9 +1,11 @@
-# Spiderfoot architecture
+# Task Flow architecture (file keeps the old Spiderfoot name)
 
-Spiderfoot is the graph panel of Auto Progress 2.0 in `atlas1.2.lua`.
-It draws the model built by `ap.build(snapshot)` into a `ScrollingFrame`
-canvas (width from the frame, 360..1200, height 340 for ring views) placed
-inside the `Spiderfoot` folder.
+Task Flow is the panel of Auto Progress 2.0 in `atlas1.2.lua` that replaced
+the Spiderfoot ring graph. It draws the model built by `ap.build(snapshot)`
+as a flow-chart scheme (like a task-flow board) into the `Task Flow` folder
+(Progress tab, right column, slot 0). The old `Spiderfoot` folder name and
+`renderSpider` renderer are gone; old `progress2.view = "Spider"` saves are
+read as `Flow`.
 
 ## Data flow
 
@@ -17,7 +19,7 @@ snapshot { bees, slots, items, hive, nectar, gates ... }
 model { nodes[id], order[], branches[], cycles[], done, total, overall, stage }
         │  render(model)            on change, or every 4 s while open
         ▼
-canvas: edge Frames (ZIndex 2) + card TextButtons (ZIndex 3)
+canvas: card Frames (ZIndex 3), connectors (ZIndex 2), labels/buttons (5-7)
 ```
 
 - `model.nodes` is a map `id -> node`, `model.order` is an array for
@@ -25,60 +27,74 @@ canvas: edge Frames (ZIndex 2) + card TextButtons (ZIndex 3)
 - A node holds: `id`, `title`, `kind` (`branch`, `track`, `goal`,
   `material`), `category`, `status`, `progress`, `done`, `total`,
   `desc`, `cost`, `deps[]`, `children[]`, `parent`, `goal`.
-- `goal = { field = "equipment" | "recipe", key }` marks nodes that have
-  an entry in the Goals tab.
-- Branch and track progress is rolled up from leaf statuses: a leaf
-  counts 1 when `Completed`, else 0. `progress = done / total`.
-- `cycles` comes from a DFS over `deps` and is shown in Diagnostics. The
-  current graph has no cycles (only `craft -> mat` edges).
+- Branch and track progress rolls up from leaves unless disabled: in
+  `finish(node)` a node whose id is in `progress2.flowDisabled` gets
+  `status = "Disabled"`, `done/total = 0`, `progress = nil` and returns
+  `0, 0`, so it is excluded from branch and overall totals.
+- `cycles` comes from a DFS over `deps` and is shown in Diagnostics.
 
-## Card rendering
+## Scheme layout (`renderFlow`)
 
-- Card = `TextButton`, 34,40,54 background, `UICorner` radius 6,
-  `UIStroke` coloured by status, thickness 3 for the selected node.
-- Text size 13 on wide cards, 11 on ring cards. Text is truncated.
-- Click calls `ap.select(id)` and sets the dirty flag.
-- `ap.select` toggles focus for nodes that have children: focus moves to
-  that node, a second click on it returns to the root.
-- Edges are 2 px `Frame`s anchored at the parent center, rotated with
-  `math.deg(math.atan2(dy, dx))`; under 4 px they are skipped.
+Canvas width is `max(frame width, 1160)`, height is `max(340, content + 16)`;
+the canvas lives in the existing `ScrollingFrame`, so it scrolls in both
+axes when the folder is narrow.
 
-## Ring layout
+Cards are dark rounded Frames with a coloured `UIStroke`, a title, a second
+line and a `+`/`–` TextButton in the header:
 
-- Canvas height is 340, so ring views fit the folder without vertical
-  scroll. Width follows the frame (360..1200) on each `render`.
-- Center: `(W/2, H/2)`. Ring is an ellipse: `rx = (W - 128) / 2 - 12`,
-  `ry = (H - 36) / 2 - 8`; cards are `128 × 36`, up to 12 children placed
-  from `-pi/2` clockwise.
-- `placeCard` returns the card and its rect. `renderRing(centerRect, items)`
-  draws edges from the rect it was given; the center node id is filtered
-  out of `items`, so a duplicate node cannot move the hub.
-- `renderSpider`: center = focus node or the `AUTO PROGRESS` root pseudo
-  node. Ring = children of the center, or all branches when the center is
-  the root.
-- `renderGoal`: center = selected node (falls back to the gear branch).
-  Ring = `deps`, then recipes that list this material as a dependency,
-  then `children`, then `parent`.
-- Hidden count goes to the label under the canvas. Diagnostics line 9
-  shows view, center id and item count.
+| Card | Position | Content |
+| --- | --- | --- |
+| Start | left, centre height | green border; note, `done / total`, overall % and stage |
+| Task dispatcher | next to Start | profile, stage, `active / total algorithms` |
+| Farming: setup | column A, top | group `farm`: `branch:hive`, `branch:nectars`, `branch:planters` |
+| Primary algorithms | column B, top | group `primary`: `branch:gear`, `branch:materials`, `branch:crafting` |
+| Secondary | column C, top | group `secondary`: `branch:badges`, `branch:amulets`, `branch:zones` |
+| Collection | column A, below Farming | group `collection`: `branch:gifted`, `branch:eventbees` |
+| Collect / defeat | column A, below Collection | group `hunt`: `branch:quests`, `branch:endgame` |
 
-## List layouts
+Connectors are 2 px green `Frame`s: Start -> dispatcher, dispatcher -> bus at
+`x = 292`, bus -> Farming / Collection / Collect-defeat with `▶` arrowheads,
+and chain arrows Farming -> Primary -> Secondary at header height.
 
-`renderRows(rows)` clears the canvas, sets height to
-`max(340, rows * 28 + 20)` and places full-width rows with a 16 px
-indent per depth level.
+Each row (`flowRow`) is a `TextButton` 62 px tall: status dot
+(`STATUS_COLORS[node.status]`), `N. title`, status line (`status • done/total`
+for branches, `status • category` otherwise), bottom line (`Progress NN%
+(done/total)` for branches, `desc` for children) and a 34x18 green/grey
+toggle on the right. Clicking a row calls `ap.select(id)` for Node Details.
+Clicking the toggle calls `ap.toggleFlow(node.id)` which flips
+`progress2.flowDisabled[node.id]`, saves the preset, rebuilds the model and
+redraws.
 
-- `Tree`: every visible branch, `+` collapsed or `-` when focused; the
-  focused branch lists its nodes and gear tracks list their items.
-- `Timeline`: 8 bee milestones, then 8 stages; the active stage is
-  marked `>`.
-- `Compact`: every `goal` and `material` node that passes the filters.
+The header `+` button expands a card (`flowExpanded[groupId]`) to show up to
+six child algorithms of its branches (filtered by `visible`), toggling each
+child id the same way; remaining children are counted in the note under the
+canvas. Card headers show `enabled / total alg.` for the current rows.
+
+## Other views
+
+- `Goal`: ring view (unchanged): selected node in the centre with a
+  `renderRing` ellipse of dependencies, recipes using a material, children
+  and parent.
+- `Tree`: branch rows with `+` / `-`, expanded branch lists its nodes; gear
+  tracks list their items.
+- `Timeline`: 8 bee milestones and 8 stages.
+- `Compact`: flat list of goal and material nodes that pass the filters.
+
+Ring views show the first 12 nodes and print how many were hidden.
 
 ## Filters
 
-`visible(node)` checks `statusFilter`, `showUnknown`, `showLocked` and
-the `search` substring against `title` or `id`. Filters only affect
-drawing, not the model.
+`visible(node)` checks `statusFilter`, `showUnknown`, `showLocked` and the
+`search` substring against `title` or `id`. Filters affect expanded child
+rows and list views; group cards always show their branch rows.
+
+## Settings and migration
+
+- `t12.progress2.view` default is `Flow` (`Flow`, `Goal`, `Tree`,
+  `Timeline`, `Compact`).
+- `t12.progress2.flowDisabled` default `{}`; `v63` merges it by keys (only
+  `true` entries for string ids survive).
+- Old saves with `view = "Spider"` are switched to `Flow` at load.
 
 ## Performance
 
@@ -86,8 +102,8 @@ drawing, not the model.
 - Heartbeat handler runs every 0.5 s and is skipped while the tab is
   hidden (`tab.Parent.Parent` nil).
 - `ap.refresh(false)` returns the cached model unless 2.5 s passed.
-- Each build makes up to about 60 `ItemPackages.GetCost` calls for
-  unowned gear and only when stats exist.
+- Each build makes up to about 60 `ItemPackages.GetCost` calls for unowned
+  gear and only when stats exist.
 - The loop body is wrapped in `pcall`; a failure increments
   `ap.diag.errors`.
 
@@ -99,6 +115,7 @@ drawing, not the model.
 | `t3.progress2.refresh(true)` | Force rebuild |
 | `t3.progress2.update()` | Rebuild and redraw |
 | `t3.progress2.select(id)` | Select a node by id |
+| `t3.progress2.toggleFlow(id)` | Flip an algorithm in `flowDisabled` and redraw |
 | `t3.progress2.focusNode(id)` | Select and jump to `Goal` view |
-| `t3.progress2.open(field, key)` | Open a Goals key in the graph |
+| `t3.progress2.open(field, key)` | Open a Goals key in the panel |
 | `t3.progress2.applyFps()` | Re-apply the saved FPS cap |

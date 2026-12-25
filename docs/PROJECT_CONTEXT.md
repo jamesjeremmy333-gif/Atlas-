@@ -29,7 +29,7 @@ Atlas-/                     repository root (git, branch main)
 ├── loader.lua              Pinned loader. Fetches main.lua at commit fa1b38b,
 │                           checks sha256 when crypt exists.
 ├── main.lua                64,338 lines, about 2.3 MB. Production script.
-├── atlas1.2.lua            72,683 lines, about 1.8 MB. Atlas 1.2 development script.
+├── atlas1.2.lua            73,049 lines, about 1.8 MB. Atlas 1.2 development script.
 ├── reference/
 │   ├── Atlas1.0.lua        2.5 MB. Read-only archive of Atlas 1.0.
 │   ├── Atlas1.2.lua        1.7 MB. Read-only archive of Atlas 1.2.
@@ -42,7 +42,7 @@ Atlas-/                     repository root (git, branch main)
 │   ├── material-sources.md Where to find 55 Blender materials.
 │   ├── mechanics/          Game formula notes (see INDEX.md there).
 │   ├── AUTO_PROGRESS_V2.md Auto Progress tab, settings, history, FPS cap.
-│   ├── SPIDERFOOT_ARCHITECTURE.md Graph model, canvas, render rules.
+│   ├── SPIDERFOOT_ARCHITECTURE.md Task Flow scheme, canvas, render rules.
 │   ├── PROGRESSION_GRAPH.md Node ids, branches, statuses, edges, stages.
 │   ├── PRIVATEBSS_ANALYSIS.md Read-only bot audit and reuse decision.
 │   ├── INTEGRATION_PLAN.md Line map, cross-links, checks, rollback.
@@ -145,9 +145,14 @@ Facts by line number:
 Note: line numbers in the facts below are historical (commit `c7fdc32`);
 the security cleanup (commit `fa1b38b`) removed about 900 lines and the
 legit build removed about 1,100 more. Current facts: `atlas1.2.lua` has
-72,683 lines; `t12.schema = 3`; `u33(t8, true)` is still the last line;
+73,049 lines; `t12.schema = 3`; `u33(t8, true)` is still the last line;
 navigate by symbol name (`v131` no longer exists; navigation is `v132` walk
-and `v133` wrapper). Removed earlier: `t25`, the `os.time()` kick, the
+and `v133` wrapper). Task Flow: Progress -> `Task Flow` (was Spiderfoot) is
+drawn by `renderFlow`, `progress2.view` defaults to `Flow`, toggles live in
+`progress2.flowDisabled` (merged by `v63`). Nectar harvest timers (manual,
+Automatic Nectar, Cycles) use 0.25-24 h sliders with 0.25 h steps; slider
+`v3821` reads `Res`/`Decimal` from `Options` at drag time and
+`t20.nectarGoals` keeps hours in 0.25 h steps. Removed earlier: `t25`, the `os.time()` kick, the
 `built` gate, the tail block (Eviction egg purchase,
 `ConstructHiveCellFromEgg` per cell, sticker and beequip discard, amulet
 auto-accept, item purchases, HWID and executor upload, hidden alerts and

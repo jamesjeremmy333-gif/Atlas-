@@ -5,6 +5,24 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Task Flow scheme replaces the Spiderfoot graph in Progress -> Task Flow
+  (was `Spiderfoot`, `renderSpider` removed, `renderFlow` added in
+  `atlas1.2.lua`). Card layout like the reference scheme: Start card ->
+  Task dispatcher -> algorithm group cards (Farming: setup, Primary
+  algorithms, Secondary, Collection, Collect / defeat) with numbered rows,
+  status dots, "+" expand to child algorithms (first 6), and a green toggle
+  per algorithm. Toggling stores `t12.progress2.flowDisabled[nodeId]`,
+  excludes that node/branch from done/total rollups and marks it
+  `Disabled`; `v63` merges `flowDisabled` by keys. `progress2.view`
+  defaults to `Flow`; old `Spider` saves map to `Flow`; Goal/Tree/Timeline/
+  Compact views stay. Overview branch bars and Goals "Task Flow" button open
+  the new panel.
+- Nectar time settings: Time To Harvest sliders (manual planters, Automatic
+  Nectar, Cycles) now cover 0.25-24 hours in 0.25 h steps (was 1-16 / 1-6
+  whole hours). Slider `v3821` reads `Res`/`Decimal` from `Options` at drag
+  time so step size can change with the nectar method; per-nectar goal hours
+  are kept in 0.25 h steps (`t20.nectarGoals`). Existing presets keep their
+  values.
 - Legit build (safe mode) in `atlas1.2.lua`; docs/LEGIT_BUILD.md added.
   Removed: all WalkSpeed writes and speed toggles (Enable/Smart Walk Speed,
   Walk/Max Walk Speed, Max Speed Outside Of Field, Combo/Coconut/Shower

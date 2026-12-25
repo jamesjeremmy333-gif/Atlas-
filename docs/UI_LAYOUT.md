@@ -13,13 +13,14 @@ Atlas
 2. Progress (was Goals; Auto Progress and Session Info merged in)
    left:
      Overview (NEW)             stage, overall bar, snapshot, next gear, branch bars
-     Equipment Goals            existing panel + "Spiderfoot graph" button
+     Equipment Goals            existing panel + "Task Flow" button
      Materials & Sources        was Material Sources
      Collection (NEW)           hive, gifted, event, nectars, badges, amulets, zones, quests
      Route                      was Toys -> Progression
      Session gains              was Session Info -> Items received
    right:
-     Spiderfoot (NEW)           view label, canvas, hidden-node note
+     Task Flow (was Spiderfoot) view label, scheme canvas (Start, Task dispatcher,
+                                algorithm cards with toggles and "+"), note
      Craft Calculator           existing panel
      Node Details (NEW)         status, progress, cost, needs, Goals links
      Progress Settings (NEW)    profile, view, filter, search, history limit, track history
@@ -125,6 +126,10 @@ Atlas
 
 ## Compatibility
 
+- Progress -> Spiderfoot became Progress -> Task Flow (same folder slot,
+  new scheme renderer). Progress Settings -> View now defaults to `Flow`
+  (`Flow`, `Goal`, `Tree`, `Timeline`, `Compact`); old `Spider` saves are
+  read as `Flow`. `progress2.flowDisabled` stores the per-algorithm toggles.
 - Legit build removals (docs/LEGIT_BUILD.md): Movement speed controls, Tween
   Speed, Movement dropdown, Settings -> Experimental, Combat -> Kill Method,
   Face Planters -> Face Method, Auto Collect Hidden Stickers, Roll Double

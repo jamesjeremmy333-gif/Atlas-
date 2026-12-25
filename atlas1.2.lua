@@ -656,7 +656,7 @@ do
 					goals = {equipment = "Petal Wand", recipe = "BlueExtract", amount = 1},
 					progress2 = {
 						profile = "Blue",
-						view = "Spider",
+						view = "Flow",
 						showLocked = true,
 						showUnknown = true,
 						statusFilter = "All",
@@ -665,6 +665,7 @@ do
 						historyLimit = 30,
 						fpsCap = 0,
 						custom = {},
+						flowDisabled = {},
 					},
 					vars = {
 						cannon = false,
@@ -1313,6 +1314,16 @@ do
 											for _, name in ipairs(v198) do
 												if type_(name) == "string" then
 													table.insert(v[k2], name)
+												end
+											end
+										end
+									elseif k == "progress2" and k2 == "flowDisabled" then
+										-- Task Flow toggles: keep only disabled ids.
+										v[k2] = {}
+										if type_(v198) == "table" then
+											for name, off in pairs(v198) do
+												if type_(name) == "string" and off == true then
+													v[k2][name] = true
 												end
 											end
 										end
@@ -42781,7 +42792,7 @@ do
 				if method == "Nectar" then
 					if type(settings.hours) ~= "table" then settings.hours = {} end
 					for _, name in ipairs(goals.order) do
-						settings.hours[name] = math.clamp(math.round(tonumber(settings.hours[name]) or 16), 0, 24)
+						settings.hours[name] = math.clamp(math.floor((tonumber(settings.hours[name]) or 16) * 4 + 0.5) / 4, 0, 24)
 					end
 					return goals, settings.hours, 24
 				end
@@ -61170,6 +61181,9 @@ do
 			X2 = clone.AbsoluteSize.X
 		end)
 		UIDragDetector.DragContinue:Connect(function(c)
+			local opts = t221.Options
+			local Res = opts and opts.Res
+			local Decimal = opts and opts.Decimal
 			local e, h = math.clamp(c.X - X, 0, X2)
 			local c = t221.Min + (e / X2 * (t221.Max - t221.Min))
 
@@ -64673,7 +64687,7 @@ do
 			end
 			name.Text = display(categories[t12.goals[field]] and t12.goals[field] or default)
 			if number then number.Text = tostring(t12.goals.amount) end
-			v3817("Spiderfoot graph", folder, function()
+			v3817("Task Flow", folder, function()
 				local ap = t3.progress2
 				if ap and ap.open then
 					ap.open(field, t12.goals[field])
@@ -66854,8 +66868,9 @@ do
 			Left = true
 		})
 		manual["harvestaftertime" .. i_] = v3818("Harvest After Time", v4635, t3.planters, v4636, "harvestaftertime")
-		manual["timetoharvest" .. i_] = v3821("Time To Harvest (hours)", v4635, t3.planters, 1, 16, v4636, "timetoharvest", {
-			Left = true
+		manual["timetoharvest" .. i_] = v3821("Time To Harvest (hours)", v4635, t3.planters, 0.25, 24, v4636, "timetoharvest", {
+			Left = true,
+			Res = 0.25
 		})
 	end
 
@@ -66926,6 +66941,8 @@ do
 				row.rank.Text = tostring(i)
 				local slider = row.slider
 				slider.Max = maximum
+				slider.Options = slider.Options or {}
+				slider.Options.Res = maximum == 24 and 0.25 or nil
 				slider.Text.Text = "   " .. name .. (maximum == 24 and " (h)" or " (%)")
 				slider.Value.Text = tostring(targets[name])
 				slider.Indicator.Size = UDim2.new(targets[name] / maximum, 0, 0, 20)
@@ -67028,8 +67045,9 @@ do
 		Left = true
 	})
 	nectar.harvestaftertime = v3818("Harvest After Time", Nectar, t3.planters, nectar2, "harvestaftertime")
-	nectar.timetoharvest = v3821("Time To Harvest (hours)", Nectar, t3.planters, 1, 6, nectar2, "timetoharvest", {
-		Left = true
+	nectar.timetoharvest = v3821("Time To Harvest (hours)", Nectar, t3.planters, 0.25, 24, nectar2, "timetoharvest", {
+		Left = true,
+		Res = 0.25
 	})
 
 	if v98 then
@@ -67058,8 +67076,9 @@ do
 			Left = true
 		})
 		cycles["harvestaftertime" .. i_] = v3818("Harvest After Time", v4654, t3.planters, v4655, "harvestaftertime")
-		cycles["timetoharvest" .. i_] = v3821("Time To Harvest (hours)", v4654, t3.planters, 1, 6, v4655, "timetoharvest", {
-			Left = true
+		cycles["timetoharvest" .. i_] = v3821("Time To Harvest (hours)", v4654, t3.planters, 0.25, 24, v4655, "timetoharvest", {
+			Left = true,
+			Res = 0.25
 		})
 		cycles["ignoresmoking" .. i_] = v3818("Don't Harvest Smoking", v4654, t3.planters, v4655, "ignoresmoking")
 
@@ -68079,7 +68098,7 @@ do
 end
 
 local p2ok, p2err = pcall(function()
-	-- Auto Progress 2.0: local information model, Spiderfoot graph, dashboard and history.
+	-- Auto Progress 2.0: local information model, Task Flow scheme, dashboard and history.
 	local ap = {}
 	t3.progress2 = ap
 
@@ -68092,7 +68111,10 @@ local p2ok, p2err = pcall(function()
 		if cfg[key] == nil then cfg[key] = value end
 	end
 	def("profile", "Blue")
-	def("view", "Spider")
+	def("view", "Flow")
+	if cfg.view == "Spider" then cfg.view = "Flow" end
+	def("flowDisabled", {})
+	if type(cfg.flowDisabled) ~= "table" then cfg.flowDisabled = {} end
 	def("showLocked", true)
 	def("showUnknown", true)
 	def("statusFilter", "All")
@@ -68115,7 +68137,7 @@ local p2ok, p2err = pcall(function()
 		Disabled = Color3.fromRGB(110, 114, 124),
 	}
 	local STATUS_LIST = {"All", "Completed", "InProgress", "Available", "MissingMaterials", "Locked", "Unknown"}
-	local VIEW_LIST = {"Spider", "Tree", "Timeline", "Goal", "Compact"}
+	local VIEW_LIST = {"Flow", "Goal", "Tree", "Timeline", "Compact"}
 	local PROFILE_LIST = {"Blue", "Mixed", "Red", "White", "Custom"}
 	local FPS_LIST = {"Off", "30", "45", "60", "90", "120", "165", "240"}
 	local STAGES = {
@@ -68433,6 +68455,10 @@ local p2ok, p2err = pcall(function()
 		for _, id in ipairs(node.children) do
 			walk(nodes[id], nodes, fn, seen)
 		end
+	end
+
+	local function flowIsOff(id)
+		return type(cfg.flowDisabled) == "table" and cfg.flowDisabled[id] == true
 	end
 
 	function ap.build(snap)
@@ -68779,6 +68805,11 @@ local p2ok, p2err = pcall(function()
 				return 0, 0
 			end
 			seen[node.id] = true
+			if flowIsOff(node.id) then
+				node.status = "Disabled"
+				node.done, node.total, node.progress = 0, 0, nil
+				return 0, 0
+			end
 			if #node.children == 0 then
 				return (node.status == "Completed") and 1 or 0, 1
 			end
@@ -69095,7 +69126,7 @@ local p2ok, p2err = pcall(function()
 	end
 	right = right or tab
 	local overview = v3816("Overview", tab)
-	local spiderFolder = v3816("Spiderfoot", right)
+	local spiderFolder = v3816("Task Flow", right)
 	local historyFolder = v3816("History", right)
 	local settingsFolder = v3816("Progress Settings", right)
 	local detailsFolder = v3816("Node Details", right)
@@ -69121,6 +69152,7 @@ local p2ok, p2err = pcall(function()
 	ap.folders = {
 		overview = overview,
 		spider = spiderFolder,
+		flow = spiderFolder,
 		history = historyFolder,
 		settings = settingsFolder,
 		details = detailsFolder,
@@ -69197,7 +69229,7 @@ local p2ok, p2err = pcall(function()
 			end
 			selected = branchNode.id
 			focus = branchNode.id
-			cfg.view = "Spider"
+			cfg.view = "Flow"
 			dirty = true
 			if ap.folders and ap.folders.spider then
 				t5.ToggleFolder(ap.folders.spider, true)
@@ -69207,7 +69239,7 @@ local p2ok, p2err = pcall(function()
 	end
 
 	v3813(overview, 8)
-	v3814("Click a branch bar to open it in Spiderfoot.", overview)
+	v3814("Click a branch bar to open it in Task Flow.", overview)
 	t5.RefreshFolder(overview)
 
 	local ctl = {}
@@ -69218,7 +69250,7 @@ local p2ok, p2err = pcall(function()
 		dirty = true
 	end)
 	ctl.view = v3820("View", settingsFolder, VIEW_LIST, false, function(value)
-		cfg.view = value or "Spider"
+		cfg.view = value or "Flow"
 		saveConfig()
 		dirty = true
 	end)
@@ -69478,32 +69510,353 @@ local p2ok, p2err = pcall(function()
 		end
 	end
 
-	local function renderSpider(mod)
-		clearCanvas()
-		local centerNode = focus and mod.nodes[focus] or nil
-		local center = {
-			id = centerNode and centerNode.id or "root",
-			title = centerNode and centerNode.title or "AUTO PROGRESS",
-			status = centerNode and centerNode.status or "InProgress",
-		}
-		local _, centerRect = placeCard(center, W / 2 - 80, H / 2 - 18, 160, 36)
-		lastCenterId = center.id
-		local items = {}
-		if centerNode then
-			for _, id in ipairs(centerNode.children) do
-				local childNode = mod.nodes[id]
-				if childNode and childNode.id ~= center.id and visible(childNode) then
-					table.insert(items, childNode)
-				end
+	local render
+	local FLOW_GROUPS = {
+		{ id = "farm", title = "Farming: setup", color = Color3.fromRGB(70, 146, 224), branches = { "hive", "nectars", "planters" } },
+		{ id = "primary", title = "Primary algorithms", color = Color3.fromRGB(96, 196, 128), branches = { "gear", "materials", "crafting" } },
+		{ id = "secondary", title = "Secondary", color = Color3.fromRGB(104, 118, 146), branches = { "badges", "amulets", "zones" } },
+		{ id = "collection", title = "Collection", color = Color3.fromRGB(104, 118, 146), branches = { "gifted", "eventbees" } },
+		{ id = "hunt", title = "Collect / defeat", color = Color3.fromRGB(104, 118, 146), branches = { "quests", "endgame" } },
+	}
+	local flowExpanded = {}
+
+	local function flowPct(value)
+		if type(value) ~= "number" then
+			return "?"
+		end
+		return tostring(math.floor(value * 100 + 0.5)) .. "%"
+	end
+
+	local function flowLabel(parent, text, x, y, w, h, textSize, bold, color, align)
+		local label = instanceNew("TextLabel")
+		label.ZIndex = 5
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromOffset(x, y)
+		label.Size = UDim2.fromOffset(w, h)
+		label.Text = text
+		label.TextSize = textSize
+		label.Font = bold and Enum.Font.GothamBold or Enum.Font.GothamMedium
+		label.TextColor3 = color or Color3.fromRGB(226, 232, 244)
+		label.TextXAlignment = align or Enum.TextXAlignment.Left
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.RichText = false
+		label.Active = false
+		label.Parent = parent
+		return label
+	end
+
+	local function flowLine(x, y, w, h, color)
+		local seg = instanceNew("Frame")
+		seg.ZIndex = 2
+		seg.Position = UDim2.fromOffset(x, y)
+		seg.Size = UDim2.fromOffset(w, h)
+		seg.BackgroundColor3 = color or Color3.fromRGB(96, 176, 126)
+		seg.BackgroundTransparency = 0.1
+		seg.BorderSizePixel = 0
+		seg.Parent = sfCanvas
+		return seg
+	end
+
+	local function flowArrowHead(x, y, color)
+		local tip = instanceNew("TextLabel")
+		tip.ZIndex = 2
+		tip.BackgroundTransparency = 1
+		tip.Position = UDim2.fromOffset(x, y - 9)
+		tip.Size = UDim2.fromOffset(16, 18)
+		tip.Text = "▶"
+		tip.TextSize = 11
+		tip.Font = Enum.Font.GothamBold
+		tip.TextColor3 = color or Color3.fromRGB(96, 176, 126)
+		tip.Active = false
+		tip.Parent = sfCanvas
+		return tip
+	end
+
+	local function flowCard(x, y, w, h, border, title, subtitle, expanded, onExpand)
+		local card = instanceNew("Frame")
+		card.ZIndex = 3
+		card.Position = UDim2.fromOffset(x, y)
+		card.Size = UDim2.fromOffset(w, h)
+		card.BackgroundColor3 = Color3.fromRGB(20, 25, 38)
+		card.BackgroundTransparency = 0.04
+		card.BorderSizePixel = 0
+		card.Parent = sfCanvas
+		local corner = instanceNew("UICorner")
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = card
+		local stroke = instanceNew("UIStroke")
+		stroke.Color = border
+		stroke.Thickness = 1.7
+		stroke.Transparency = 0.1
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = card
+		flowLabel(card, title, 12, 6, w - 46, 18, 13, true, border)
+		if subtitle then
+			flowLabel(card, subtitle, 12, 24, w - 46, 14, 10, false, Color3.fromRGB(150, 162, 184))
+		end
+		if onExpand then
+			local more = instanceNew("TextButton")
+			more.ZIndex = 5
+			more.AutoButtonColor = false
+			more.Text = expanded and "–" or "+"
+			more.TextSize = 16
+			more.Font = Enum.Font.GothamBold
+			more.TextColor3 = border
+			more.BackgroundColor3 = Color3.fromRGB(34, 41, 58)
+			more.BorderSizePixel = 0
+			more.Position = UDim2.new(1, -30, 0, 8)
+			more.Size = UDim2.fromOffset(22, 22)
+			more.Parent = card
+			local moreCorner = instanceNew("UICorner")
+			moreCorner.CornerRadius = UDim.new(0, 6)
+			moreCorner.Parent = more
+			more.Activated:Connect(onExpand)
+		end
+		return card
+	end
+	local function flowRow(card, y, w, index, node, onToggle)
+		local rowH = 62
+		local row = instanceNew("TextButton")
+		row.ZIndex = 4
+		row.AutoButtonColor = false
+		row.Text = ""
+		row.BackgroundColor3 = Color3.fromRGB(31, 37, 54)
+		row.BackgroundTransparency = 0.12
+		row.BorderSizePixel = 0
+		row.Position = UDim2.fromOffset(8, y)
+		row.Size = UDim2.fromOffset(w - 16, rowH)
+		row.Parent = card
+		local rowCorner = instanceNew("UICorner")
+		rowCorner.CornerRadius = UDim.new(0, 8)
+		rowCorner.Parent = row
+		local rowStroke = instanceNew("UIStroke")
+		rowStroke.Color = Color3.fromRGB(56, 66, 88)
+		rowStroke.Thickness = 1
+		rowStroke.Transparency = 0.35
+		rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		rowStroke.Parent = row
+		local dot = instanceNew("Frame")
+		dot.ZIndex = 5
+		dot.Size = UDim2.fromOffset(12, 12)
+		dot.Position = UDim2.fromOffset(10, 13)
+		dot.BackgroundColor3 = STATUS_COLORS[node.status] or STATUS_COLORS.Unknown
+		dot.BorderSizePixel = 0
+		dot.Parent = row
+		local dotCorner = instanceNew("UICorner")
+		dotCorner.CornerRadius = UDim.new(1, 0)
+		dotCorner.Parent = dot
+		flowLabel(row, tostring(index) .. ". " .. tostring(node.title or node.id), 28, 5, w - 16 - 28 - 48, 18, 12, true, Color3.fromRGB(238, 242, 250))
+		local subtitle = tostring(node.status or "Unknown")
+		if node.kind == "branch" then
+			subtitle = subtitle .. "  •  " .. tostring(node.done or 0) .. "/" .. tostring(node.total or 0) .. " done"
+		elseif node.category then
+			subtitle = subtitle .. "  •  " .. tostring(node.category)
+		end
+		flowLabel(row, subtitle, 28, 23, w - 16 - 28 - 48, 14, 10, false, Color3.fromRGB(152, 164, 186))
+		local bottom
+		if node.kind == "branch" then
+			bottom = "Progress " .. flowPct(node.progress)
+			if type(node.progress) == "number" then
+				bottom = bottom .. "  (" .. tostring(node.done or 0) .. "/" .. tostring(node.total or 0) .. ")"
 			end
 		else
-			for _, branchNode in ipairs(mod.branches) do
-				if branchNode.id ~= center.id and visible(branchNode) then
-					table.insert(items, branchNode)
+			bottom = tostring(node.desc or node.status or "")
+		end
+		flowLabel(row, bottom, 28, 41, w - 16 - 28 - 12, 14, 9, false, Color3.fromRGB(126, 138, 160))
+		local off = flowIsOff(node.id)
+		local toggle = instanceNew("TextButton")
+		toggle.ZIndex = 6
+		toggle.AutoButtonColor = false
+		toggle.Text = ""
+		toggle.AnchorPoint = Vector2.new(1, 0)
+		toggle.Position = UDim2.new(1, -10, 0, 11)
+		toggle.Size = UDim2.fromOffset(34, 18)
+		toggle.BackgroundColor3 = off and Color3.fromRGB(62, 70, 88) or Color3.fromRGB(94, 196, 122)
+		toggle.BorderSizePixel = 0
+		toggle.Parent = row
+		local toggleCorner = instanceNew("UICorner")
+		toggleCorner.CornerRadius = UDim.new(1, 0)
+		toggleCorner.Parent = toggle
+		local knob = instanceNew("Frame")
+		knob.ZIndex = 7
+		knob.Size = UDim2.fromOffset(14, 14)
+		knob.Position = UDim2.fromOffset(off and 2 or 18, 2)
+		knob.BackgroundColor3 = Color3.fromRGB(240, 244, 252)
+		knob.BorderSizePixel = 0
+		knob.Parent = toggle
+		local knobCorner = instanceNew("UICorner")
+		knobCorner.CornerRadius = UDim.new(1, 0)
+		knobCorner.Parent = knob
+		toggle.Activated:Connect(onToggle)
+		row.Activated:Connect(function()
+			ap.select(node.id)
+			dirty = true
+		end)
+	end
+	local function renderFlow(mod)
+		clearCanvas()
+		ap.truncatedLabel.Text = ""
+		lastCenterId = selected or "flow"
+		local cardW = 264
+		local colA, colB, colC = 312, 596, 880
+		local groups = {}
+		local truncatedRows = 0
+		for _, def in ipairs(FLOW_GROUPS) do
+			local rows = {}
+			if flowExpanded[def.id] then
+				local all = {}
+				for _, bid in ipairs(def.branches) do
+					local branchNode = mod.nodes["branch:" .. bid]
+					if branchNode then
+						for _, cid in ipairs(branchNode.children) do
+							local childNode = mod.nodes[cid]
+							if childNode and visible(childNode) then
+								table.insert(all, childNode)
+							end
+						end
+					end
+				end
+				if #all == 0 then
+					for _, bid in ipairs(def.branches) do
+						local branchNode = mod.nodes["branch:" .. bid]
+						if branchNode then
+							table.insert(all, branchNode)
+						end
+					end
+				end
+				for index, item in ipairs(all) do
+					if index <= 6 then
+						table.insert(rows, item)
+					else
+						truncatedRows += 1
+					end
+				end
+			else
+				for _, bid in ipairs(def.branches) do
+					local branchNode = mod.nodes["branch:" .. bid]
+					if branchNode then
+						table.insert(rows, branchNode)
+					end
 				end
 			end
+			table.insert(groups, { def = def, rows = rows })
 		end
-		renderRing(centerRect, items)
+		local function heightFor(count)
+			return 48 + math.max(count, 1) * 68 + 6
+		end
+		local farmH = heightFor(#groups[1].rows)
+		local collectionH = heightFor(#groups[4].rows)
+		local pos = {}
+		pos.farm = { x = colA, y = 16 }
+		pos.primary = { x = colB, y = 16 }
+		pos.secondary = { x = colC, y = 16 }
+		pos.collection = { x = colA, y = 16 + farmH + 16 }
+		pos.hunt = { x = colA, y = pos.collection.y + collectionH + 16 }
+		local bottom = 0
+		for _, group in ipairs(groups) do
+			local p = pos[group.def.id] or { x = colA, y = 16 }
+			local h = heightFor(#group.rows)
+			group.x, group.y, group.h = p.x, p.y, h
+			bottom = math.max(bottom, p.y + h)
+		end
+		local canvasW = math.max(W, colC + cardW + 16)
+		local canvasH = math.max(H, bottom + 16)
+		sfCanvas.Size = UDim2.fromOffset(canvasW, canvasH)
+		sfScroll.CanvasSize = UDim2.fromOffset(canvasW, canvasH)
+		local startX, startY, startW, startH = 8, 118, 126, 150
+		local dispX, dispY, dispW, dispH = 146, 140, 142, 106
+		local green = Color3.fromRGB(96, 196, 128)
+		local startCard = flowCard(startX, startY, startW, startH, green, "Start", nil, false, nil)
+		local startBody = flowLabel(startCard, "First enabled algorithm runs first; the rest wait.", 10, 28, startW - 20, 46, 10, false, Color3.fromRGB(158, 170, 192))
+		startBody.TextWrapped = true
+	startBody.TextTruncate = Enum.TextTruncate.None
+		flowLabel(startCard, tostring(mod.done or 0) .. " / " .. tostring(mod.total or 0), 10, 80, startW - 20, 22, 18, true, Color3.fromRGB(240, 244, 252))
+		local startFoot = flowLabel(startCard, "Overall " .. flowPct(mod.overall) .. (mod.stage and ("\n" .. mod.stage.title) or ""), 10, 106, startW - 20, 34, 10, false, Color3.fromRGB(150, 162, 184))
+		startFoot.TextWrapped = true
+	startFoot.TextTruncate = Enum.TextTruncate.None
+		local dispCard = flowCard(dispX, dispY, dispW, dispH, green, "Task dispatcher", "Choose the main algorithm", false, nil)
+		local activeBranches = 0
+		for _, branchNode in ipairs(mod.branches) do
+			if not flowIsOff(branchNode.id) then
+				activeBranches += 1
+			end
+		end
+		flowLabel(dispCard, "Profile " .. tostring(cfg.profile), 10, 46, dispW - 20, 16, 10, false, Color3.fromRGB(200, 210, 226))
+		flowLabel(dispCard, "Stage " .. tostring(mod.stage and mod.stage.title or "?"), 10, 62, dispW - 20, 16, 10, false, Color3.fromRGB(150, 162, 184))
+		flowLabel(dispCard, tostring(activeBranches) .. " / " .. tostring(#mod.branches) .. " algorithms", 10, 80, dispW - 20, 16, 10, true, green)
+		local rowTotal = 0
+		for _, group in ipairs(groups) do
+			local def = group.def
+			local rows = group.rows
+			local enabled = 0
+			for _, node in ipairs(rows) do
+				if not flowIsOff(node.id) then
+					enabled += 1
+				end
+			end
+			rowTotal += #rows
+			local card = flowCard(group.x, group.y, cardW, group.h, def.color, def.title, tostring(enabled) .. " / " .. tostring(#rows) .. " alg.", flowExpanded[def.id] == true, function()
+				flowExpanded[def.id] = not flowExpanded[def.id]
+				dirty = true
+				render(model or mod)
+			end)
+			if #rows == 0 then
+				flowLabel(card, "No algorithms", 12, 56, cardW - 24, 16, 10, false, Color3.fromRGB(150, 162, 184))
+			end
+			for index, node in ipairs(rows) do
+				flowRow(card, 48 + (index - 1) * 68, cardW, index, node, function()
+					if ap.toggleFlow then
+						ap.toggleFlow(node.id)
+					else
+						dirty = true
+					end
+				end)
+			end
+		end
+		lastItemCount = rowTotal
+		local lineColor = Color3.fromRGB(96, 176, 126)
+		local dy = dispY + dispH / 2
+		flowLine(startX + startW, dy - 1, dispX - (startX + startW) - 2, 2, lineColor)
+		flowArrowHead(dispX - 13, dy, lineColor)
+		local busX = 292
+		flowLine(dispX + dispW, dy - 1, busX - (dispX + dispW) + 1, 2, lineColor)
+		local farmGroup, collectionGroup, huntGroup = groups[1], groups[4], groups[5]
+		local function anchorFor(group)
+			local y = group.y + 26
+			if group == farmGroup then
+				y = math.clamp(dy, group.y + 26, group.y + group.h - 26)
+			end
+			return y
+		end
+		local anchors, minY, maxY = {}, dy, dy
+		for _, group in ipairs({ farmGroup, collectionGroup, huntGroup }) do
+			if group then
+				local y = anchorFor(group)
+				table.insert(anchors, { group = group, y = y })
+				minY = math.min(minY, y)
+				maxY = math.max(maxY, y)
+			end
+		end
+		flowLine(busX, minY, 2, math.max(maxY - minY, 2), lineColor)
+		for _, item in ipairs(anchors) do
+			local targetX = item.group.x
+			flowLine(busX, item.y - 1, targetX - busX, 2, lineColor)
+			flowArrowHead(targetX - 13, item.y, lineColor)
+		end
+		local function chainArrow(from, to)
+			if not from or not to then
+				return
+			end
+			local y = to.y + 26
+			local x1 = from.x + cardW
+			flowLine(x1, y - 1, to.x - x1, 2, lineColor)
+			flowArrowHead(to.x - 13, y, lineColor)
+		end
+		chainArrow(groups[1], groups[2])
+		chainArrow(groups[2], groups[3])
+		if truncatedRows > 0 then
+			ap.truncatedLabel.Text = "Showing first 6 algorithms per expanded card (+" .. tostring(truncatedRows) .. " hidden) - open Tree or Compact view."
+		end
 	end
 
 	local function renderGoal(mod)
@@ -69651,11 +70004,11 @@ local p2ok, p2err = pcall(function()
 		return rows
 	end
 
-	local function render(mod)
+	render = function(mod)
 		if not mod then
 			return
 		end
-		local view = cfg.view or "Spider"
+		local view = cfg.view or "Flow"
 		ap.viewLabel.Text = "View: " .. view .. " | Profile: " .. tostring(cfg.profile)
 		local width = 760
 		if sfScroll and sfScroll.AbsoluteSize then
@@ -69667,8 +70020,8 @@ local p2ok, p2err = pcall(function()
 		W, H = width, 340
 		sfCanvas.Size = UDim2.fromOffset(W, H)
 		sfScroll.CanvasSize = UDim2.fromOffset(W, H)
-		if view == "Spider" then
-			renderSpider(mod)
+		if view == "Flow" or view == "Spider" then
+			renderFlow(mod)
 		elseif view == "Goal" then
 			renderGoal(mod)
 		elseif view == "Tree" then
@@ -69678,15 +70031,15 @@ local p2ok, p2err = pcall(function()
 		else
 			renderRows(buildCompactRows(mod))
 		end
-		if renderState.truncated > 0 and (view == "Spider" or view == "Goal") then
+		if renderState.truncated > 0 and view == "Goal" then
 			ap.truncatedLabel.Text = "Showing first 12 nodes (+" .. tostring(renderState.truncated) .. " hidden) - open Tree or Compact view."
-		else
+		elseif view ~= "Flow" and view ~= "Spider" then
 			ap.truncatedLabel.Text = ""
 		end
 	end
 
 	local dt = {}
-	dt.title = v3814("Select a node in Spiderfoot.", detailsFolder)
+	dt.title = v3814("Select an algorithm in Task Flow.", detailsFolder)
 	dt.status = v3814("Status: -", detailsFolder)
 	dt.desc = v3814("", detailsFolder)
 	dt.progressBar, dt.progressFill, dt.progressLabel = makeBar(detailsFolder.Box, 20)
@@ -69811,7 +70164,7 @@ local p2ok, p2err = pcall(function()
 	local function updateDetails(mod)
 		local node = mod and selected and mod.nodes[selected]
 		if not node then
-			dt.title.Text = "Select a node in Spiderfoot."
+			dt.title.Text = "Select an algorithm in Task Flow."
 			dt.status.Text = "Status: -"
 			dt.desc.Text = mod and ("Overall: " .. pctText(mod.overall) .. " | Stage: " .. (mod.stage and mod.stage.title or "?")) or ""
 			dt.progressFill.Size = UDim2.new(mod and mod.overall or 0, 0, 1, 0)
@@ -69866,7 +70219,7 @@ local p2ok, p2err = pcall(function()
 			"History entries: " .. tostring(#history),
 			"Selection: " .. tostring(selected or "-") .. " | Focus: " .. tostring(focus or "root"),
 			"Snapshot: " .. (mod and mod.snap and not mod.snap.unknown and "ok" or "unavailable"),
-			"Spider: " .. tostring(cfg.view) .. " | Center: " .. tostring(lastCenterId) .. " | Items: " .. tostring(lastItemCount),
+			"Flow: " .. tostring(cfg.view)
 		}
 		for index, label in ipairs(diagLabels) do
 			label.Text = tostring(lines[index] or "")
@@ -69929,6 +70282,18 @@ local p2ok, p2err = pcall(function()
 			dirty = false
 		end
 	end
+	ap.toggleFlow = function(id)
+		if type(cfg.flowDisabled) ~= "table" then
+			cfg.flowDisabled = {}
+		end
+		cfg.flowDisabled[id] = (not flowIsOff(id)) and true or nil
+		saveConfig()
+		local mod = ap.refresh(true)
+		if mod then
+			updateAll(mod, true)
+		end
+	end
+
 	updateAll(model, true)
 
 	local acc = 0
@@ -72681,3 +73046,4 @@ _G.loading = nil
 		u27 = v5074
 	end
 	u33(t8, true)
+
