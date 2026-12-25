@@ -5,6 +5,11 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Added docs/SECURITY_AUDIT.md: static, read-only audit of the hidden user
+  id gate (`t25` / `userIdFlags`), the tail block in `atlas1.2.lua`
+  (74145-74682), `main.lua` decoy and remote `loadstring`, network
+  endpoints, destructive actions and a remediation plan. Docs only; no code
+  changed.
 - Atlas 1.2 UI reorganization: 11 tabs instead of 14. `Goals` became
   `Progress` and absorbed `Auto Progress` and `Session Info`; `RBC` is
   `Robo Bear`, `Webhook` is `Integrations`, `Config` is `Settings`,

@@ -21,6 +21,8 @@ Read what you need. Keep facts current.
   cross-links, checks and rollback.
 - [UI layout](UI_LAYOUT.md) — current tab and folder tree after the
   reorganization, with the old-to-new map.
+- [Security audit](SECURITY_AUDIT.md) — static findings: hidden user id
+  gate, tail block, network endpoints, destructive actions, remediation.
 
 Update the relevant page with each related change. Log the change in
 [CHANGELOG.md](../CHANGELOG.md).
