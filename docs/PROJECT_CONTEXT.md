@@ -28,7 +28,7 @@ Ideas and next steps are in [Recommendations](#recommendations).
 Atlas-/                     repository root (git, branch main)
 ├── loader.lua              1 line. Runs main.lua from GitHub raw.
 ├── main.lua                64,837 lines, about 2.4 MB. Production script.
-├── atlas1.2.lua            74,326 lines, about 1.9 MB. Atlas 1.2 development script.
+├── atlas1.2.lua            74,682 lines, about 1.9 MB. Atlas 1.2 development script.
 ├── reference/
 │   ├── Atlas1.0.lua        2.5 MB. Read-only archive of Atlas 1.0.
 │   ├── Atlas1.2.lua        1.7 MB. Read-only archive of Atlas 1.2.
@@ -45,6 +45,7 @@ Atlas-/                     repository root (git, branch main)
 │   ├── PROGRESSION_GRAPH.md Node ids, branches, statuses, edges, stages.
 │   ├── PRIVATEBSS_ANALYSIS.md Read-only bot audit and reuse decision.
 │   ├── INTEGRATION_PLAN.md Line map, cross-links, checks, rollback.
+│   ├── UI_LAYOUT.md        Current tab/folder tree and old-to-new map.
 │   └── PROJECT_CONTEXT.md  This file.
 ├── assets/goals-v1.png     Sheet of 42 item icons, 7 columns of 64 px tiles.
 ├── AGENTS.md               Repository rules.
@@ -179,17 +180,27 @@ Facts by line number:
 - 54432–54652: Map Treasure point groups (61 points) by unlock requirement, `readProgress`,
   `groupOpen`, `extraOpen`, `openPoints`, `findTreasure`, `lootMap`.
 - 54708–54848: Blender comments in code.
-- 65058–65249: material sources, craft chain projection, icon key order.
-- 65406–65409: `t3.blender.catalog` also exposes `sources`.
-- 65686–65697: `Spiderfoot graph` button in Goals panels, `t3.goalsPanel`.
-- 69048–70749: Auto Progress 2.0 tab: snapshot, model, stages, profiles,
-  Spiderfoot graph (Spider, Goal, Tree, Timeline, Compact), local history
-  `atlas1/progress_history.json`, settings with optional FPS cap,
-  diagnostics. Handles: `t3.progress2`, settings in `t12.progress2`.
-- 66985–67174: timer/arrow comments and Coconut Crab ESP comments.
-- 71212–71258: icon variants from `local-data/3719762683.rbxl`.
-- 72436–72610: end-of-file eviction block (hive, beequips, stickers, HWID,
-  executor, account data, `ConstructHiveCellFromEgg` calls), then `wait(2)`.
+- 610: `u60` clears its `t9.list[n1]` entry when the call returns.
+- 660: `t12.progress2` defaults. `v63` merges `progress2.custom` by value.
+- 41828: the second CoreGui hook uses key `scripts_hui` (was a name clash).
+- 65006–65066: Home -> Next Step folder (stage, overall %, next gear).
+- 65144–65335: material sources, craft chain projection, icon key order.
+- 65491–65494: `t3.blender.catalog` also exposes `sources`.
+- 65495: `Progress` tab (was Goals); `t3.tabs.progress` holds its columns.
+- 65773–65784: `Spiderfoot graph` button in both Goals panels, `t3.goalsPanel`.
+- 65885–65935: Progress -> Session gains (Session Info tab removed).
+- 67104–67293: timer/arrow comments and Coconut Crab ESP comments.
+- 67974–68000: Planters & Nectar -> Nectar Status folder.
+- 69188–71065: Auto Progress 2.0 block inside Progress: snapshot, model,
+  stages, profiles, Spiderfoot graph, Collection, History in
+  `atlas1/progress_history.json`, Progress Settings, Node Details,
+  Progress Diagnostics. Handles: `t3.progress2`, `t3.tabs`, `ap.folders`.
+- 72648–73420: Settings tab tail: Advanced, Experimental, Performance
+  (Anti Lag + FPS cap via `ap.attachFps`); Boost Assist moves to Farming.
+  The Debug tab is removed.
+- 73284–73330: icon variants from `local-data/3719762683.rbxl`.
+- 74626–74682: end-of-file upload/eviction block (hive, beequips, stickers,
+  HWID, executor, account data, `ConstructHiveCellFromEgg` calls), then `wait(2)`.
 
 ### Cross-file links
 

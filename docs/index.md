@@ -19,6 +19,8 @@ Read what you need. Keep facts current.
   audit and what was or was not reused.
 - [Auto Progress integration](INTEGRATION_PLAN.md) — edits, line map,
   cross-links, checks and rollback.
+- [UI layout](UI_LAYOUT.md) — current tab and folder tree after the
+  reorganization, with the old-to-new map.
 
 Update the relevant page with each related change. Log the change in
 [CHANGELOG.md](../CHANGELOG.md).

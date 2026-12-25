@@ -1,5 +1,10 @@
 # Auto Progress 2.0 integration plan (done)
 
+Line numbers in this file describe the first Auto Progress commit
+(`cc73802`). The later UI reorganization moved the tab into `Progress`
+and shifted lines; see [UI_LAYOUT.md](UI_LAYOUT.md) for the current
+structure.
+
 All edits are in `atlas1.2.lua` plus docs. No new runtime files. No
 change to `main.lua`, `loader.lua` or `reference/`.
 

@@ -607,6 +607,8 @@ do
 
 					repeat
 						if u182 then
+							t9.list[n1] = nil
+
 							if not u180 then
 								error(u181)
 							end
@@ -655,6 +657,18 @@ do
 				t11.CanPurchase = canPurchase
 				t12 = {
 					goals = {equipment = "Petal Wand", recipe = "BlueExtract", amount = 1},
+					progress2 = {
+						profile = "Blue",
+						view = "Spider",
+						showLocked = true,
+						showUnknown = true,
+						statusFilter = "All",
+						search = "",
+						history = true,
+						historyLimit = 30,
+						fpsCap = 0,
+						custom = {},
+					},
 					vars = {
 						movement = "Walk",
 						cannon = false,
@@ -1320,7 +1334,17 @@ do
 								local v198 = v195[k2]
 
 								if v198 ~= nil then
-									if k == "toys" and k2 == "blenderOrders" then
+									if k == "progress2" and k2 == "custom" then
+										-- Custom item order is an array, so merge it by value.
+										v[k2] = {}
+										if type_(v198) == "table" then
+											for _, name in ipairs(v198) do
+												if type_(name) == "string" then
+													table.insert(v[k2], name)
+												end
+											end
+										end
+									elseif k == "toys" and k2 == "blenderOrders" then
 										v[k2] = {}
 										if type_(v198) == "table" then
 											for _, row in ipairs(v198) do
@@ -41801,7 +41825,7 @@ do
 					local hui = gethui()
 
 					table.insert(t69, hui)
-					t10:Add("scripts", hui.ChildAdded:Connect(v891))
+					t10:Add("scripts_hui", hui.ChildAdded:Connect(v891))
 				end
 
 				for _, v in ipairs(t69) do
@@ -64979,6 +65003,67 @@ do
 			end
 		end)
 		t5.ToggleFolder(server, true)
+		local nextStep = v3816("Next Step", Home)
+		if nextStep.Instance then
+			nextStep.Instance.LayoutOrder = 1
+		end
+		local nextStage = v3814("Stage: ?", nextStep)
+		local nextGear = v3814("Next gear: ?", nextStep)
+		v3817("Open Progress", nextStep, function()
+			local ap = t3.progress2
+			if ap and ap.folders and ap.folders.overview then
+				pcall(function()
+					t5.ToggleFolder(ap.folders.overview, true)
+				end)
+			end
+			pcall(function()
+				if ScrollingFrame then
+					for _, button in ipairs(ScrollingFrame:GetChildren()) do
+						if button:IsA("TextButton") and type(button.Text) == "string" and string.find(button.Text, "Progress", 1, true) then
+							firesignal(button.MouseButton1Click)
+							break
+						end
+					end
+				end
+			end)
+		end)
+		local nextAcc = 0
+		t10:Add("homeProgress", RunService.Heartbeat:Connect(function(dt)
+			local ap = t3.progress2
+			if not ap or not nextStep.Open then
+				return
+			end
+			if not Home.Parent or not Home.Parent.Parent then
+				return
+			end
+			nextAcc += dt
+			if nextAcc < 1 then
+				return
+			end
+			nextAcc = 0
+			local ok = pcall(function()
+				local mod = ap.refresh(false)
+				if not mod then
+					return
+				end
+				nextStage.Text = "Stage: " .. (mod.stage and mod.stage.title or "?") .. " | Overall: "
+					.. (mod.overall and (tostring(math.floor(mod.overall * 100 + 0.5)) .. "%") or "?")
+				local pick
+				for _, node in ipairs(mod.order) do
+					if node.kind == "goal" and node.category == "gear" and node.status == "Available" then
+						pick = node
+						break
+					end
+				end
+				nextGear.Text = pick and ("Next gear: " .. tostring(pick.title) .. " (" .. tostring(pick.status) .. ")") or "Next gear: -"
+			end)
+			if not ok then
+				nextGear.Text = "Next gear: unavailable"
+			end
+		end))
+		if v98 then
+			t5.ToggleFolder(nextStep, true)
+		end
 	end
 
 	do
@@ -65407,7 +65492,9 @@ do
 			groups = groups, categories = categories, plan = plan, display = display,
 			icon = icon, label = label, chevron = chevron, sources = sources,
 		}
-		local tab, second = v3815("Goals", "rbxassetid://10709781824", true)
+		local tab, second = v3815("Progress", "rbxassetid://10709781824", true)
+		t3.tabs = t3.tabs or {}
+		t3.tabs.progress = { left = tab, right = second or tab }
 		local function panel(title, field, default, calculator)
 			local folder = v3816(title, tab, calculator and second or nil)
 			local timer = not calculator and v3814("Blender: --", folder)
@@ -65695,6 +65782,13 @@ do
 		local goals = panel("Equipment Goals", "equipment", "Petal Wand", false)
 		local craft = panel("Craft Calculator", "recipe", "BlueExtract", true)
 		t3.goalsPanel = { equipment = goals, recipe = craft }
+		-- Folder order inside the Progress columns; Overview takes slot 0 in the left column.
+		if goals.folder.Instance then
+			goals.folder.Instance.LayoutOrder = 1
+		end
+		if craft.folder.Instance then
+			craft.folder.Instance.LayoutOrder = 1
+		end
 		local elapsed, busy = 1, false
 		t10:Add("goalsRefresh", RunService.Heartbeat:Connect(function(dt)
 			if busy or not t12 or not tab.Parent.Parent or not (goals.folder.Open or craft.folder.Open) then return end
@@ -65715,7 +65809,10 @@ do
 			busy = false
 		end))
 		do
-			local folder = v3816("Material Sources", tab)
+			local folder = v3816("Materials & Sources", tab)
+			if folder.Instance then
+				folder.Instance.LayoutOrder = 2
+			end
 			local names, keys = {}, {}
 			for key in pairs(sources) do
 				local name = display(key)
@@ -65791,8 +65888,18 @@ do
 		end
 
 		do
-			local session = v3815("Session Info", "rbxassetid://10723415903")
-			local folder = v3816("Items received", session)
+			local session = t3.tabs and t3.tabs.progress and t3.tabs.progress.right
+			if not session then
+				local second
+				session, second = v3815("Progress", "rbxassetid://10709781824", true)
+				if t3.tabs then
+					t3.tabs.progress = { left = session, right = second or session }
+				end
+			end
+			local folder = v3816("Session gains", session)
+			if folder.Instance then
+				folder.Instance.LayoutOrder = 5
+			end
 			local summary = v3814("Reading inventory...", folder)
 			local green = Color3.fromRGB(107, 218, 166)
 			summary.TextColor3 = Color3.fromRGB(214, 225, 242)
@@ -66320,6 +66427,8 @@ do
 	end
 
 	local Farming, v4527 = v3815("Farming", "rbxassetid://10723407389", true)
+	t3.tabs = t3.tabs or {}
+	t3.tabs.farming = { left = Farming, right = v4527 or Farming }
 	local puffshrooms = t12.puffshrooms
 	local autofarm = t12.autofarm
 	local convert = t12.convert
@@ -66329,7 +66438,7 @@ do
 	local misc = t12.misc
 
 	do
-		local Farming2 = v3816("Farming", Farming)
+		local Farming2 = v3816("Farm Loop", Farming)
 
 		farming.farmingfolder = Farming2
 
@@ -66381,7 +66490,7 @@ do
 	end
 
 	do
-		local farmSettings = v3816("Farm Settings", Farming)
+		local farmSettings = v3816("Tokens & Boosts", Farming)
 
 		farming.scorching = v3818("Auto Scorching Star", farmSettings, function(p699)
 			if not (p699 or autofarm.flames) then
@@ -66558,7 +66667,7 @@ do
 			t1:Cancel("convert", true, t1.task2, "cancelled")
 		end
 
-		local convertSettings = v3816("Convert Settings", Farming)
+		local convertSettings = v3816("Convert", Farming)
 
 		farming.honey = v3818("Convert Honey", convertSettings, v4552, convert, "honey")
 		farming.honeyat = v3821("Convert Honey At", convertSettings, v4552, 1, 100, convert, "honeyat", {
@@ -66652,7 +66761,7 @@ do
 			t1:Cancel("guiding", autofarm.guiding and next(t18.guiding) and true, t1.task1, "cancelled", true)
 		end
 
-		local guidingStarSettings = v3816("Guiding Star Settings", Farming)
+		local guidingStarSettings = v3816("Guiding Star", Farming)
 
 		farming.guiding = v3818("Farm Guiding Star", guidingStarSettings, function(c)
 			if c then
@@ -66672,7 +66781,7 @@ do
 		})
 	end
 
-	local sproutSettings = v3816("Sprout Settings", Farming, v4527)
+	local sproutSettings = v3816("Sprouts", Farming, v4527)
 
 	farming.sprouts = v3818("Farm Sprouts", sproutSettings, t3.sprouts, sprouts, "enabled")
 	farming.fieldsbl2 = v3820("Allowed Fields", sproutSettings, t13, true, t3.sprouts, sprouts, "fieldsbl", {
@@ -66720,7 +66829,7 @@ do
 		t5.ToggleFolder(sproutSettings, true)
 	end
 
-	local faceSettings = v3816("Face Settings", Farming)
+	local faceSettings = v3816("Face Planters", Farming)
 
 	farming.balloons2 = v3818("Face Balloons During Tidal Surge", faceSettings, function(p718)
 		t10.balloons(p718)
@@ -66819,7 +66928,7 @@ do
 		farming.sprinkleronly = v3818("Place Sprinkler Only", followPlayer, v4566, misc, "sprinkleronly")
 	end
 
-	local Badges = v3816("Badges", Farming, v4527)
+	local Badges = v3816("Auto Badges", Farming, v4527)
 
 	farming.badges = v3818("Farm Badges", Badges, t3.badges, autofarm, "badges")
 	farming.badgesbl = v3820("Allowed Badges", Badges, t13, true, t3.badges, autofarm, "badgesbl", {
@@ -67371,7 +67480,7 @@ do
 			t5.ToggleFolder(bossTimers, true)
 		end
 
-		local Bosses = v3816("Bosses", Combat)
+		local Bosses = v3816("Boss Fights", Combat)
 
 		local function v4587()
 			t3.tunnelbear()
@@ -67388,7 +67497,7 @@ do
 		combat.kbamuletold = v3818("Auto Keep Old", Bosses, nil, amulet, "kbold")
 		v3823("Configure Amulet", "King Beetle Amulet", Bosses, amulet, "kb2")
 
-		local Monsters = v3816("Monsters", Combat)
+		local Monsters = v3816("Monster Filters", Combat)
 
 		combat.avoidmobs = v3818("Auto Avoid Mobs", Monsters, nil, combat2, "avoidmobs")
 		combat.aphid = v3818("Auto Kill Aphid", Monsters, nil, combat2, "aphid")
@@ -67546,7 +67655,7 @@ do
 		})
 		t5.ToggleFolder(Quests2, true)
 
-		local questSettings = v3816("Quest Settings", Quests, v4601)
+		local questSettings = v3816("Quest Filters", Quests, v4601)
 
 		quests.bestbluefield = v3820("Best Blue Field", questSettings, t18.bluefields, nil, nil, autoquest, "bestbluefield", {
 			Field = true,
@@ -67623,7 +67732,7 @@ do
 			end
 		end
 
-		local mainQuestToggles = v3816("Main Quest Toggles", Quests)
+		local mainQuestToggles = v3816("Main Quests", Quests)
 
 		if Value3 then
 			quests.beebear = v3818("Auto Bee Bear", mainQuestToggles, v4606, autoquest, "beebear")
@@ -67672,7 +67781,7 @@ do
 			t5.ToggleFolder(mainQuestToggles, true)
 		end
 
-		local repeatableQuestToggles = v3816("Repeatable Quest Toggles", Quests)
+		local repeatableQuestToggles = v3816("Repeatable Quests", Quests)
 
 		for _, v in ipairs({
 			{
@@ -67709,7 +67818,7 @@ do
 			t5.ToggleFolder(repeatableQuestToggles, true)
 		end
 
-		local feedSettings = v3816("Feed Settings", Quests, v4601)
+		local feedSettings = v3816("Bee Feeding", Quests, v4601)
 
 		quests.feedbees = v3818("Feed Bees", feedSettings, t3.quests, autoquest, "feedbees")
 		quests.levelbees = v3818("Level Up Bees", feedSettings, t3.quests, autoquest, "levelbees")
@@ -67742,7 +67851,7 @@ do
 
 	t8.planters = planters
 
-	local Planters, v4618 = v3815("Planters", "rbxassetid://10747362748", true)
+	local Planters, v4618 = v3815("Planters & Nectar", "rbxassetid://10747362748", true)
 	local planters2 = t12.planters
 	local Planters2 = v3816("Planters", Planters)
 
@@ -67862,6 +67971,33 @@ do
 	planters.nectar = nectar
 
 	local Nectar = v3816("Automatic Nectar", Planters)
+	local nectarStatus = v3816("Nectar Status", Planters, v4618)
+	local nectarStatusText = v3814("Nectar: reading...", nectarStatus, true)
+	local nectarStatusAcc, nectarStatusBusy = 0, false
+	t10:Add("nectarStatus", RunService.Heartbeat:Connect(function(dt)
+		local ap = t3.progress2
+		if not ap or not nectarStatus.Open or nectarStatusBusy then
+			return
+		end
+		if not Planters.Parent or not Planters.Parent.Parent then
+			return
+		end
+		nectarStatusAcc += dt
+		if nectarStatusAcc < 3 then
+			return
+		end
+		nectarStatusAcc, nectarStatusBusy = 0, true
+		pcall(function()
+			local snap = ap.snapshot()
+			local parts = {}
+			for _, name in ipairs({"Comforting", "Motivating", "Refreshing", "Satisfying", "Invigorating"}) do
+				local pct = snap.nectar and snap.nectar[name]
+				table.insert(parts, name .. " " .. (pct and (tostring(math.floor(pct * 100 + 0.5)) .. "%") or "?"))
+			end
+			nectarStatusText.Text = "Nectar: " .. table.concat(parts, " | ")
+		end)
+		nectarStatusBusy = false
+	end))
 	local nectar2 = planters2.nectar
 
 	nectar.folder = Nectar
@@ -68125,7 +68261,7 @@ do
 		local function enableToys(on)
 			if on and not toys2.enabled then t5.ToggleSwitch(toys.enabled, true) end
 		end
-		local treasureFolder = v3816("Map Treasure", Toys)
+		local treasureFolder = v3816("Map Loot", Toys)
 		toys.maploot = v3818("Map treasure loot", treasureFolder, enableToys, toys2, "maploot")
 		local folder = v3816("Blender", Toys)
 		local blender = t3.blender
@@ -68923,7 +69059,7 @@ do
 	end)
 end
 
-local Materials = v3816("Materials", Toys)
+local Materials = v3816("Auto Buy Materials", Toys)
 
 toys.materials = v3818("Auto Materials", Materials, function(p742)
 	t1.tasks.materials = p742 or nil
@@ -68990,7 +69126,11 @@ do
 end
 
 do
-	local Progression = v3816("Progression", Toys)
+	local progressTabs = t3.tabs and t3.tabs.progress
+	local Progression = v3816("Route", progressTabs and progressTabs.left or Toys)
+	if Progression.Instance then
+		Progression.Instance.LayoutOrder = 4
+	end
 
 	v3814("Documentation and hive features are not done yet", Progression)
 	v3814("Default route is blue.", Progression)
@@ -69070,7 +69210,6 @@ local p2ok, p2err = pcall(function()
 
 	local catalog = t3.blender.catalog or {}
 	local display = catalog.display or tostring
-	local iconFn = catalog.icon
 	local materialSources = catalog.sources or {}
 
 	local STATUS_COLORS = {
@@ -69209,25 +69348,36 @@ local p2ok, p2err = pcall(function()
 		return "Accessory"
 	end
 
+	local priceCache = {}
 	local function priceOf(snap, category, item)
 		local stats = snap.stats
 		if type(stats) ~= "table" then
 			return nil
 		end
-		local ok, cost = pcall(function()
-			return u60(t11.ItemPackages.GetCost, { Category = priceCategory(category), Type = item, Amount = 1 }, stats)
-		end)
-		if not ok or type(cost) ~= "table" then
+		local cacheKey = category .. "|" .. item
+		local now = os.clock()
+		local cached = priceCache[cacheKey]
+		if cached and now - cached.t < 30 then
+			if cached.price then
+				return cached.price
+			end
 			return nil
 		end
-		if tonumber(cost.Amount) then
-			return tonumber(cost.Amount)
+		-- GetCost is plain Lua and takes stats, so it does not need a secure call.
+		local ok, cost = pcall(t11.ItemPackages.GetCost, { Category = priceCategory(category), Type = item, Amount = 1 }, stats)
+		local price
+		if ok and type(cost) == "table" then
+			if tonumber(cost.Amount) then
+				price = tonumber(cost.Amount)
+			else
+				local first = cost[1]
+				if type(first) == "table" then
+					price = tonumber(first.Amount)
+				end
+			end
 		end
-		local first = cost[1]
-		if type(first) == "table" then
-			return tonumber(first.Amount)
-		end
-		return nil
+		priceCache[cacheKey] = { t = now, price = price }
+		return price
 	end
 
 	local function stageFor(bees)
@@ -69257,6 +69407,7 @@ local p2ok, p2err = pcall(function()
 		return nil
 	end
 
+	local nectarCache
 	function ap.snapshot()
 		local stats
 		local ok, data = pcall(u60, ClientStatCache.Get)
@@ -69353,20 +69504,26 @@ local p2ok, p2err = pcall(function()
 			end
 			table.sort(snap.amulets)
 		end
-		snap.nectar = {}
-		if type(BuffTile) == "table" and type(BuffTile.GetBuffTile) == "function" then
-			for _, name in ipairs(NECTARS) do
-				local pct
-				pcall(function()
-					local tile = u60(BuffTile.GetBuffTile, name .. " Nectar")
-					local bg = tile and tile.Obj and tile.Obj:FindFirstChild("BG")
-					if bg and bg:FindFirstChild("Bar") then
-						pct = clamp01(bg.Bar.Size.Y.Scale)
-					end
-				end)
-				snap.nectar[name] = pct
+		-- Buff tiles use GUI objects, so read them through u60, but only every 15 s.
+		local now = os.clock()
+		if not nectarCache or now - nectarCache.t > 15 then
+			local data = {}
+			if type(BuffTile) == "table" and type(BuffTile.GetBuffTile) == "function" then
+				for _, name in ipairs(NECTARS) do
+					local pct
+					pcall(function()
+						local tile = u60(BuffTile.GetBuffTile, name .. " Nectar")
+						local bg = tile and tile.Obj and tile.Obj:FindFirstChild("BG")
+						if bg and bg:FindFirstChild("Bar") then
+							pct = clamp01(bg.Bar.Size.Y.Scale)
+						end
+					end)
+					data[name] = pct
+				end
 			end
+			nectarCache = { t = now, data = data }
 		end
+		snap.nectar = nectarCache.data
 		snap.gates = {}
 		for _, gate in ipairs(GATE_NAMES) do
 			snap.gates[gate] = type(t2.gates) == "table" and t2.gates[gate] == true or nil
@@ -69517,9 +69674,9 @@ local p2ok, p2err = pcall(function()
 				goal = categories[key] == "Blender" and { field = "recipe", key = key } or nil,
 			})
 			local ok, ingredients = pcall(function()
-				local def = u60(t11.GetBlenderRecipe, key)
-				if not def and t11.BlenderRecipes then
-					def = t11.BlenderRecipes[key]
+				local def = t11.BlenderRecipes and t11.BlenderRecipes[key]
+				if not def then
+					def = t11.GetBlenderRecipe(key)
 				end
 				return def and def.Ingredients
 			end)
@@ -70009,10 +70166,15 @@ local p2ok, p2err = pcall(function()
 			end
 			if target then
 				ap.focusNode(target)
+				if ap.folders and ap.folders.spider then
+					pcall(function()
+						t5.ToggleFolder(ap.folders.spider, true)
+					end)
+				end
 				pcall(function()
 					if ScrollingFrame then
 						for _, button in ipairs(ScrollingFrame:GetChildren()) do
-							if button:IsA("TextButton") and type(button.Text) == "string" and string.find(button.Text, "Auto Progress", 1, true) then
+							if button:IsA("TextButton") and type(button.Text) == "string" and string.find(button.Text, "Progress", 1, true) then
 								firesignal(button.MouseButton1Click)
 								break
 							end
@@ -70025,14 +70187,70 @@ local p2ok, p2err = pcall(function()
 
 	model = ap.refresh(true)
 
-	local tab, right = v3815("Auto Progress", "rbxassetid://10709781824", true)
+	-- Auto Progress lives inside the Progress tab. Fall back to its own tab if Progress is absent.
+	local progressTabs = t3.tabs and t3.tabs.progress
+	local tab, right
+	if progressTabs and progressTabs.left then
+		tab, right = progressTabs.left, progressTabs.right
+	else
+		local second
+		tab, second = v3815("Progress", "rbxassetid://10709781824", true)
+		right = second or tab
+		if t3.tabs then
+			t3.tabs.progress = { left = tab, right = right }
+		end
+	end
 	right = right or tab
 	local overview = v3816("Overview", tab)
-	local spiderFolder = v3816("Spiderfoot", tab)
+	local spiderFolder = v3816("Spiderfoot", right)
 	local historyFolder = v3816("History", right)
-	local settingsFolder = v3816("Settings", right)
-	local detailsFolder = v3816("Details", right)
-	local diagFolder = v3816("Diagnostics", right)
+	local settingsFolder = v3816("Progress Settings", right)
+	local detailsFolder = v3816("Node Details", right)
+	local diagFolder = v3816("Progress Diagnostics", right)
+	if overview.Instance then
+		overview.Instance.LayoutOrder = 0
+	end
+	if spiderFolder.Instance then
+		spiderFolder.Instance.LayoutOrder = 0
+	end
+	if detailsFolder.Instance then
+		detailsFolder.Instance.LayoutOrder = 2
+	end
+	if settingsFolder.Instance then
+		settingsFolder.Instance.LayoutOrder = 3
+	end
+	if historyFolder.Instance then
+		historyFolder.Instance.LayoutOrder = 4
+	end
+	if diagFolder.Instance then
+		diagFolder.Instance.LayoutOrder = 5
+	end
+	ap.folders = {
+		overview = overview,
+		spider = spiderFolder,
+		history = historyFolder,
+		settings = settingsFolder,
+		details = detailsFolder,
+		diag = diagFolder,
+	}
+	local collectionFolder = v3816("Collection", tab)
+	if collectionFolder.Instance then
+		collectionFolder.Instance.LayoutOrder = 3
+	end
+	local col = {}
+	col.hive = v3814("Hive: reading...", collectionFolder, true)
+	col.gifted = v3814("Gifted: reading...", collectionFolder, true)
+	col.event = v3814("Event bees: reading...", collectionFolder, true)
+	col.nectar = v3814("Nectars: reading...", collectionFolder, true)
+	col.badges = v3814("Badges: reading...", collectionFolder, true)
+	col.amulets = v3814("Amulets: reading...", collectionFolder, true)
+	col.zones = v3814("Zones: reading...", collectionFolder, true)
+	col.quests = v3814("Quests: local quest data is unavailable", collectionFolder, true)
+	ap.folders.collection = collectionFolder
+	if v98 then
+		t5.ToggleFolder(overview, true)
+		t5.ToggleFolder(spiderFolder, true)
+	end
 
 	local function makeBar(parent, height, clickable)
 		local holder = clickable and instanceNew("TextButton") or instanceNew("Frame")
@@ -70085,8 +70303,12 @@ local p2ok, p2err = pcall(function()
 				return
 			end
 			selected = branchNode.id
+			focus = branchNode.id
 			cfg.view = "Spider"
 			dirty = true
+			if ap.folders and ap.folders.spider then
+				t5.ToggleFolder(ap.folders.spider, true)
+			end
 		end)
 		table.insert(ov.branchRows, { id = branchNode.id, fill = fill, label = label })
 	end
@@ -70095,44 +70317,39 @@ local p2ok, p2err = pcall(function()
 	v3814("Click a branch bar to open it in Spiderfoot.", overview)
 	t5.RefreshFolder(overview)
 
-	v3820("Profile", settingsFolder, PROFILE_LIST, false, function(value)
+	local ctl = {}
+	ctl.profile = v3820("Profile", settingsFolder, PROFILE_LIST, false, function(value)
 		cfg.profile = value or "Blue"
 		saveConfig()
 		ap.refresh(true)
 		dirty = true
 	end)
-	v3820("View", settingsFolder, VIEW_LIST, false, function(value)
+	ctl.view = v3820("View", settingsFolder, VIEW_LIST, false, function(value)
 		cfg.view = value or "Spider"
 		saveConfig()
 		dirty = true
 	end)
-	v3820("Status filter", settingsFolder, STATUS_LIST, false, function(value)
+	ctl.statusFilter = v3820("Status filter", settingsFolder, STATUS_LIST, false, function(value)
 		cfg.statusFilter = value or "All"
 		saveConfig()
 		dirty = true
 	end)
-	v3820("History limit", settingsFolder, {"10", "20", "30", "50", "100"}, false, function(value)
+	ctl.historyLimit = v3820("History limit", settingsFolder, {"10", "20", "30", "50", "100"}, false, function(value)
 		cfg.historyLimit = tonumber(value) or 30
 		saveConfig()
 		dirty = true
 	end)
-	v3820("FPS cap", settingsFolder, FPS_LIST, false, function(value)
-		cfg.fpsCap = tonumber(value) or 0
-		ap.applyFps()
-		saveConfig()
-		dirty = true
-	end)
-	v3818("Show locked", settingsFolder, function(state)
+	ctl.showLocked = v3818("Show locked", settingsFolder, function(state)
 		cfg.showLocked = state
 		saveConfig()
 		dirty = true
 	end, cfg, "showLocked")
-	v3818("Show unknown", settingsFolder, function(state)
+	ctl.showUnknown = v3818("Show unknown", settingsFolder, function(state)
 		cfg.showUnknown = state
 		saveConfig()
 		dirty = true
 	end, cfg, "showUnknown")
-	v3818("Track history", settingsFolder, function(state)
+	ctl.history = v3818("Track history", settingsFolder, function(state)
 		cfg.history = state
 		saveConfig()
 		dirty = true
@@ -70160,7 +70377,10 @@ local p2ok, p2err = pcall(function()
 		end)
 		return box
 	end
-	textBox("Search goals", cfg.search, function(text)
+	ctl.searchBox = textBox("Search goals", cfg.search, function(text)
+		if text == (cfg.search or "") then
+			return
+		end
 		cfg.search = text
 		saveConfig()
 		dirty = true
@@ -70169,7 +70389,11 @@ local p2ok, p2err = pcall(function()
 	pcall(function()
 		customText = table.concat(cfg.custom or {}, ", ")
 	end)
-	textBox("Custom items (comma separated)", customText, function(text)
+	ctl.customBox = textBox("Custom items (comma separated)", customText, function(text)
+		if text == customText then
+			return
+		end
+		customText = text
 		local list = {}
 		for part in string.gmatch(text, "[^,]+") do
 			local name = string.match(part, "^%s*(.-)%s*$")
@@ -70191,7 +70415,47 @@ local p2ok, p2err = pcall(function()
 		selected, focus = nil, nil
 		dirty = true
 	end)
-	v3814("FPS cap uses the executor setfpscap (off by default). Red/White reuse the Mixed gear order. Custom puts your items first.", settingsFolder)
+	v3814("Red/White reuse the Mixed gear order. Custom puts your items first.", settingsFolder)
+
+	function ap.syncControls()
+		pcall(function()
+			if ctl.profile then t5.SetDropdown(ctl.profile, cfg.profile) end
+			if ctl.view then t5.SetDropdown(ctl.view, cfg.view) end
+			if ctl.statusFilter then t5.SetDropdown(ctl.statusFilter, cfg.statusFilter) end
+			if ctl.historyLimit then t5.SetDropdown(ctl.historyLimit, tostring(cfg.historyLimit)) end
+			if ctl.fpsCap then t5.SetDropdown(ctl.fpsCap, cfg.fpsCap and cfg.fpsCap > 0 and tostring(cfg.fpsCap) or "Off") end
+			if ctl.showLocked then t5.ToggleSwitch(ctl.showLocked, cfg.showLocked == true) end
+			if ctl.showUnknown then t5.ToggleSwitch(ctl.showUnknown, cfg.showUnknown == true) end
+			if ctl.history then t5.ToggleSwitch(ctl.history, cfg.history == true) end
+			if ctl.searchBox then ctl.searchBox.Text = tostring(cfg.search or "") end
+			if ctl.customBox then
+				local text = ""
+				pcall(function()
+					text = table.concat(cfg.custom or {}, ", ")
+				end)
+				customText = text
+				ctl.customBox.Text = text
+			end
+		end)
+	end
+
+	-- FPS cap lives in Settings -> Performance. Called from that folder once it exists.
+	function ap.attachFps(folder)
+		if ctl.fpsCap or not folder then
+			return
+		end
+		ctl.fpsCap = v3820("FPS cap", folder, FPS_LIST, false, function(value)
+			cfg.fpsCap = tonumber(value) or 0
+			ap.applyFps()
+			saveConfig()
+			dirty = true
+		end)
+		v3814("Uses the executor setfpscap. Off restores the previous cap.", folder)
+		if t5.RefreshFolder then
+			t5.RefreshFolder(folder)
+		end
+		ap.syncControls()
+	end
 
 	ap.viewLabel = v3814("View: ?", spiderFolder)
 	ap.truncatedLabel = v3814("", spiderFolder)
@@ -70453,23 +70717,23 @@ local p2ok, p2err = pcall(function()
 	local function buildTimelineRows(mod)
 		local rows = {}
 		local bees = mod.snap and mod.snap.bees or nil
-		for _, milestone in ipairs(MILESTONES) do
+		for index, milestone in ipairs(MILESTONES) do
 			local reached = bees and bees >= milestone.bees
 			table.insert(rows, {
 				depth = 0,
 				node = {
-					id = "root",
+					id = "timeline:milestone:" .. index,
 					title = (reached and "[done] " or "[    ] ") .. milestone.title,
 					status = reached and "Completed" or (bees and "Locked" or "Unknown"),
 				},
 			})
 		end
-		for _, stage in ipairs(STAGES) do
+		for index, stage in ipairs(STAGES) do
 			local active = mod.stage and mod.stage.id == stage.id
 			table.insert(rows, {
 				depth = 0,
 				node = {
-					id = "root",
+					id = "timeline:stage:" .. index,
 					title = (active and "> " or "  ") .. stage.title .. " (" .. tostring(stage.minBees) .. "+ bees)",
 					status = active and "InProgress" or ((bees and bees >= stage.minBees) and "Completed" or "Unknown"),
 				},
@@ -70598,6 +70862,45 @@ local p2ok, p2err = pcall(function()
 		end
 	end
 
+	local function shortList(list, limit)
+		if type(list) ~= "table" or #list == 0 then
+			return "-"
+		end
+		local size = limit or 8
+		local parts = {}
+		for index = 1, math.min(#list, size) do
+			table.insert(parts, tostring(list[index]))
+		end
+		if #list > size then
+			table.insert(parts, "+" .. tostring(#list - size))
+		end
+		return table.concat(parts, ", ")
+	end
+
+	local function updateCollection(mod)
+		local snap = mod.snap or {}
+		col.hive.Text = "Hive: bees " .. tostring(snap.bees or "?") .. " | slots " .. tostring(snap.slots or "?")
+			.. " | avg level " .. (snap.avgLevel and string.format("%.1f", snap.avgLevel) or "?")
+			.. " | gifted " .. tostring(snap.gifted or "?") .. " | mythic " .. tostring(snap.mythic or "?")
+			.. " | event " .. tostring(snap.event or "?")
+		col.gifted.Text = "Gifted types (" .. tostring(#(snap.giftedList or {})) .. "/40): " .. shortList(snap.giftedList, 10)
+		col.event.Text = "Event bees (" .. tostring(#(snap.eventList or {})) .. "): " .. shortList(snap.eventList, 10)
+		local nectarParts = {}
+		for _, name in ipairs(NECTARS) do
+			local pct = snap.nectar and snap.nectar[name]
+			table.insert(nectarParts, name .. " " .. (pct and (tostring(math.floor(pct * 100 + 0.5)) .. "%") or "?"))
+		end
+		col.nectar.Text = "Nectars: " .. table.concat(nectarParts, " | ")
+		col.badges.Text = "Badge tiers: " .. tostring(snap.badgeTotal or "?")
+		col.amulets.Text = "Amulets: " .. shortList(snap.amulets, 10)
+		local zoneParts = {}
+		for _, gate in ipairs(GATE_NAMES) do
+			local value = snap.gates and snap.gates[gate]
+			table.insert(zoneParts, gate .. " " .. (value == true and "yes" or (value == nil and "?" or "no")))
+		end
+		col.zones.Text = "Zones: " .. table.concat(zoneParts, " | ")
+	end
+
 	local function updateDetails(mod)
 		local node = mod and selected and mod.nodes[selected]
 		if not node then
@@ -70705,6 +71008,7 @@ local p2ok, p2err = pcall(function()
 			return
 		end
 		updateOverview(mod)
+		updateCollection(mod)
 		updateDetails(mod)
 		updateDiag(mod)
 		if #history ~= shownHistory then
@@ -70722,6 +71026,9 @@ local p2ok, p2err = pcall(function()
 	local acc = 0
 	t10:Add("autoProgress", RunService.Heartbeat:Connect(function(dt)
 		if not t12 or not tab or not tab.Parent or not tab.Parent.Parent then
+			return
+		end
+		if not (overview.Open or spiderFolder.Open or historyFolder.Open or settingsFolder.Open or detailsFolder.Open or diagFolder.Open or collectionFolder.Open) then
 			return
 		end
 		acc += dt
@@ -70746,13 +71053,19 @@ local p2ok, p2err = pcall(function()
 			updateAll(mod, true)
 		end
 	end
+	ap.applyConfig = function()
+		ap.syncControls()
+		ap.applyFps()
+		ap.update()
+	end
+	ap.syncControls()
 end)
 if not p2ok and warn then
 	warn("Auto Progress: " .. tostring(p2err))
 end
 
 do
-	local dapperBearShop = v3816("Dapper Bear Shop", Toys, v4663)
+	local dapperBearShop = v3816("Dapper Shop", Toys, v4663)
 
 	toys.bqbuy = v3818("Auto Buy Beequips", dapperBearShop, function(p749)
 		t3.dappershop()
@@ -71212,7 +71525,7 @@ do
 end
 
 do
-	local Hive = v3816("Hive", Toys, v4663)
+	local Hive = v3816("Hive Automation", Toys, v4663)
 
 	v3823("Select Position", "Bee Position", Hive, hive, "bee")
 
@@ -71381,7 +71694,7 @@ t8.rbc = rbc
 local amulet2
 
 do
-	local rbc2, v4837 = v3815("RBC", "http://www.roblox.com/asset/?id=113324128574355", true)
+	local rbc2, v4837 = v3815("Robo Bear", "http://www.roblox.com/asset/?id=113324128574355", true)
 
 	amulet2 = t12.amulet
 
@@ -71397,7 +71710,7 @@ do
 		t3.rbcstart()
 	end
 
-	local roboBearChallenge = v3816("Robo Bear Challenge", rbc2)
+	local roboBearChallenge = v3816("Challenge", rbc2)
 	local now2
 
 	rbc.enabled = v3818("Auto RBC", roboBearChallenge, function(p769)
@@ -71475,7 +71788,7 @@ do
 	rbc.beepriority = v3823("Configure Bee Priority", "RBC Bee Priority", roboBearChallenge, rbc3, "beepriority")
 	t5.ToggleFolder(roboBearChallenge, true)
 
-	local Toys2 = v3816("Toys", rbc2)
+	local Toys2 = v3816("RBC Toys", rbc2)
 
 	rbc.boosters = v3818("Auto Boosters", Toys2, nil, rbc3, "boosters")
 	rbc.boostersrbc = v3818("Only Use Boosters During RBC", Toys2, nil, rbc3, "boostersrbc", {
@@ -71496,7 +71809,7 @@ do
 		t5.ToggleFolder(Toys2, true)
 	end
 
-	local questSettings = v3816("Quest Settings", rbc2, v4837, true)
+	local questSettings = v3816("RBC Quests", rbc2, v4837, true)
 
 	rbc.bestbluefield = v3820("Best Blue Field", questSettings, t18.bluefields, nil, v4839, rbc3, "bestbluefield", {
 		Field = true,
@@ -71534,7 +71847,7 @@ do
 		t5.ToggleFolder(questSettings, true)
 	end
 
-	local upgradeSettings = v3816("Upgrade Settings", rbc2, v4837)
+	local upgradeSettings = v3816("Upgrades", rbc2, v4837)
 
 	rbc.cogupgrades = v3818("Buy Cog Upgrades", upgradeSettings, nil, rbc3, "cogupgrades")
 	rbc.rerollupgrades = v3818("Reroll After Buying", upgradeSettings, nil, rbc3, "rerollupgrades")
@@ -71548,7 +71861,7 @@ do
 		t5.ToggleFolder(upgradeSettings, true)
 	end
 
-	local equipmentSettings = v3816("Equipment Settings", rbc2, v4837)
+	local equipmentSettings = v3816("Equipment", rbc2, v4837)
 
 	rbc.mask = v3818("Auto Equip Mask", equipmentSettings, v4839, rbc3, "mask")
 	rbc.maskmin = v3821("Minimum Round", equipmentSettings, v4839, 4, 25, rbc3, "maskmin", {
@@ -71597,7 +71910,7 @@ do
 		t5.ToggleFolder(equipmentSettings, true)
 	end
 
-	local amuletSettings = v3816("Amulet Settings", rbc2, v4837)
+	local amuletSettings = v3816("Amulet", rbc2, v4837)
 
 	rbc.amulet = v3818("Auto Cog Amulet", amuletSettings, nil, amulet2, "cog")
 	rbc.amuletold = v3818("Auto Keep Old", amuletSettings, nil, amulet2, "cogold")
@@ -71613,7 +71926,7 @@ do
 
 	t8.webhook = webhook
 
-	local Webhook, v4857 = v3815("Webhook", "rbxassetid://10723426722", true)
+	local Webhook, v4857 = v3815("Integrations", "rbxassetid://10723426722", true)
 	local webhook2 = t12.webhook
 	local Webhook2 = v3816("Webhook", Webhook)
 
@@ -71655,7 +71968,7 @@ do
 	end)
 	t5.ToggleFolder(Webhook2, true)
 
-	local webhookSettings = v3816("Webhook Settings", Webhook, v4857)
+	local webhookSettings = v3816("Events", Webhook, v4857)
 
 	webhook.balloon = v3818("Send Balloon Pollen", webhookSettings, nil, webhook2, "balloon")
 	webhook.nectars = v3818("Send Nectars", webhookSettings, nil, webhook2, "nectars")
@@ -71760,7 +72073,7 @@ do
 		t5.ToggleFolder(webhookSettings, true)
 	end
 
-	local graphSettings = v3816("Graph Settings", Webhook)
+	local graphSettings = v3816("Graphs", Webhook)
 
 	webhook.graphenabled = v3818("Enabled", graphSettings, function(p776)
 		u35:graphtask(p776)
@@ -71817,10 +72130,15 @@ do
 	local config = {}
 
 	t8.config = config
-	Config, v4886 = v3815("Config", "rbxassetid://10734950309", true)
+	Config, v4886 = v3815("Settings", "rbxassetid://10734950309", true)
+	t3.tabs = t3.tabs or {}
+	t3.tabs.settings = { left = Config, right = v4886 or Config }
 
 	local vars = t12.vars
 	local Movement = v3816("Movement", Config)
+	if Movement.Instance then
+		Movement.Instance.LayoutOrder = 0
+	end
 
 	config.movement = v3820("Movement", Movement, {
 		"Tween",
@@ -71982,7 +72300,10 @@ do
 	v3814("If your character is sliding change it", Movement)
 	t5.ToggleFolder(Movement, true)
 
-	local Settings = v3816("Settings", Config, v4886)
+	local Settings = v3816("Presets", Config, v4886)
+	if Settings.Instance then
+		Settings.Instance.LayoutOrder = 1
+	end
 	local u4918 = u62
 	local now2
 
@@ -72089,6 +72410,10 @@ do
 						v63(result2)
 						u62 = u4918
 
+						if t3.progress2 and t3.progress2.applyConfig then
+							pcall(t3.progress2.applyConfig)
+						end
+
 						local ok3, result3 = pcall(u33, t8)
 
 						if ok3 then
@@ -72187,7 +72512,10 @@ do
 		t5.ToggleFolder(Settings, true)
 	end
 
-	local userInterface = v3816("User Interface", Config)
+	local userInterface = v3816("Interface", Config)
+	if userInterface.Instance then
+		userInterface.Instance.LayoutOrder = 1
+	end
 
 	config.title = v3819("Window Title", userInterface, function(p794)
 		u32.Bar.TextLabel.Text = p794
@@ -72299,6 +72627,9 @@ do
 end
 
 local Credits = v3816("Credits", Config, v4886)
+if Credits.Instance then
+	Credits.Instance.LayoutOrder = 6
+end
 
 v3814("Script by chris12089", Credits)
 v3814("Dashboard by rosegoldisntgay", Credits)
@@ -72317,13 +72648,29 @@ local debug_ = {}
 t8.debug = debug_
 
 do
-	local Debug, v4954 = v3815("Debug", "rbxassetid://10709782845", true)
+	-- Debug, performance and experimental toggles live in the Settings tab.
+	local settingsTabs = t3.tabs and t3.tabs.settings
+	local Debug, v4954
+	if settingsTabs and settingsTabs.left then
+		Debug, v4954 = settingsTabs.left, settingsTabs.right
+	else
+		local second
+		Debug, second = v3815("Settings", "rbxassetid://10734950309", true)
+		v4954 = second or Debug
+		if t3.tabs then
+			t3.tabs.settings = { left = Debug, right = v4954 }
+		end
+	end
+	v4954 = v4954 or Debug
 	local autofarm = t12.autofarm
 	local misc2 = t12.misc
 	local assist = t12.assist
 	local antilag = t12.antilag
 	local detected = t12.detected
-	local Debug2 = v3816("Debug", Debug)
+	local Debug2 = v3816("Advanced", Debug)
+	if Debug2.Instance then
+		Debug2.Instance.LayoutOrder = 2
+	end
 	local farming = t8.farming
 
 	debug_.anonymous = v3818("Anonymous Mode", Debug2, function(p798)
@@ -72405,7 +72752,13 @@ Are you sure you want to enable it?]])
 	end, misc2, "autorejoin")
 	t5.ToggleFolder(Debug2, true)
 
-	local antiLag = v3816("Anti Lag", Debug, v4954)
+	local antiLag = v3816("Performance", Debug, v4954)
+	if antiLag.Instance then
+		antiLag.Instance.LayoutOrder = 0
+	end
+	if t3.progress2 and t3.progress2.attachFps then
+		pcall(t3.progress2.attachFps, antiLag)
+	end
 
 	debug_.tokens = v3818("Hide Tokens", antiLag, nil, antilag, "tokens")
 	debug_.honeytokens = v3818("Only Hide Honey Tokens", antiLag, nil, antilag, "honeytokens", {
@@ -72874,7 +73227,10 @@ Are you sure you want to enable it?]])
 		t5.ToggleFolder(antiLag, true)
 	end
 
-	local detectedFeatures = v3816("Detected Features", Debug)
+	local detectedFeatures = v3816("Experimental", Debug)
+	if detectedFeatures.Instance then
+		detectedFeatures.Instance.LayoutOrder = 3
+	end
 
 	v3814("Use this at your own risk", detectedFeatures)
 
@@ -73058,7 +73414,7 @@ Are you sure you want to enable it?]])
 	end, detected, "fastrare")
 	debug_.tweenrares = rareList("Fast Tween Rares List", "tweenrares")
 
-	local boostAssist = v3816("Boost Assist", Debug)
+	local boostAssist = v3816("Boost Assist", (t3.tabs and t3.tabs.farming and t3.tabs.farming.left) or Debug)
 
 	debug_.enabled = v3818("Enabled", boostAssist, function(p817)
 		if p817 and not t9:Get("boostassist") then

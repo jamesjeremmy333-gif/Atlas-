@@ -11,19 +11,26 @@ rest of the script. Public handle: `t3.progress2`.
 
 ## Tab layout
 
-Tab name `Auto Progress` (second column when two-column UI is on).
+Auto Progress is not a tab. It lives inside the `Progress` tab (former
+`Goals`). Folder order is set with `LayoutOrder`.
 
 | Folder | Column | What it shows |
 | --- | --- | --- |
-| Overview | left | Stage, overall bar, snapshot line, next gear, one bar per branch |
-| Spiderfoot | left | Graph canvas with view label and truncation note |
-| Details | right | Selected node: status, kind, progress, cost, needs, Goals link |
-| History | right | Newest local history entries, `Clear history` button |
-| Settings | right | Profile, view, filters, history limit, FPS cap, search |
-| Diagnostics | right | Node count, build time, errors, cycles, FPS state |
+| Overview | Progress left, slot 0 | Stage, overall bar, snapshot line, next gear, one bar per branch |
+| Collection | Progress left, slot 3 | Hive, gifted, event, nectars, badges, amulets, zones, quests note |
+| Spiderfoot | Progress right, slot 0 | Graph canvas with view label and truncation note |
+| Node Details | Progress right, slot 2 | Selected node: status, kind, progress, cost, needs, Goals link |
+| Progress Settings | Progress right, slot 3 | Profile, view, status filter, history limit, search, custom items |
+| History | Progress right, slot 4 | Newest local history entries, `Clear history` button |
+| Progress Diagnostics | Progress right, slot 5 | Node count, build time, errors, cycles, FPS state |
 
-Overview branch bars are clickable. A click selects the branch, switches
-the view to `Spider` and focuses it.
+The FPS cap moved to `Settings -> Performance` (with the Anti Lag
+toggles). `Home -> Next Step` shows the stage, overall % and next gear
+and links to Progress. `Planters & Nectar -> Nectar Status` shows the
+nectar bars from the same snapshot.
+
+Overview branch bars are clickable. A click focuses the branch, switches
+the view to `Spider` and expands the Spiderfoot folder.
 
 ## Settings
 
@@ -118,6 +125,20 @@ cells (`Type`, `Lvl`, `Traits`), `stats.Eggs` inventory counts,
   `Unknown`.
 - Amulet nodes list common names and mark equipped ones `Completed`.
 - Profile order for Red and White is not confirmed by the repo.
-- Model rebuild happens at most every 2.5 s and only while the tab is
-  visible. The canvas redraws on change, at most every 4 s, and only while
-  `Spiderfoot` is open.
+- Model rebuild happens at most every 2.5 s, only while the Progress tab
+  is visible and one of the Progress folders is open. The canvas redraws
+  on change, at most every 4 s, and only while `Spiderfoot` is open.
+
+## Storage and cost (post-reorg)
+
+- Settings live in `t12.progress2`, now part of the `t12` defaults, so the
+  preset loader (`v63`) copies them on start and on `Load Config`. Without
+  the defaults entry they were silently dropped on every launch.
+- `ap.syncControls()` re-reads `cfg` into the widgets; it runs at start and
+  after `Load Config` through `ap.applyConfig()`.
+- `ItemPackages.GetCost` is called directly (plain Lua, takes stats) and
+  cached per item for 30 s. `GetBlenderRecipe` reads `t11.BlenderRecipes`
+  first. No `u60` calls per item any more.
+- Buff tile reading (`BuffTile.GetBuffTile`) still needs `u60` but is cached
+  for 15 s and shared by Collection and `Planters & Nectar -> Nectar Status`.
+- History stays local in `atlas1/progress_history.json`.

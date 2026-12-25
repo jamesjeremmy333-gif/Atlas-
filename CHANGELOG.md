@@ -5,6 +5,29 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Atlas 1.2 UI reorganization: 11 tabs instead of 14. `Goals` became
+  `Progress` and absorbed `Auto Progress` and `Session Info`; `RBC` is
+  `Robo Bear`, `Webhook` is `Integrations`, `Config` is `Settings`,
+  `Planters` is `Planters & Nectar`. The `Debug` tab is gone: Anti Lag
+  and the FPS cap moved to `Settings -> Performance`, Detected Features
+  to `Settings -> Experimental`, Debug toggles to `Settings -> Advanced`,
+  Boost Assist to `Farming`. Folders and tabs were renamed for clarity;
+  no saved key, handler or preset file changed. New read-only views:
+  `Home -> Next Step`, `Progress -> Collection`, `Planters & Nectar ->
+  Nectar Status`.
+- Fixed Auto Progress settings not surviving a restart: `t12.progress2`
+  is now part of the `t12` defaults and `v63` merges `progress2.custom`
+  by value. Added `ap.syncControls()` and `ap.applyConfig()` (called from
+  `Load Config`).
+- Performance and memory: Auto Progress no longer calls `u60` per item
+  (`GetCost` is plain Lua with a 30 s cache, recipes read
+  `t11.BlenderRecipes`, buff tiles are cached 15 s), rebuilds only while
+  a Progress folder is open, and `u60` now clears its `t9.list` entry.
+  The second CoreGui hook uses `scripts_hui` instead of clobbering
+  `scripts`. Docs: added docs/UI_LAYOUT.md, updated AUTO_PROGRESS_V2,
+  PROJECT_CONTEXT and index. Checks: bracket/block balance pass reported
+  0 problems; no in-game run.
+
 - Atlas 1.2 adds the Auto Progress tab after Toys: stage tracker, branch
   bars, next gear line, Spiderfoot graph (Spider, Goal, Tree, Timeline,
   Compact), details panel, local history and diagnostics. Settings cover
