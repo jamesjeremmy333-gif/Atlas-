@@ -28,7 +28,7 @@ Ideas and next steps are in [Recommendations](#recommendations).
 Atlas-/                     repository root (git, branch main)
 ├── loader.lua              Pinned loader. Fetches main.lua at commit fa1b38b,
 │                           checks sha256 when crypt exists.
-├── main.lua                64,337 lines, about 2.3 MB. Production script.
+├── main.lua                64,338 lines, about 2.3 MB. Production script.
 ├── atlas1.2.lua            73,791 lines, about 1.8 MB. Atlas 1.2 development script.
 ├── reference/
 │   ├── Atlas1.0.lua        2.5 MB. Read-only archive of Atlas 1.0.
@@ -93,7 +93,7 @@ loadstring and decoy, the blacklist kick with the second decoy, the
 `http://88.99.190.15` honey and graph relays, the `hivehub.lua` and
 `script.lua` loadstring calls. Line numbers below describe commit `c7fdc32`;
 search by text for anything after the removed blocks. File size is now
-64,337 lines.
+64,338 lines.
 
 Facts by line number:
 
@@ -434,7 +434,7 @@ Reliability. Facts:
 
 Maintainability. Facts:
 
-- File size: 64,337 and 73,791 lines in one file each.
+- File size: 64,338 and 73,791 lines in one file each.
 - Mixed styles: readable new code next to obfuscated names and decompiled
   boolean patterns.
 - No tests, no lint config, no CI. `CHANGELOG.md` lists changes without

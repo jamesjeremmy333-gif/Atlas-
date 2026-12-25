@@ -295,7 +295,7 @@ Commit `fa1b38b` (2026-12-25), follow-up commit pins the loader.
   from `chris12089.github.io`; config presets `configred.json` and
   `configblue.json` too.
 - Checks: bracket and block balance 0 problems in `atlas1.2.lua`
-  (73,791 lines), `main.lua` (64,337), `loader.lua`. Pattern sweep:
+  (73,791 lines), `main.lua` (64,338), `loader.lua`. Pattern sweep:
   no `Kick(`, `LPH_CRASH`, `t25`, `88.99.190.15`, `identifyexecutor`,
   `eviction`, `gethwid`, `Humanoid.Health = 0` in the two scripts. Not run
   in game.
