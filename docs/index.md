@@ -23,6 +23,8 @@ Read what you need. Keep facts current.
   reorganization, with the old-to-new map.
 - [Security audit](SECURITY_AUDIT.md) — static findings: hidden user id
   gate, tail block, network endpoints, destructive actions, remediation.
+- [Legit build](LEGIT_BUILD.md) — safe mode: removed speed/tween/physics
+  hacks, experimental and dashboard UI, config sanitizer, walk rewrites.
 
 Update the relevant page with each related change. Log the change in
 [CHANGELOG.md](../CHANGELOG.md).

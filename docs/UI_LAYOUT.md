@@ -93,13 +93,13 @@ Atlas
    Webhook
    Events (was Webhook Settings)
    Graphs (was Graph Settings)
-   Dashboard
+   (Dashboard removed in the legit build; see docs/LEGIT_BUILD.md)
 11. Settings (was Config; Debug tab removed)
    left:
-     Movement
+     Movement (Use Red Cannon, Use Jump Shortcuts only)
      Interface (was User Interface)
      Advanced (was Debug folder)
-     Experimental (was Detected Features)
+     (Experimental removed in the legit build)
    right:
      Performance (was Anti Lag + FPS cap from Progress Settings)
      Presets (was Settings folder)
@@ -125,6 +125,11 @@ Atlas
 
 ## Compatibility
 
+- Legit build removals (docs/LEGIT_BUILD.md): Movement speed controls, Tween
+  Speed, Movement dropdown, Settings -> Experimental, Combat -> Kill Method,
+  Face Planters -> Face Method, Auto Collect Hidden Stickers, Roll Double
+  Passive and Integrations -> Dashboard are gone. Their old preset keys are
+  ignored by `v63` because they no longer exist in the defaults.
 - No saved key was renamed or moved between tables. All `t12.*` keys,
   processors and widget callbacks stay the same.
 - `t12.progress2` was added to the `t12` defaults, so `v63` now loads it.

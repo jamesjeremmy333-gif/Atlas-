@@ -29,7 +29,7 @@ Atlas-/                     repository root (git, branch main)
 ├── loader.lua              Pinned loader. Fetches main.lua at commit fa1b38b,
 │                           checks sha256 when crypt exists.
 ├── main.lua                64,338 lines, about 2.3 MB. Production script.
-├── atlas1.2.lua            73,791 lines, about 1.8 MB. Atlas 1.2 development script.
+├── atlas1.2.lua            72,683 lines, about 1.8 MB. Atlas 1.2 development script.
 ├── reference/
 │   ├── Atlas1.0.lua        2.5 MB. Read-only archive of Atlas 1.0.
 │   ├── Atlas1.2.lua        1.7 MB. Read-only archive of Atlas 1.2.
@@ -48,6 +48,7 @@ Atlas-/                     repository root (git, branch main)
 │   ├── INTEGRATION_PLAN.md Line map, cross-links, checks, rollback.
 │   ├── UI_LAYOUT.md        Current tab/folder tree and old-to-new map.
 │   ├── SECURITY_AUDIT.md   Static audit, endpoints and remediation log.
+│   ├── LEGIT_BUILD.md      Safe mode: removed hacks, rewrites, sanitizer.
 │   └── PROJECT_CONTEXT.md  This file.
 ├── assets/goals-v1.png     Sheet of 42 item icons, 7 columns of 64 px tiles.
 ├── AGENTS.md               Repository rules.
@@ -141,21 +142,27 @@ Facts by line number:
 
 ### atlas1.2.lua map
 
-Note: the security cleanup (commit `fa1b38b`) removed about 900 lines and
-the Spiderfoot fix changed the graph layout. Line numbers below describe
-commit `c7fdc32`. Current anchors in the 73,791 line file: `t12` defaults
-655 (`schema = 2` at 656), `v63` 1311, `queueAtlas` 40218 (pinned commit
-`fa1b38b`), Auto Progress block 68826–70710, `renderRing` 70201,
-`renderSpider` 70226, `renderGoal` 70254, `ap.update` 70703, `u33` 73160,
-`u33(t8, true)` is the last line. Removed in this commit: `t25`, the
-`os.time()` kick, the `built` gate, the tail block (Eviction egg purchase,
+Note: line numbers in the facts below are historical (commit `c7fdc32`);
+the security cleanup (commit `fa1b38b`) removed about 900 lines and the
+legit build removed about 1,100 more. Current facts: `atlas1.2.lua` has
+72,683 lines; `t12.schema = 3`; `u33(t8, true)` is still the last line;
+navigate by symbol name (`v131` no longer exists; navigation is `v132` walk
+and `v133` wrapper). Removed earlier: `t25`, the `os.time()` kick, the
+`built` gate, the tail block (Eviction egg purchase,
 `ConstructHiveCellFromEgg` per cell, sticker and beequip discard, amulet
 auto-accept, item purchases, HWID and executor upload, hidden alerts and
 Leave menu, `ClientStatCache` hooks, avatar, bee and cell freeze),
 `ws://88.99.190.15:8080`, the `LocalFlames` loop trap, automatic
-`Humanoid.Health = 0` resets. New safety pieces: `schema` migration in
-`v63` 1385–1389, discard and beequip delete confirmations (around 68712
-and 70754).
+`Humanoid.Health = 0` resets.
+Legit build (see [LEGIT_BUILD.md](LEGIT_BUILD.md)): removed all WalkSpeed
+writes and speed toggles, Tween Speed, Movement dropdown, `v131` tween
+flight (AlignPosition/AlignOrientation), BodyGyro face mode, Crab Tween
+method, `t12.detected` with the Experimental folder (fast shower/coconut/
+combo tween, rare teleport/fast rare), rare-drop task, Hidden Stickers
+(`fireclickdetector`), `Options.Tween`/`Tween = true` requirements, the
+`Ask` rolldouble auto-confirm hook, Dashboard UI and gumtune log uploads;
+`v63` ignores removed preset keys; Discord webhook stays opt-in with a data
+note. Dashboard helpers remain as unreachable dead code.
 
 Facts by line number:
 
@@ -221,9 +228,10 @@ Facts by line number:
   stages, profiles, Spiderfoot graph, Collection, History in
   `atlas1/progress_history.json`, Progress Settings, Node Details,
   Progress Diagnostics. Handles: `t3.progress2`, `t3.tabs`, `ap.folders`.
-- 72648–73420: Settings tab tail: Advanced, Experimental, Performance
-  (Anti Lag + FPS cap via `ap.attachFps`); Boost Assist moves to Farming.
-  The Debug tab is removed.
+- 72648–73420 (historical): Settings tab tail: Advanced, Experimental,
+  Performance (Anti Lag + FPS cap via `ap.attachFps`); Boost Assist moves to
+  Farming. The Debug tab is removed. Experimental was later removed by the
+  legit build.
 - 73284–73330: icon variants from `local-data/3719762683.rbxl`.
 - 74626–74682: end-of-file upload/eviction block (hive, beequips, stickers,
   HWID, executor, account data, `ConstructHiveCellFromEgg` calls), then `wait(2)`.

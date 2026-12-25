@@ -5,6 +5,26 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Legit build (safe mode) in `atlas1.2.lua`; docs/LEGIT_BUILD.md added.
+  Removed: all WalkSpeed writes and speed toggles (Enable/Smart Walk Speed,
+  Walk/Max Walk Speed, Max Speed Outside Of Field, Combo/Coconut/Shower
+  smart speed), Tween Speed, Movement dropdown, `v131` tween flight
+  (AlignPosition/AlignOrientation, Physics state, collision loop), BodyGyro
+  face mode, Coconut Crab Kill Method = Tween, `t12.detected` and the
+  Settings -> Experimental folder (Fast Shower/Coconut/Combo Tween,
+  Teleport To Rares, Fast Tween Rares), rare-drop task and `rareMode`,
+  Hidden Stickers (`t11.HiddenStickers`, `t10.hiddenstickers`,
+  `fireclickdetector`), `Options.Tween`/`Tween = true` requirements,
+  `Ask` rolldouble auto-confirm hook, Integrations -> Dashboard UI,
+  `webhook.dashboard`/`webhook.key` defaults and gumtune log uploads.
+  Rewritten to standard walking: navigation `v133` (walk `v132` only),
+  Map Loot, Blender, Coconut Crab walk branch, shower/coconut/combococonut
+  movement, Moon Amulet guard; Stick Bug/Demon Mask no longer need Tween.
+  `t12.schema = 3`; `v63` ignores removed keys (no preset reset).
+  Kept: info/progress/Spiderfoot features, opt-in Discord webhook with a
+  clear data note. Remaining dashboard helpers are unreachable dead code.
+  Checks: Python bracket/block balance 0 problems (72,683 lines); sweep for
+  removed APIs/UI handles clean. No in-game run; no commit/push.
 - Security cleanup (audit P0-P3, commit `fa1b38b`). `atlas1.2.lua`:
   removed the `t25` user id table, the `os.time()` kick, the `built` gate
   and the whole block after `u33(t8, true)` (Eviction egg purchase,

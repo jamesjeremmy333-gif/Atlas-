@@ -172,7 +172,7 @@ do
 	local cFrameNew = CFrame_ and CFrame_.new
 	local t24, u108, u109, u110, u111, u112, u113, u114, u115, u116
 	local BuffTile, name_2, vector3, t26, v122, v123, v124, v125, u126
-	local handlers, t27, u129, u130, v131, v132, v133, u134, t28, t29
+	local handlers, t27, u129, u130, v132, v133, u134, t28, t29
 	local v137, u138, t30, u140, v141, v142, v143, u144
 
 	do
@@ -566,7 +566,6 @@ do
 					PlanterTypes = debug.getupvalue(require(ReplicatedStorage.PlanterTypes).GetTypes, 1),
 					MonsterTypes = debug.getupvalue(require(ReplicatedStorage.MonsterTypes).GetTypes, 1),
 					LvlToBond = debug.getupvalue(require(ReplicatedStorage.BeeStats).LvlToTotalBond, 1),
-					HiddenStickers = debug.getupvalue(require(ReplicatedStorage.Stickers.HiddenStickers).ClientInit, 1),
 					BeeMutationTypes = debug.getupvalue(require(ReplicatedStorage.BeeStats.BeeMutations).GetMutationTypes, 1),
 					BeeStatModsTypes = debug.getupvalue(require(ReplicatedStorage.BeeStats.BeeStatMods).GetTypes, 1),
 					BeequipTypes = debug.getupvalue(require(ReplicatedStorage.Beequips.BeequipTypes).GetTypes, 1),
@@ -653,7 +652,7 @@ do
 
 				t11.CanPurchase = canPurchase
 				t12 = {
-					schema = 2,
+					schema = 3,
 					goals = {equipment = "Petal Wand", recipe = "BlueExtract", amount = 1},
 					progress2 = {
 						profile = "Blue",
@@ -668,18 +667,8 @@ do
 						custom = {},
 					},
 					vars = {
-						movement = "Walk",
 						cannon = false,
 						jumpshortcuts = false,
-						tweenspeed = 6,
-						wsenabled = false,
-						walkspeed = 45,
-						smartws = false,
-						walkspeed2 = 90,
-						outsidefield = false,
-						smartcombo = true,
-						smartcoconut = true,
-						smartshower = true,
 						title = false,
 						background = false,
 						scale = false,
@@ -816,7 +805,6 @@ do
 						snailold = false,
 						moon = false,
 						star = false,
-						rolldouble = false
 					},
 					assist = {
 						enabled = false,
@@ -915,7 +903,6 @@ do
 						vialsdonate = false,
 						vialsmin = 5,
 						crab = false,
-						crabmethod = "Walk",
 						craboil = false,
 						mondo = false,
 						lootmondo = false,
@@ -925,15 +912,6 @@ do
 						ant = false,
 						antpass = false,
 						snail = false
-					},
-					detected = {
-						fastshower = false,
-						fastcoconut = false,
-						fastcombococonut = false,
-						tprare = false,
-						fastrare = false,
-						tweenrares = false,
-						rares = false
 					},
 					dispensers = {
 						blueberry = false,
@@ -957,7 +935,6 @@ do
 						refresh = false,
 						shiftlock = false,
 						direction = "South",
-						method = "BodyGyro"
 					},
 					hive = {
 						bee = false,
@@ -1279,7 +1256,6 @@ do
 						stickers2 = false,
 						printer = false,
 						printereggs = false,
-						hiddenstickers = false,
 						prog = false,
 						route = false,
 						condenser = false,
@@ -1303,8 +1279,6 @@ do
 						disconnectid = false,
 						graph = false,
 						graphurl = "",
-						dashboard = false,
-						key = ""
 					}
 				}
 				u62 = nil
@@ -1382,7 +1356,7 @@ do
 							end
 						end
 					end
-					if type(p44.schema) ~= "number" or p44.schema < 2 then
+					if type(p44.schema) ~= "number" or p44.schema < 3 then
 						t12.hive.buyeggs = false
 						t12.hive.buyrj = false
 						t12.hive.neonberry = false
@@ -2112,76 +2086,6 @@ do
 						end
 					end
 
-					v131 = function(p76, p77, p78, p79, atPlatform)
-						if not p79 and u108 then
-							local raycastParams = RaycastParams.new()
-
-							raycastParams.FilterDescendantsInstances = { workspace.Cave }
-							raycastParams.FilterType = Enum.RaycastFilterType.Include
-
-							local v399 = p77 - HumanoidRootPart.Position
-
-							if workspace:Raycast(HumanoidRootPart.Position, v399.unit * v399.magnitude, raycastParams) then
-								if not v131(p76, workspace.FlowerZones[u108 >= 25 and "Mountain Top Field" or "Spider Field"].Position + Vector3.new(0, u108 >= 25 and -30 or 60, 0), nil, true) then
-									return
-								end
-							end
-						end
-
-						-- A platform interaction needs the final four-stud offset even on ascent.
-						if not atPlatform and HumanoidRootPart.Position.Y < p77.Y then
-							p77 += Vector3.new(0, 6, 0)
-						end
-
-						local position = p77 + Vector3.new(0, 4, 0)
-						local maxVelocity = t12.vars.tweenspeed * 10
-						local v402 = (HumanoidRootPart.Position - position).magnitude / maxVelocity
-						local AlignPosition = instanceNew("AlignPosition")
-
-						AlignPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
-						AlignPosition.Attachment0 = HumanoidRootPart.RootAttachment
-						AlignPosition.Responsiveness = p78 and 10 or 20
-						AlignPosition.MaxForce = math.huge
-						AlignPosition.MaxVelocity = maxVelocity
-						AlignPosition.Position = position
-						AlignPosition.Parent = HumanoidRootPart
-
-						local AlignOrientation = instanceNew("AlignOrientation")
-
-						AlignOrientation.Attachment0 = HumanoidRootPart.RootAttachment
-						AlignOrientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
-						AlignOrientation.RigidityEnabled = true
-						AlignOrientation.CFrame = HumanoidRootPart.CFrame
-						AlignOrientation.Parent = HumanoidRootPart
-
-						local now2 = os.clock()
-
-						Humanoid:ChangeState(Enum.HumanoidStateType.Physics)
-						t10:Add("tween", RunService.PreSimulation:Connect(function()
-							for c, c in ipairs(Character:GetDescendants()) do
-								if c:IsA("BasePart") and c.CanCollide then
-									c.CanCollide = false
-								end
-							end
-						end))
-
-						while Humanoid.Health ~= 0 and (not p76 or not p76.cancelled) and os.clock() - now2 < v402 + 2 and os.clock() - now2 < 30 and (HumanoidRootPart.Position - position).magnitude > 4 do
-							RunService.Heartbeat:Wait()
-						end
-
-						if Humanoid.Health == 0 then
-							t10:Cancel("tween")
-
-							return
-						end
-
-						AlignPosition:Destroy()
-						AlignOrientation:Destroy()
-						t10:Cancel("tween")
-						Humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
-
-						return not (p76 and p76.cancelled)
-					end
 					v132 = function(p80, p81, p82, p83)
 						local now2 = os.clock()
 
@@ -2322,19 +2226,7 @@ do
 							return
 						end
 
-						local v432 = p85
-
-						if p89 and t12.vars.movement == "Tween" then
-							local Value4 = LocalPlayer.SpawnPos.Value
-
-							if Value4.LookVector:Dot((HumanoidRootPart.Position - Value4.Position).Unit) > 0 then
-								v432 += Vector3.new(0, 0, 8)
-							else
-								v432 += Vector3.new(0, 0, 6)
-							end
-						end
-
-						if t12.vars.movement == "Tween" and not v131(p84, v432) or t12.vars.movement == "Walk" and not v132(p84, p85, p86, p87) then
+						if not v132(p84, p85, p86, p87) then
 							return
 						end
 
@@ -38801,14 +38693,6 @@ do
 						end
 					end
 
-					if not (t12.vars.tweenspeed > 12) or _G.unlocktween == true then
-						if t12.vars.tweenspeed < 1 then
-							t12.vars.tweenspeed = 1
-						end
-					else
-						t12.vars.tweenspeed = 12
-					end
-
 					while not LocalPlayer:FindFirstChild("Honeycomb") do
 						if RunService.Heartbeat:Wait() and (not _G.hive or not v488(_G.hive)) then
 							local n16 = 6
@@ -39277,7 +39161,6 @@ do
 					treasureIds = {},
 					tokensmap = {},
 					field = {},
-					rare = {},
 					precise = {},
 					precisegroup = {},
 					collected = {},
@@ -39329,16 +39212,6 @@ do
 					viciousgifted = {}
 				}
 				t19 = {
-						tweenrares = {},
-						rareMode = function(icon, rainbow)
-							local settings = t12.detected
-							if settings.tprare and (t19.rares[icon] or rainbow and t19.rares.Sticker) then
-								return "tp"
-							end
-							if settings.fastrare and (t19.tweenrares[icon] or rainbow and t19.tweenrares.Sticker) then
-								return "tween"
-							end
-						end,
 					autofarm = {
 						["11804999942"] = true,
 						["2319083910"] = true,
@@ -40222,7 +40095,7 @@ do
 
 			do
 				t10:Add("disconnect", v13("GuiService").ErrorMessageChanged:Connect(function(p162)
-					if p162 ~= "DisconnectClientRequest" and not t2.disconnect and (t12.webhook.enabled and t12.webhook.disconnect and t12.webhook.url ~= "" or t12.webhook.dashboard and t12.webhook.key ~= "" and t2.dashboard) then
+					if p162 ~= "DisconnectClientRequest" and not t2.disconnect and (t12.webhook.enabled and t12.webhook.disconnect and t12.webhook.url ~= "") then
 						n1 += 1
 						t9:Add(n1, function()
 							if t12.webhook.enabled then
@@ -40242,23 +40115,6 @@ do
 								end
 							end
 
-							if t12.webhook.dashboard and t12.webhook.key ~= "" and t2.dashboard then
-								v49({
-									Headers = {
-										["Content-Type"] = "application/json",
-										["X-API-Key"] = t12.webhook.key
-									},
-									Method = "POST",
-									Url = "https://api.gumtune.net/logs/batch_new",
-									Body = HttpService:JSONEncode({
-										roblox_account_id = tostring(LocalPlayer.UserId),
-										logs = { {
-											log_level = "error",
-											content = "Kick message: " .. p162
-										} }
-									})
-								})
-							end
 						end)
 					end
 
@@ -40673,17 +40529,6 @@ do
 											return v786(p164, p165)
 										end
 									elseif p165.Radius == 13 and p165.Friendly and p165.Combo and autofarm.combococonuts then
-										if t12.detected.fastcombococonut and p165.Points < 30 then
-											delay(p165.Dur - 1.5, function()
-												if t1 and autofarm.combococonuts then
-													t1.tasks.combococonut = true
-
-													if t1.task2 and t1.priority.combococonut < t1.task2.priority then
-														t1.context.cancelled2 = true
-													end
-												end
-											end)
-										end
 
 										t18.combococonut[p165.Pos] = {
 											End = os.clock() + p165.Dur,
@@ -41019,15 +40864,7 @@ do
 								local s3
 								local s4
 
-								if t19.rareMode(v840, p184.Rainbow) then
-									s4 = "rare"
-									t18.rare[p184.ID] = {pos = Pos, icon = v840, rainbow = p184.Rainbow}
-									t1.tasks.rare = true
-
-									if t1.task1 and t1.priority.rare < t1.task1.priority then
-										t1.context.cancelled = true
-									end
-								elseif p184.Icon == "rbxassetid://1629547638" then
+								if p184.Icon == "rbxassetid://1629547638" then
 									v841.tokenlink[p184.ID] = Pos
 									s2 = "tokenlink"
 								elseif p184.Icon == "rbxassetid://1472135114" or p184.Icon == "rbxassetid://2028574353" then
@@ -41310,25 +41147,6 @@ do
 						t18.antfire = {}
 					end
 				end
-				t10.hiddenstickers = function(p197)
-					local Function2 = getconnections(Events.HiddenStickerEvent.OnClientEvent)[1].Function
-
-					if p197 and not isfunctionhooked(Function2) then
-						local v880
-
-						v880 = hookfunction(Function2, newcclosure(function(p198)
-							v880(p198)
-
-							if p198.CFrame and t12.toys.hiddenstickers then
-								t1:Cancel("hiddenstickers", true, t1.task1, "cancelled", true)
-							end
-						end))
-						t4[Function2] = true
-					elseif not (p197 or t12.antilag.hiddenstickers or not isfunctionhooked(Function2)) then
-						restorefunction(Function2)
-						t4[Function2] = nil
-					end
-				end
 				t10:Add("logs", v13("LogService").MessageOut:Connect(function(p199, p200)
 					if p200 == Enum.MessageType.MessageError then
 						if u37 and string.find(p199, "Luraph Script:", 1, true) then
@@ -41428,22 +41246,6 @@ do
 					end
 				end
 
-				do
-					local Ask = require(game.ReplicatedStorage.Gui.QuestionBox).Ask
-
-					if not isfunctionhooked(Ask) then
-						local v890
-
-						v890 = hookfunction(Ask, newcclosure(function(p206, p207)
-							if p206 == "Spend 500 billion honey to guarantee 2 passive abilities?" and u27 and t12.autofarm.enabled and t1.task1 and t1.task1.name == "amulet" then
-								return t12.amulet.rolldouble and true or false
-							end
-
-							return v890(p206, p207)
-						end))
-						t4[Ask] = true
-					end
-				end
 			end
 
 			t10:Add("robloxmenu", v13("GuiService").MenuOpened:Connect(function()
@@ -42495,33 +42297,13 @@ do
 									end
 								end
 
-								if face.method == "BodyGyro" then
-									local BodyGyro = u109
-
-									if not BodyGyro then
-										BodyGyro = instanceNew("BodyGyro")
-										u109 = BodyGyro
-										BodyGyro.D = 0
-										BodyGyro.P = 5000
-										BodyGyro.Parent = HumanoidRootPart
-									end
-
-									if Position2 then
-										BodyGyro.MaxTorque = Vector3.new(0, math.huge, 0)
-										BodyGyro.CFrame = cFrameNew(HumanoidRootPart.Position, Position2)
-									else
-										BodyGyro.MaxTorque = Vector3.new(0, 0, 0)
-									end
-								elseif Position2 then
+								if Position2 then
 									v171(true)
 
 									local CurrentCamera = workspace.CurrentCamera
 
 									CurrentCamera.CFrame = lookAt(CurrentCamera.CFrame.Position, Vector3.new(Position2.X, CurrentCamera.CFrame.Position.Y - 30, Position2.Z))
 								end
-							elseif u109 then
-								u109:Destroy()
-								u109 = nil
 							else
 								u31 = nil
 								v171(false)
@@ -44068,7 +43850,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					return "+", p256
 				end
 				u35.dashboard = function(p258)
-					if t12.webhook.key == "" or t2.disconnect then
+					if not t12.webhook.key or t12.webhook.key == "" or t2.disconnect then
 						return
 					end
 
@@ -47372,11 +47154,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					local RewardsPopUp = LocalPlayer.PlayerGui.ScreenGui.RewardsPopUp
 
 					local function v1834(p303)
-						if t12.vars.movement ~= "Tween" then
-							t5.ToggleSwitch(t8.toys.moonamulet, false)
-
-							return
-						end
 
 						if not t12.amulet.moon or not t12.amulet.moon.P1 then
 							u43("Auto Moon Amulet", "No amulet config set")
@@ -47441,7 +47218,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						t18.moonamuletnextwake = os.clock() + 300
 					end
 					local function v1838(p304)
-						if t12.vars.movement ~= "Tween" and not t12.vars.cannon then
+						if not t12.vars.cannon then
 							t5.ToggleSwitch(t8.toys.staramulet, false)
 
 							return
@@ -47579,161 +47356,11 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 				local v1856 = Position + Vector3.new(0, 0, -10)
 
-				if t12.combat.crabmethod == "Tween" then
-					local vector32 = Vector3.new(-258, 106, 483)
-					local Part = instanceNew("Part")
-
-					Part.Anchored = true
-					Part.CanCollide = true
-					Part.Transparency = 1
-					Part.Size = vector3 + Vector3.new(10, 1, 10)
-					Part.Position = vector32
-					Part.Parent = workspace
-
-					if (HumanoidRootPart.Position - vector32).magnitude > 50 and v67(HumanoidRootPart.Position) ~= "Coconut Field" then
-						if (HumanoidRootPart.Position - t27.GummyBearShop).magnitude < 500 and not u110(p308) then
-							Part:Destroy()
-
-							return true
-						end
-
-						local vector33 = Vector3.new(-450, 123, 483)
-
-						if not v131(p308, vector33) then
-							Part:Destroy()
-
-							return true
-						end
-
-						local now2 = os.clock()
-
-						while HumanoidRootPart.AssemblyLinearVelocity.magnitude > 0.1 and os.clock() - now2 < 2 do
-							RunService.Heartbeat:Wait()
-						end
-
-						if (HumanoidRootPart.Position - vector33).magnitude > 9 then
-							Part:Destroy()
-
-							return true
-						end
-
-						while not p308.cancelled do
-							if os.clock() - now2 < 8 then
-								RunService.Heartbeat:Wait()
-
-								continue
-							end
-
-							break
-						end
-
-						if p308.cancelled then
-							Part:Destroy()
-
-							return true
-						end
-					end
-
-					if (HumanoidRootPart.Position - vector32).magnitude > 9 then
-						if not v131(p308, vector32) then
-							Part:Destroy()
-
-							return true
-						end
-
-						local now2 = os.clock()
-
-						while HumanoidRootPart.AssemblyLinearVelocity.magnitude > 0.1 and os.clock() - now2 < 2 do
-							RunService.Heartbeat:Wait()
-						end
-
-						if (HumanoidRootPart.Position - vector32).magnitude > 9 then
-							Part:Destroy()
-
-							return true
-						end
-					end
-
-					local v1862 = u144(p308, "cococrab")
-					local combat = t12.combat
-
-					if not v1862 then
-						if not p308.cancelled then
-							u1849 = os.clock() + 30
-						end
-
-						Part:Destroy()
-
-						return true
-					end
-
-					local t128 = {
-						origin = vector32,
-						range = 30,
-						loot = true,
-						ignoreprio = true,
-						ignoreflower = true,
-						ignorefield = true,
-						ignoremask = true,
-						ignoremats = true,
-						ignorestatus = true
-					}
-
-					while v1862.Parent do
-						if not RunService.Heartbeat:Wait() then
-							break
-						end
-
-						if p308.cancelled or math.abs(HumanoidRootPart.Position.Y - vector32.Y) > 10 and not v131(p308, vector32) then
-							Part:Destroy()
-
-							return true
-						end
-
-						local coconutCrab = combat.stingers and combat.stingers2 and combat.stingers2["Coconut Crab"]
-
-						if coconutCrab or combat.craboil then
-							u140({
-								Skip = true,
-								Stingers = coconutCrab,
-								Oil = combat.craboil
-							})
-						end
-
-						v143("crab", t128)
-					end
-
-					Part:Destroy()
-
-					local v1866
-
-					for i_ = 1, 5 do
-						if v67(HumanoidRootPart.Position) == "Coconut Field" then
-							v1866 = true
-
-							break
-						end
-
-						if not v131(p308, vector32) then
-							return true
-						end
-
-						if v67(HumanoidRootPart.Position) == "Coconut Field" then
-							v1866 = true
-
-							break
-						end
-					end
-
-					if not v1866 then
-						return true
-					end
-				else
 					if (HumanoidRootPart.Position - t27.GummyBearShop).magnitude < 500 and not u110(p308) then
 						return true
 					end
 
-					if v67(HumanoidRootPart.Position) ~= "Coconut Field" and (t12.vars.movement == "Tween" and not v131(p308, v1856) or t12.vars.movement == "Walk" and not v132(p308, v1856, "Coconut Field") or v67(HumanoidRootPart.Position) ~= "Coconut Field") then
+					if v67(HumanoidRootPart.Position) ~= "Coconut Field" and (v132(p308, v1856, "Coconut Field") or v67(HumanoidRootPart.Position) ~= "Coconut Field") then
 						return true
 					end
 
@@ -47809,7 +47436,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						t129.avoid = avoid
 						v143("crab", t129)
 					end
-				end
 
 				if p308.cancelled then
 					return true
@@ -47916,7 +47542,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local vector32 = Vector3.new(403, 7, -37)
 				local Part
 
-				if t12.vars.movement == "Walk" then
 					Part = instanceNew("Part")
 					Part.Anchored = true
 					Part.CanCollide = true
@@ -47925,7 +47550,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					Part.Orientation = Vector3.new(135, 0, 0)
 					Part.Size = Vector3.new(10, 1, 30)
 					Part.Parent = workspace
-				end
 
 				if not v133(p310, vector32, "Tunnel Bear") then
 					if Part then
@@ -48503,70 +48127,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 		end
 
-		t1:Add("rare", function(p314)
-			if (HumanoidRootPart.Position - t27.GummyBearShop).magnitude < 500 then
-				return
-			end
-
-			local target, targetId, mode
-			local best = math.huge
-			local root = HumanoidRootPart
-			for id, drop in pairs(t18.rare) do
-				if p314.cancelled then
-					return true
-				end
-				local current = t19.rareMode(drop.icon, drop.rainbow)
-				if not current then
-					t18.rare[id] = nil
-					continue
-				end
-				local delta = drop.pos - root.Position
-				local distance = delta.X * delta.X + delta.Z * delta.Z
-				if distance < best then
-					best, target, targetId, mode = distance, drop, id, current
-				end
-			end
-
-			if not target then
-				t1.tasks.rare = nil
-				return
-			end
-
-			local function active()
-				return not p314.cancelled and root == HumanoidRootPart and root.Parent
-					and t18.rare[targetId] == target and t19.rareMode(target.icon, target.rainbow) == mode
-			end
-
-			local goal = target.pos + Vector3.new(0, 2, 0)
-			if mode == "tween" then
-				local duration = (goal - root.Position).Magnitude / 800
-				local tween = TweenService:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
-					CFrame = cFrameNew(goal)
-				})
-				tween:Play()
-				while tween.PlaybackState == Enum.PlaybackState.Playing do
-					if not active() then
-						tween:Cancel()
-						return true
-					end
-					RunService.Heartbeat:Wait()
-				end
-				if tween.PlaybackState ~= Enum.PlaybackState.Completed then
-					return true
-				end
-			else
-				root.AssemblyLinearVelocity = Vector3.zero
-				root.AssemblyAngularVelocity = Vector3.zero
-				root.CFrame = cFrameNew(goal)
-			end
-
-			local start = os.clock()
-			while active() and os.clock() - start < 1 do
-				RunService.Heartbeat:Wait()
-			end
-
-			return true
-		end, nil, "rare")
 
 		local t133 = {
 			["Field Booster"] = {
@@ -48726,14 +48286,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						local v1986
 
 						for k, v in pairs(t136) do
-							if t12.vars.movement == "Tween" then
-								local magnitude = (HumanoidRootPart.Position - v).magnitude
-
-								if not v1986 or magnitude < v1986 then
-									v1985 = k
-									v1986 = magnitude
-								end
-							else
 								local v1990 = u130(p322, HumanoidRootPart.Position, v, t12.vars.cannon)
 
 								if v1990 then
@@ -48749,7 +48301,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 										v1986 = n49
 									end
 								end
-							end
 						end
 
 						if v1985 then
@@ -48994,7 +48545,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								return true
 							end
 
-							if v67(HumanoidRootPart.Position) ~= field and (t12.vars.movement == "Tween" and not v131(p322, Position) or t12.vars.movement == "Walk" and not v132(p322, Position, field) or v67(HumanoidRootPart.Position) ~= field) then
+							if v67(HumanoidRootPart.Position) ~= field and (v132(p322, Position, field) or v67(HumanoidRootPart.Position) ~= field) then
 								return true
 							end
 						else
@@ -49650,7 +49201,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						return true
 					end
 
-					if t12.vars.movement == "Tween" and not v131(p336, Position) or t12.vars.movement == "Walk" and not v132(p336, Position, t12.autofarm.field1) or v67(HumanoidRootPart.Position) ~= t12.autofarm.field1 then
+					if v132(p336, Position, t12.autofarm.field1) or v67(HumanoidRootPart.Position) ~= t12.autofarm.field1 then
 						return true
 					end
 				end
@@ -50105,7 +49656,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				return true
 			end
 
-			if not u111(p339, true, Value2.Phase.Value ~= "Idle") and v67(HumanoidRootPart.Position) ~= p341.Field and (t12.vars.movement == "Tween" and not v131(p339, p341.Position - Vector3.new(0, 4, 0)) or t12.vars.movement == "Walk" and not v132(p339, p341.Position, p341.Field) or v67(HumanoidRootPart.Position) ~= p341.Field) then
+			if not u111(p339, true, Value2.Phase.Value ~= "Idle") and v67(HumanoidRootPart.Position) ~= p341.Field and (v132(p339, p341.Position, p341.Field) or v67(HumanoidRootPart.Position) ~= p341.Field) then
 				return true
 			end
 
@@ -50384,9 +49935,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						local v2221
 						local Position2 = v.Position
 
-						if t12.vars.movement == "Tween" then
-							magnitude = (p345 - Position2).magnitude
-						elseif p348 then
+						if p348 then
 							magnitude = p347[p348][name_]
 						else
 							v2221 = u130(p344, p345, Position2, t12.vars.cannon)
@@ -50421,7 +49970,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					local Both
 					local v2229
 
-					if t12.vars.movement == "Walk" then
 						if t12.vars.cannon and t12.vars.jumpshortcuts then
 							Both = t29.Both
 						elseif t12.vars.cannon then
@@ -50431,7 +49979,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						else
 							Both = t29.Default
 						end
-					end
 
 					while next(p350) do
 						if p349.cancelled then
@@ -50522,7 +50069,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								return true
 							end
 
-							if v67(HumanoidRootPart.Position) ~= Field and (t12.vars.movement == "Tween" and not v131(p353, Position2) or t12.vars.movement == "Walk" and not v132(p353, Position2, Field) or v67(HumanoidRootPart.Position) ~= Field) then
+							if v67(HumanoidRootPart.Position) ~= Field and (v132(p353, Position2, Field) or v67(HumanoidRootPart.Position) ~= Field) then
 								return true
 							end
 						end
@@ -52209,7 +51756,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 				if p388 == "LavaShop" then
-					return t12.vars.movement == "Tween"
+					return false
 				end
 
 				if p388 == "CoconutShop" then
@@ -52944,56 +52491,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end, nil, "progression", { "passive" })
 			end
 
-			t1:Add("hiddenstickers", function(p398)
-				if t12.vars.movement ~= "Tween" then
-					t5.ToggleSwitch(t8.toys.hiddenstickers, false)
-
-					return
-				end
-
-				local v2708
-				local v2709
-
-				for _, hiddenSticker in ipairs(t11.HiddenStickers) do
-					if p398.cancelled then
-						return true
-					end
-
-					if hiddenSticker.Type ~= "Seeker" or Character:FindFirstChild("Seeker Sticker") then
-						local Position2 = hiddenSticker.Part.Position
-						local v2713 = Position2.X - HumanoidRootPart.Position.X
-						local v2714 = Position2.Z - HumanoidRootPart.Position.Z
-						local v2715 = v2713 * v2713 + v2714 * v2714
-
-						if not v2708 or v2715 < v2709 then
-							v2708 = hiddenSticker
-							v2709 = v2715
-						end
-					end
-				end
-
-				if not v2708 then
-					if not found then
-						t1.tasks.hiddenstickers = nil
-					end
-
-					return
-				end
-
-				t6.log("Found hidden sticker:", v2708.Type)
-
-				if v133(p398, v2708.Part.Position) then
-					local now2 = os.clock()
-
-					u60(fireclickdetector, v2708.Part.ClickDetector, (HumanoidRootPart.Position - v2708.Part.Position).magnitude)
-
-					while not p398.cancelled and v2708.Part.Parent and os.clock() - now2 < 1 do
-						RunService.Heartbeat:Wait()
-					end
-				end
-
-				return true
-			end, nil, "hiddenstickers")
 
 			local t173 = {
 				MushroomBush = "Mushroom Field",
@@ -53077,7 +52574,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								})
 
 								for _, v2 in v2729, v2730, v2731 do
-									if t174[v2] <= u108 and (v2 ~= "Winter Memory Match" or Value3) and (v2 ~= "Night Memory Match" or (Lighting.ClockTime >= 19 or Lighting.ClockTime <= 5) and (t12.vars.movement == "Tween" or Humanoid.WalkSpeed <= 50)) then
+									if t174[v2] <= u108 and (v2 ~= "Winter Memory Match" or Value3) and (v2 ~= "Night Memory Match" or (Lighting.ClockTime >= 19 or Lighting.ClockTime <= 5) and (Humanoid.WalkSpeed <= 50)) then
 										local v2734 = workspace.Toys[v2]
 										local v2735, v2736 = u60(ButtonText, LocalPlayer, v2734)
 
@@ -53416,7 +52913,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						end
 
 						local now2 = os.clock()
-						local v2773 = t12.vars.tweenspeed > 20 and 6 or t12.vars.tweenspeed > 10 and 4 or 2
+						local v2773 = 2
 
 						while not p405.cancelled and os.clock() - now2 < v2773 do
 							RunService.Heartbeat:Wait()
@@ -53511,11 +53008,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						end
 					end
 
-					if p406 == "Night Memory Match" and Lighting.ClockTime < 19 and Lighting.ClockTime > 5 and t12.vars.movement ~= "Tween" and Humanoid.WalkSpeed > 50 then
-						return false
-					end
 
-					if (p406 == "Mythic Meteor Shower" or p406 == "Free Royal Jelly Dispenser" or p406 == "Gummy Beacon") and t12.vars.movement ~= "Tween" and not t12.vars.cannon then
+					if (p406 == "Mythic Meteor Shower" or p406 == "Free Royal Jelly Dispenser" or p406 == "Gummy Beacon") and not t12.vars.cannon then
 						return false
 					end
 
@@ -53569,9 +53063,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local magnitude
 				local v2793
 
-				if t12.vars.movement == "Tween" then
-					magnitude = (p409 - Position2).magnitude
-				elseif p412 then
+				if p412 then
 					magnitude = p411[p412][k]
 				else
 					v2793 = u130(p408, p409, Position2, t12.vars.cannon)
@@ -53607,7 +53099,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local Both
 				local s11
 
-				if t12.vars.movement == "Walk" then
 					if t12.vars.cannon and t12.vars.jumpshortcuts then
 						Both = t28.Both
 					elseif t12.vars.cannon then
@@ -53617,7 +53108,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					else
 						Both = t28.Default
 					end
-				end
 
 				if p414["Night Memory Match"] then
 					local Position3 = workspace.Toys["Night Memory Match"].Platform.Position
@@ -54282,7 +53772,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				for attempt = 1, 2 do
 					if ctx.cancelled or not t12.toys.maploot or not t12.toys.enabled then return true end
 					if nearest.Parent ~= folder or nearest.Transparency >= 0.7 then break end
-					local arrived = v131(ctx, nearest.Position)
+					local arrived = v133(ctx, nearest.Position, "Map Loot")
 					if ctx.cancelled or Humanoid.Health <= 0 then return true end
 					if arrived then
 						local deadline = os.clock() + 2
@@ -54428,7 +53918,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				if not active() then return end
 				if (platform.Position - HumanoidRootPart.Position).Magnitude > 7 then
 					blender.note = "Going to Blender"
-					if not v131(ctx, platform.Position, nil, nil, true) then blender.note = "Travel interrupted" return true end
+					if not v133(ctx, platform.Position, "Blender") then blender.note = "Travel interrupted" return true end
 					local deadline = os.clock() + 2
 					repeat task.wait(0.1) until not active() or os.clock() >= deadline
 						or (platform.Position - HumanoidRootPart.Position).Magnitude <= 7
@@ -55632,7 +55122,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				return true
 			end
 
-			if v67(HumanoidRootPart.Position) ~= "Stump Field" and (t12.vars.movement == "Tween" and not v131(p440, Position) or t12.vars.movement == "Walk" and not v132(p440, Position, "Stump Field") or v67(HumanoidRootPart.Position) ~= "Stump Field") then
+			if v67(HumanoidRootPart.Position) ~= "Stump Field" and (v132(p440, Position, "Stump Field") or v67(HumanoidRootPart.Position) ~= "Stump Field") then
 				return true
 			end
 
@@ -56591,7 +56081,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 	t1:Add("mask", function(p454)
 		local defaultmask = t12.convert.defaultmask
 
-		if (defaultmask ~= "Demon Mask" or t12.vars.movement == "Tween") and (defaultmask ~= "Diamond Mask" or t12.vars.movement == "Tween" or Character:FindFirstChild("Glider")) and not Character:FindFirstChild(defaultmask) and v141(p454, defaultmask) then
+		if (defaultmask ~= "Demon Mask") and (defaultmask ~= "Diamond Mask" or Character:FindFirstChild("Glider")) and not Character:FindFirstChild(defaultmask) and v141(p454, defaultmask) then
 			return true
 		end
 	end, true, "mask", {
@@ -56647,14 +56137,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			v3102 += Vector3.new(0, 0, -10)
 		end
 
-		if t12.vars.movement == "Tween" and not v131(p455, v3102) then
+		if not v132(p455, v3102, u65) then
 			return true
-		end
-
-		if t12.vars.movement == "Walk" then
-			if not v132(p455, v3102, u65) then
-				return true
-			end
 		end
 
 		local Position3 = HumanoidRootPart.Position
@@ -56900,33 +56384,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		local v3136
 		local v3137
 
-		if t12.detected.fastcombococonut then
-			for k, v in pairs(combococonut) do
-				if p460.cancelled or p460.cancelled2 then
-					return true
-				end
-
-				v3136 = true
-
-				if not v.Field then
-					v.Field = v67(k)
-
-					if not v.Field then
-						combococonut[k] = nil
-
-						continue
-					end
-				end
-
-				if v.Field ~= u65 or not (v.Points >= 30) and not (v.End - os.clock() <= 1.5) or p460.avoid and v122(k, p460.avoid) then
-					continue
-				end
-
-				v3137 = k
-
-				break
-			end
-		else
 			for k, v in pairs(combococonut) do
 				if p460.cancelled or p460.cancelled2 then
 					return true
@@ -56948,7 +56405,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					local v3142 = k.X - HumanoidRootPart.Position.X
 					local v3143 = k.Z - HumanoidRootPart.Position.Z
 					local v3144 = v3142 * v3142 + v3143 * v3143
-					local walkspeed2 = t12.vars.wsenabled and t12.vars.smartws and t12.vars.smartcombo and t12.vars.walkspeed2 or Humanoid.WalkSpeed
+					local walkspeed2 = Humanoid.WalkSpeed
 
 					if v.End - (os.clock() + v3144 / (walkspeed2 * walkspeed2)) > 1 then
 						continue
@@ -56963,7 +56420,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 				break
 			end
-		end
 
 		if not v3137 then
 			if not v3136 then
@@ -56973,22 +56429,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			return
 		end
 
-		if t12.detected.fastcombococonut then
-			t1.task2.priority = t1.priority.preciseavoid
-
-			local v3146 = v3137.X - HumanoidRootPart.Position.X
-			local v3147 = v3137.Z - HumanoidRootPart.Position.Z
-			local v3148 = v3146 * v3146 + v3147 * v3147
-
-			if v3148 > 64 then
-				local tween = TweenService:Create(HumanoidRootPart, TweenInfo.new(math.sqrt(v3148) / 800, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {
-					CFrame = cFrameNew(v3137)
-				})
-
-				tween:Play()
-				tween.Completed:Wait()
-			end
-		else
 			local now2 = os.clock()
 			local Position2 = HumanoidRootPart.Position
 			local n74 = 0
@@ -57010,9 +56450,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					break
 				end
 
-				if t12.vars.wsenabled and t12.vars.smartws and t12.vars.smartcombo and Humanoid.WalkSpeed < t12.vars.walkspeed2 then
-					Humanoid.WalkSpeed = t12.vars.walkspeed2
-				end
 
 				Humanoid:Move(Vector3.new(v3154, 0, v3155).Unit, false)
 
@@ -57039,7 +56476,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			if exitTo ~= 2 then
 				return true
 			end
-		end
 
 		if p461 then
 			while not (p460.cancelled or p460.cancelled2 or not combococonut[v3137]) do
@@ -57529,41 +56965,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		local v3266
 		local Start
 
-		if t12.detected.fastshower then
-			for k, v in pairs(shower) do
-				if p471.cancelled or p471.cancelled2 then
-					return true
-				end
-
-				v3264 = true
-
-				if not v.Field then
-					v.Field = v67(k)
-
-					if not v.Field then
-						shower[k] = nil
-
-						continue
-					end
-				end
-
-				if v.Field == u65 and not (v.End - os.clock() > 1) and (not v3265 or not (Start <= v.Start)) then
-					if p471.xflame and p471.range then
-						local v3270 = k.X - p471.origin.X
-						local v3271 = k.Z - p471.origin.Z
-
-						if p471.range * p471.range < v3270 * v3270 + v3271 * v3271 then
-							continue
-						end
-					end
-
-					if not p471.avoid or not v122(k, p471.avoid) then
-						v3265 = k
-						Start = v.Start
-					end
-				end
-			end
-		else
 			for k, v in pairs(shower) do
 				if p471.cancelled then
 					return true
@@ -57590,7 +56991,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					local v3275 = k.Z - HumanoidRootPart.Position.Z
 					local v3276 = v3274 * v3274 + v3275 * v3275
 					local Start2 = v.Start
-					local walkspeed2 = t12.vars.wsenabled and t12.vars.smartws and t12.vars.smartshower and t12.vars.walkspeed2 or Humanoid.WalkSpeed
+					local walkspeed2 = Humanoid.WalkSpeed
 					local v3279 = v3276 / (walkspeed2 * walkspeed2)
 					local v3280 = os.clock() + v3279
 
@@ -57615,7 +57016,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 			end
-		end
 
 		if not v3265 then
 			if not v3264 then
@@ -57627,20 +57027,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 		t1.task2.priority = t1.priority.preciseavoid
 
-		if t12.detected.fastshower then
-			local v3284 = v3265.X - HumanoidRootPart.Position.X
-			local v3285 = v3265.Z - HumanoidRootPart.Position.Z
-			local v3286 = v3284 * v3284 + v3285 * v3285
-
-			if v3286 > 25 then
-				local tween = TweenService:Create(HumanoidRootPart, TweenInfo.new(math.sqrt(v3286) / 800, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {
-					CFrame = cFrameNew(v3265)
-				})
-
-				tween:Play()
-				tween.Completed:Wait()
-			end
-		else
 			local now2 = os.clock()
 			local Position2 = HumanoidRootPart.Position
 			local n81 = 0
@@ -57662,9 +57048,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					break
 				end
 
-				if t12.vars.wsenabled and t12.vars.smartws and t12.vars.smartshower and Humanoid.WalkSpeed < t12.vars.walkspeed2 then
-					Humanoid.WalkSpeed = t12.vars.walkspeed2
-				end
 
 				Humanoid:Move(Vector3.new(v3292, 0, v3293).Unit, false)
 
@@ -57691,7 +57074,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			if exitTo ~= 2 then
 				return true
 			end
-		end
 
 		if p472 then
 			while not p471.cancelled do
@@ -58492,41 +57874,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			local v3441
 			local Start
 
-			if t12.detected.fastcoconut then
-				for k, v in pairs(coconut) do
-					if p478.cancelled or p478.cancelled2 then
-						return true
-					end
-
-					v3439 = true
-
-					if not v.Field then
-						v.Field = v67(k)
-
-						if not v.Field then
-							coconut[k] = nil
-
-							continue
-						end
-					end
-
-					if v.Field == u65 and not (v.End - os.clock() > 1) and (not v3440 or not (Start <= v.Start)) then
-						if p478.xflame and p478.range then
-							local v3445 = k.X - p478.origin.X
-							local v3446 = k.Z - p478.origin.Z
-
-							if p478.range * p478.range < v3445 * v3445 + v3446 * v3446 then
-								continue
-							end
-						end
-
-						if not p478.avoid or not v122(k, p478.avoid) then
-							v3440 = k
-							Start = v.Start
-						end
-					end
-				end
-			else
 				for k, v in pairs(coconut) do
 					if p478.cancelled or p478.cancelled2 then
 						return true
@@ -58549,7 +57896,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						local v3450 = k.Z - HumanoidRootPart.Position.Z
 						local v3451 = v3449 * v3449 + v3450 * v3450
 						local Start2 = v.Start
-						local walkspeed2 = t12.vars.wsenabled and t12.vars.smartws and t12.vars.smartcoconut and t12.vars.walkspeed2 or Humanoid.WalkSpeed
+						local walkspeed2 = Humanoid.WalkSpeed
 						local v3454 = v3451 / (walkspeed2 * walkspeed2)
 						local v3455 = os.clock() + v3454
 
@@ -58574,7 +57921,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						end
 					end
 				end
-			end
 
 			if not v3440 then
 				if not v3439 then
@@ -58584,24 +57930,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				return
 			end
 
-			if v3437 or t12.detected.fastcoconut then
+			if v3437 then
 				t1.task2.priority = t1.priority.preciseavoid
 			end
 
-			if t12.detected.fastcoconut then
-				local v3459 = v3440.X - HumanoidRootPart.Position.X
-				local v3460 = v3440.Z - HumanoidRootPart.Position.Z
-				local v3461 = v3459 * v3459 + v3460 * v3460
-
-				if v3461 > 64 then
-					local tween = TweenService:Create(HumanoidRootPart, TweenInfo.new(math.sqrt(v3461) / 800, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {
-						CFrame = cFrameNew(v3440)
-					})
-
-					tween:Play()
-					tween.Completed:Wait()
-				end
-			else
 				local now2 = os.clock()
 				local Position2 = HumanoidRootPart.Position
 				local n89 = 0
@@ -58623,9 +57955,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						break
 					end
 
-					if t12.vars.wsenabled and t12.vars.smartws and t12.vars.smartcoconut and Humanoid.WalkSpeed < t12.vars.walkspeed2 then
-						Humanoid.WalkSpeed = t12.vars.walkspeed2
-					end
 
 					Humanoid:Move(Vector3.new(v3467, 0, v3468).Unit, false)
 
@@ -58659,7 +57988,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				if exitTo ~= 2 then
 					return true
 				end
-			end
 
 			while not (p478.cancelled or p478.cancelled2 or not coconut[v3440]) do
 				RunService.Heartbeat:Wait()
@@ -59846,7 +59174,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				ScreenGui.Destroying:Connect(function()
 					u27 = nil
 					t1.context.cancelled = true
-					u80(false)
 					u79(false)
 
 					local now2 = os.clock()
@@ -60760,53 +60087,6 @@ do
 				clone.Size = UDim2.fromOffset(clone.TextBounds.X, 15)
 				table.insert(t206, clone)
 
-				if not t2.disconnect and t12.webhook.dashboard and t12.webhook.key ~= "" and t2.dashboard then
-					local insert = table.insert
-					local v3880 = t207
-					local t209 = {}
-					local v3882 = DateTime.now()
-
-					do
-						local values = table.pack(v, p503, v3882:ToIsoDate())
-
-						table.move(values, 1, values.n, 1, t209)
-					end
-
-					insert(v3880, t209)
-
-					if not now2 or os.clock() - now2 >= 40 then
-						local v3884 = table.clone(t207)
-
-						table.clear(t207)
-						now2 = os.clock()
-
-						local t210 = {}
-
-						for _, v2 in ipairs(v3884) do
-							table.insert(t210, {
-								timestamp = v2[3],
-								log_level = v2[2] == "Warn" and "warning" or v2[2] == "Error" and "error" or "info",
-								content = v2[1]
-							})
-						end
-
-						n1 += 1
-						t9:Add(n1, function()
-							v49({
-								Method = "POST",
-								Url = "https://api.gumtune.net/logs/batch_new",
-								Headers = {
-									["Content-Type"] = "application/json",
-									["X-API-Key"] = t12.webhook.key
-								},
-								Body = HttpService:JSONEncode({
-									roblox_account_id = tostring(LocalPlayer.UserId),
-									logs = t210
-								})
-							}, "Failed to send logs to dashboard:")
-						end)
-					end
-				end
 
 				if #t206 > 30 then
 					local v3888 = table.remove(t206, 1)
@@ -61374,13 +60654,10 @@ do
 			local Value1 = p535.Value1
 
 			if not p535.Toggled and Options then
-				if Options.Tween and t12.vars.movement == "Walk" then
-					u43(p535.Text, "Tween must be enabled in config tab")
-					v3951 = true
-				elseif Options.FaceFires and not t12.face.fires then
+				if Options.FaceFires and not t12.face.fires then
 					u43(p535.Text, "Face fires must be enabled")
 					v3951 = true
-				elseif Options.Cannon and t12.vars.movement == "Walk" and not t12.vars.cannon then
+				elseif Options.Cannon and not t12.vars.cannon then
 					u43(p535.Text, "You must enable the red cannon")
 					v3951 = true
 				elseif Options.Bee and (not t12.hive.bee or not next(t12.hive.bee)) then
@@ -66478,10 +65755,6 @@ do
 		Icon = "rbxassetid://10709812485"
 	})
 	farming.shiftlock = v3818("Farm With Shift Lock", faceSettings, nil, face, "shiftlock")
-	farming.method = v3820("Face Method", faceSettings, {
-		"Shift Lock",
-		"BodyGyro"
-	}, nil, nil, face, "method")
 	farming.direction = v3820("Shift Lock Direction", faceSettings, {
 		"North",
 		"East",
@@ -67034,7 +66307,6 @@ do
 			Tooltip = "Equips your Coconut Canister before combat. The shield triggers on damage when ready."
 		})
 		combat.demonmask = v3818("Auto Demon Mask", Combat2, t3.mask, combat2, "demonmask", {
-			Tween = true,
 			Tooltip = "Default mask is located in\nconvert settings"
 		})
 		combat.dmwhitelist = v3820("Demon Mask Whitelist", Combat2, t293, nil, nil, combat2, "dmwhitelist", {
@@ -67209,10 +66481,6 @@ do
 		local coconutCrab = v3816("Coconut Crab", Combat)
 
 		combat.crab = v3818("Auto Kill Coconut Crab", coconutCrab, t3.crab, combat2, "crab")
-		combat.crabmethod = v3820("Kill Method", coconutCrab, {
-			"Walk",
-			"Tween"
-		}, nil, nil, combat2, "crabmethod")
 		combat.craboil = v3818("Auto Oil", coconutCrab, nil, combat2, "craboil")
 
 		local mondoChick = v3816("Mondo Chick", Combat)
@@ -67364,7 +66632,6 @@ do
 			quests.beebear = v3818("Auto Bee Bear", mainQuestToggles, v4606, autoquest, "beebear")
 			quests.gummybear = v3818("Auto Gummy Bear", mainQuestToggles, v4606, autoquest, "gummybear")
 			quests.stickbug = v3818("Auto Stick Bug", mainQuestToggles, v4606, autoquest, "stickbug", {
-				Tween = true
 			})
 		end
 
@@ -68748,18 +68015,6 @@ do
 		end
 	end, toys2, "printereggs", {
 		Multiple = true
-	})
-	toys.hiddenstickers = v3818("Auto Collect Hidden Stickers", Stickers, function(p745)
-		if p745 and (not now2 or os.clock() - now2 > 4) then
-			now2 = os.clock()
-			t5.ToggleSwitch(toys.hiddenstickers, false, true)
-			u43("Hidden Stickers", "This cannot detect how many bees are\nneeded for the zones that stickers are in")
-		else
-			t10.hiddenstickers(p745)
-			t1:Cancel("hiddenstickers", p745, t1.task1, "cancelled", true)
-		end
-	end, toys2, "hiddenstickers", {
-		Tween = true
 	})
 end
 
@@ -71165,7 +70420,6 @@ do
 	local autoMoonAmulet = v3816("Auto Moon Amulet", Toys, v4663)
 
 	toys.moonamulet = v3818("Auto Moon Amulet", autoMoonAmulet, v4812, amulet, "moonenabled", {
-		Tween = true,
 		Tooltip = "This will stop after finding an amulet\nto replace"
 	})
 	v3823("Configure Amulet", "Moon Amulet", autoMoonAmulet, amulet, "moon")
@@ -71176,7 +70430,6 @@ do
 		Cannon = true,
 		Tooltip = "This will stop after finding an amulet\nto replace"
 	})
-	toys.rolldouble = v3818("Roll Double Passive", autoStarAmulet, nil, amulet, "rolldouble")
 	v3823("Configure Amulet", "Star Amulet", autoStarAmulet, amulet, "star")
 	v3813(autoStarAmulet, 5)
 	toys.availablerolls = v3814("Available Rolls: 0?", autoStarAmulet)
@@ -71593,6 +70846,7 @@ do
 	local webhook2 = t12.webhook
 	local Webhook2 = v3816("Webhook", Webhook)
 
+	v3814("Sends game events and session stats to your own Discord webhook URL. Nothing is sent while disabled.", Webhook2)
 	webhook.enabled = v3818("Enable Webhook", Webhook2, function(p770)
 		if p770 and not t9:Get("webhook") then
 			t9:Add("webhook", function()
@@ -71737,6 +70991,7 @@ do
 	end
 
 	local graphSettings = v3816("Graphs", Webhook)
+	v3814("Uploads a graph image to your own Discord webhook URL.", graphSettings)
 
 	webhook.graphenabled = v3818("Enabled", graphSettings, function(p776)
 		u35:graphtask(p776)
@@ -71757,34 +71012,6 @@ do
 		t5.ToggleFolder(graphSettings, true)
 	end
 
-	local Dashboard = v3816("Dashboard", Webhook)
-
-	webhook.dashboard = v3818("Enable Dashboard", Dashboard, function(p778)
-		u35:graphtask(p778)
-		t3.dashboard(p778)
-		u80(p778)
-	end, webhook2, "dashboard")
-	webhook.key = v3819("API Key", Dashboard, function(p779)
-		local key = webhook2.key
-
-		webhook2.key = p779
-		writefile("atlas1/" .. u62 .. ".json", HttpService:JSONEncode(t12))
-
-		if webhook2.dashboard and p779 ~= "" and key ~= p779 then
-			t3.dashboard(false)
-			t3.dashboard(true)
-		end
-
-		u80(p779)
-	end)
-	v3817("Copy Link", Dashboard, function()
-		setclipboard("https://gumtune.net")
-		u43("Dashboard", "Copied dashboard link to clipboard")
-	end)
-
-	if v98 then
-		t5.ToggleFolder(Dashboard, true)
-	end
 end
 
 local Config, v4886
@@ -71803,54 +71030,6 @@ do
 		Movement.Instance.LayoutOrder = 0
 	end
 
-	config.movement = v3820("Movement", Movement, {
-		"Tween",
-		"Walk"
-	}, nil, function(p780, p781)
-		if u27 and p781 ~= p780 then
-			t1.context.cancelled = true
-		end
-
-		local visible = p780 == "Walk"
-
-		config.cannon.Instance.Visible = visible
-		config.jumpshortcuts.Instance.Visible = visible
-		config.tweenspeed.Instance.Visible = not visible
-		t5.RefreshFolder(Movement)
-		UserSettings().GameSettings.TouchCameraMovementMode = 1
-
-		local v4891 = workspace.Gates:FindFirstChild("15 Bee Gate")
-
-		if v4891 then
-			v4891.Frame.CanCollide = false
-		end
-
-		if p780 == "Tween" then
-			pcall(function()
-				for _, child in ipairs(workspace.Decorations["Diamond Mask Hall"]:GetChildren()) do
-					if child:FindFirstChild("TouchInterest") then
-						child.CanTouch = false
-					end
-				end
-
-				workspace.RetroEvent.RetroChallengePortal.Trigger.CanTouch = false
-				workspace.Decorations["30BeeZone"].Pit.CanTouch = false
-			end)
-		elseif p781 == "Tween" and p780 == "Walk" then
-			pcall(function()
-				for _, child in ipairs(workspace.Decorations["Diamond Mask Hall"]:GetChildren()) do
-					if child:FindFirstChild("TouchInterest") then
-						child.CanTouch = true
-					end
-				end
-
-				workspace.RetroEvent.RetroChallengePortal.Trigger.CanTouch = true
-				workspace.Decorations["30BeeZone"].Pit.CanTouch = true
-			end)
-		end
-	end, vars, "movement", {
-		Width = 250
-	})
 
 	local u4896
 
@@ -71902,65 +71081,6 @@ do
 			end
 		end
 	end, vars, "jumpshortcuts")
-	config.wsenabled = v3818("Enable Walk Speed", Movement, function(p784)
-		if p784 and not t9:Get("walkspeed") then
-			t9:Add("walkspeed", function()
-				while wait(0.1) do
-					if Humanoid.WalkSpeed < vars.walkspeed and (not vars.smartws or not vars.outsidefield or t1.status ~= "farm") then
-						Humanoid.WalkSpeed = vars.walkspeed
-					end
-				end
-			end)
-		elseif not p784 then
-			t9:Cancel("walkspeed")
-		end
-	end, vars, "wsenabled")
-	config.smartws = v3818("Smart Walk Speed", Movement, function(p785)
-		config.walkspeed.Text.Text = "   " .. (p785 and "Minimum Walk Speed" or "Walk Speed")
-		config.walkspeed2.Instance.Visible = p785
-		config.outsidefield.Instance.Visible = p785
-		config.smartcombo.Instance.Visible = p785
-		config.smartcoconut.Instance.Visible = p785
-		config.smartshower.Instance.Visible = p785
-		t5.RefreshFolder(Movement)
-	end, vars, "smartws")
-	config.outsidefield = v3818("Max Speed Outside Of Field", Movement, nil, vars, "outsidefield", {
-		Icon = "rbxassetid://10709812485"
-	})
-	config.smartcombo = v3818("Combo Coconuts", Movement, nil, vars, "smartcombo", {
-		Icon = "rbxassetid://10709812485"
-	})
-	config.smartcoconut = v3818("Coconuts", Movement, nil, vars, "smartcoconut", {
-		Icon = "rbxassetid://10709812485"
-	})
-	config.smartshower = v3818("Showers", Movement, nil, vars, "smartshower", {
-		Icon = "rbxassetid://10709812485"
-	})
-	config.walkspeed = v3821("Walk Speed", Movement, nil, 30, 90, vars, "walkspeed", {
-		Left = true
-	})
-	config.walkspeed2 = v3821("Maximum Walk Speed", Movement, nil, 30, 90, vars, "walkspeed2", {
-		Left = true,
-		Decimal = true
-	})
-
-	local v4912 = v3821
-	local s17 = "Tween Speed"
-	local v4914 = Movement
-
-	local function v4915(p786)
-		local AlignPosition = HumanoidRootPart:FindFirstChild("AlignPosition")
-
-		if AlignPosition then
-			AlignPosition.MaxVelocity = p786 * 10
-		end
-	end
-
-	config.tweenspeed = v4912(s17, v4914, v4915, 6, _G.unlocktween and 40 or 12, vars, "tweenspeed", {
-		Left = true
-	})
-	v3814("Speeds above 70 and 8 are not recommended", Movement)
-	v3814("If your character is sliding change it", Movement)
 	t5.ToggleFolder(Movement, true)
 
 	local Settings = v3816("Presets", Config, v4886)
@@ -72024,9 +71144,6 @@ do
 					table.clear(result.webhook)
 				end
 
-				if result.detected then
-					table.clear(result.detected)
-				end
 
 				result.toys.stickers1 = false
 				result.toys.stickers2 = false
@@ -72150,7 +71267,6 @@ do
 			end
 
 			result.webhook = nil
-			result.detected = nil
 
 			if result.toys then
 				result.toys.stickers1 = nil
@@ -72329,7 +71445,6 @@ do
 	local misc2 = t12.misc
 	local assist = t12.assist
 	local antilag = t12.antilag
-	local detected = t12.detected
 	local Debug2 = v3816("Advanced", Debug)
 	if Debug2.Instance then
 		Debug2.Instance.LayoutOrder = 2
@@ -72890,193 +72005,6 @@ Are you sure you want to enable it?]])
 		t5.ToggleFolder(antiLag, true)
 	end
 
-	local detectedFeatures = v3816("Experimental", Debug)
-	if detectedFeatures.Instance then
-		detectedFeatures.Instance.LayoutOrder = 3
-	end
-
-	v3814("Use this at your own risk", detectedFeatures)
-
-	local now3
-	local fastShowerTween
-
-	fastShowerTween = v3818("Fast Shower Tween", detectedFeatures, function(p812)
-		if p812 and (not now3 or os.clock() - now3 > 4) then
-			now3 = os.clock()
-			t5.ToggleSwitch(fastShowerTween, false, true)
-			u43("Fast Shower Tween", "This feature is detected and can get you reset.\nAre you sure you want to enable it?")
-		end
-	end, detected, "fastshower")
-
-	local fastCoconutTween
-
-	fastCoconutTween = v3818("Fast Coconut Tween", detectedFeatures, function(p813)
-		if p813 and (not now3 or os.clock() - now3 > 4) then
-			now3 = os.clock()
-			t5.ToggleSwitch(fastCoconutTween, false, true)
-			u43("Fast Coconut Tween", "This feature is detected and can get you reset.\nAre you sure you want to enable it?")
-		end
-	end, detected, "fastcoconut")
-
-	local fastComboCoconutTween
-
-	fastComboCoconutTween = v3818("Fast Combo Coconut Tween", detectedFeatures, function(p814)
-		if p814 and (not now3 or os.clock() - now3 > 4) then
-			now3 = os.clock()
-			t5.ToggleSwitch(fastComboCoconutTween, false, true)
-			u43("Fast Combo Coconut Tween", "This feature is detected and can get you reset.\nAre you sure you want to enable it?")
-		end
-	end, detected, "fastcombococonut")
-
-	local teleportToRares
-
-	teleportToRares = v3818("Teleport To Rares", detectedFeatures, function(p815)
-		if p815 and (not now3 or os.clock() - now3 > 4) then
-			now3 = os.clock()
-			t5.ToggleSwitch(teleportToRares, false)
-			u43("Teleport To Rares", "This feature is detected and can get you reset.\nAre you sure you want to enable it?")
-		elseif not p815 and not detected.fastrare then
-			t1.tasks.rare = nil
-		end
-	end, detected, "tprare")
-	debug_.fastshower = fastShowerTween
-	debug_.fastcoconut = fastCoconutTween
-	debug_.fastcombococonut = fastComboCoconutTween
-	debug_.tprare = teleportToRares
-
-	-- Icon variants from 3719762683.rbxl
-	local t310 = {
-		Ticket = "1674686518",
-		["Honey token"] = "1472135114",
-		Treat = "2028574353",
-		["Sunflower Seed"] = "1952682401",
-		Strawberry = "1952740625",
-		Pineapple = "1952796032",
-		Blueberry = "2028453802",
-		Coconut = "3012679515",
-		Gumdrops = "1838129169",
-		["Field Dice"] = "2863468407",
-		["Jelly Beans"] = "3080740120",
-		["Moon Charm"] = "2306224708",
-		["Royal Jelly"] = "1471882621",
-		Bitterberry = "6087985073",
-		Sticker = "Sticker",
-		["Gold Egg"] = "1471849394",
-		["Diamond Egg"] = "1471850677",
-		["Mythic Egg"] = "4520739302",
-		["Gifted Gold Egg"] = "1987255318",
-		["Gifted Diamond Egg"] = "1987257040",
-		["Gifted Mythic Egg"] = "6134473023",
-		["Star Egg"] = "2007771339",
-		["Gingerbread Bear"] = "6077173317",
-		["Tropical Drink"] = "3835877932",
-		["Marshmallow Bee"] = "3027672238",
-		["Super Smoothie"] = "5144657109",
-		["Purple Potion"] = "4935580111",
-		["Loaded Dice"] = "8055428094",
-		["Caustic Wax"] = "8277781666",
-		["Swirled Wax"] = "8277783113",
-		Turpentine = "8310376128",
-		Neonberry = "4483267595",
-		["Cloud Vial"] = "3030569073",
-		["Blue Extract"] = "2495936060",
-		["Red Extract"] = "2495935291",
-		["Star Treat"] = "2028603146",
-		["Star Jelly"] = "2319943273",
-		["Magic Bean"] = "2529092020",
-		Enzymes = "2584584968",
-		Glitter = "2542899798",
-		Glue = "2504978518",
-		Oil = "2545746569"
-	}
-
-	-- Memory Match and field drops can use different art for the same item.
-
-	local rareNames = {["1674871631"] = "Ticket", ["1472108387"] = "Honey token"}
-	for name, id in pairs(t310) do
-		rareNames[id] = name
-	end
-	rareNames["1952679735"] = "Strawberry"
-	rareNames["1952681305"] = "Pineapple"
-	rareNames["1952680613"] = "Blueberry"
-	rareNames["1952681863"] = "Coconut"
-	rareNames["6087992633"] = "Neonberry"
-
-	do
-		local function key(name)
-			return (name:lower():gsub("%W", ""))
-		end
-		local wanted = {}
-		for _, name in ipairs({
-			"Atomic Treat", "Smooth Dice", "Honeysuckle", "Ant Pass", "Whirligig",
-			"Robo Pass", "Box-O-Frogs", "Night Bell", "Bloom Shaker", "Stinger", "Micro-Converter"
-		}) do
-			wanted[key(name)] = name
-		end
-		for name in pairs(t310) do
-			wanted[key(name)] = name
-		end
-
-		local function addIcon(name, texture)
-			local id = type(texture) == "string" and texture:match("%d+")
-			if id and id ~= "0" and not rareNames[id] then
-				rareNames[id] = name
-				t310[name] = t310[name] or id
-			end
-		end
-
-		local icons = ReplicatedStorage.EggTypes
-		local excluded = {chooseamythic = true, chooseamythicegg = true, plasticegg = true, photonbeeegg = true}
-		for item, info in pairs(t11.EggTypes) do
-			local label = info.DisplayName or item
-			if excluded[key(label)] or excluded[key(item)] then continue end
-			local name = wanted[key(label)] or wanted[key(item)]
-			if not name and label:match(" Egg$") then
-				name = label
-			end
-			if name then
-				addIcon(name, info.Icon)
-				local icon = icons:FindFirstChild(item .. "Icon")
-				if icon and icon:IsA("Decal") then
-					addIcon(name, icon.Texture)
-				end
-			end
-		end
-		for _, icon in ipairs(icons:GetChildren()) do
-			local stem = icon.Name:match("^(.*)Icon$")
-			local name = stem and wanted[key(stem)]
-			if name and icon:IsA("Decal") then
-				addIcon(name, icon.Texture)
-			end
-		end
-		for _, name in pairs(wanted) do
-			if not t310[name] then
-				warn("Rare TP missing icon for " .. name)
-			end
-		end
-	end
-
-	local function rareList(label, key)
-		return v3820(label, detectedFeatures, table.clone(t310), true, function(selected)
-			local ids = t19[key]
-			for id, name in pairs(rareNames) do
-				ids[id] = selected and selected[name] and true or nil
-			end
-		end, detected, key, {Multiple = true})
-	end
-
-	debug_.rares = rareList("Rares List", "rares")
-	debug_.fastrare = v3818("Fast Tween Rares", detectedFeatures, function(enabled)
-		if enabled and (not now3 or os.clock() - now3 > 4) then
-			now3 = os.clock()
-			t5.ToggleSwitch(debug_.fastrare, false, true)
-			u43("Fast Tween Rares", "This feature is detected and can get you reset.\nAre you sure you want to enable it?")
-		elseif not enabled and not detected.tprare then
-			t1.tasks.rare = nil
-		end
-	end, detected, "fastrare")
-	debug_.tweenrares = rareList("Fast Tween Rares List", "tweenrares")
-
 	local boostAssist = v3816("Boost Assist", (t3.tabs and t3.tabs.farming and t3.tabs.farming.left) or Debug)
 
 	debug_.enabled = v3818("Enabled", boostAssist, function(p817)
@@ -73292,7 +72220,6 @@ _G.loading = nil
 		t5.ToggleSwitch(farming.fires, face.fires)
 		t5.ToggleSwitch(farming.refresh, face.refresh)
 		t5.ToggleSwitch(farming.shiftlock, face.shiftlock)
-		t5.SetDropdown(farming.method, face.method)
 		t5.SetDropdown(farming.direction, face.direction)
 		t5.ToggleSwitch(farming.puffshrooms, puffshrooms.enabled)
 		t5.ToggleSwitch(farming.highlvlpriority, puffshrooms.highlvlpriority)
@@ -73359,7 +72286,6 @@ _G.loading = nil
 		t5.ToggleSwitch(combat.vialsdonate, combat2.vialsdonate)
 		t5.SetSlider(combat.vialsmin, combat2.vialsmin)
 		t5.ToggleSwitch(combat.crab, combat2.crab)
-		t5.SetDropdown(combat.crabmethod, combat2.crabmethod)
 		t5.ToggleSwitch(combat.craboil, combat2.craboil)
 		t5.ToggleSwitch(combat.mondo, combat2.mondo)
 		t5.ToggleSwitch(combat.lootmondo, combat2.lootmondo)
@@ -73572,7 +72498,6 @@ _G.loading = nil
 		t5.ToggleSwitch(toys3.discard, toys4.discard)
 		t5.ToggleSwitch(toys3.printer, toys4.printer)
 		t5.SetDropdown(toys3.printereggs, toys4.printereggs)
-		t5.ToggleSwitch(toys3.hiddenstickers, toys4.hiddenstickers, true)
 		toys3.nextitem.Text = "Next item: ?"
 		toys3.hiveslot.Text = "Next hive slot: 0?"
 		t5.ToggleSwitch(toys3.prog, toys4.prog)
@@ -73585,7 +72510,6 @@ _G.loading = nil
 		t5.SetDropdown(toys3.nectars, toys4.nectars)
 		t5.ToggleSwitch(toys3.moonamulet, false)
 		t5.ToggleSwitch(toys3.staramulet, false)
-		t5.ToggleSwitch(toys3.rolldouble, amulet4.rolldouble)
 		toys3.availablerolls.Text = "Available Rolls: 0?"
 		hive2.bee = false
 		t5.ToggleSwitch(toys3.giftedbasic, false)
@@ -73696,36 +72620,12 @@ _G.loading = nil
 		t5.SetTextBox(webhook.disconnectid, webhook2.disconnectid)
 		t5.ToggleSwitch(webhook.graphenabled, webhook2.graph)
 		t5.SetTextBox(webhook.graphurl, webhook2.graphurl)
-		t5.ToggleSwitch(webhook.dashboard, webhook2.dashboard)
-		t5.SetTextBox(webhook.key, webhook2.key)
 
 		local config = p818.config
 		local vars = t12.vars
 
-		if vars.movement == "Tween" then
-			vars.cannon = false
-			vars.jumpshortcuts = false
-		end
-
-		if vars.walkspeed > 90 then
-			vars.walkspeed = 90
-		end
-
-		if vars.tweenspeed > 12 and not _G.unlocktween then
-			vars.tweenspeed = 12
-		end
-
 		t5.ToggleSwitch(config.cannon, vars.cannon)
 		t5.ToggleSwitch(config.jumpshortcuts, vars.jumpshortcuts)
-		t5.SetDropdown(config.movement, vars.movement)
-		t5.ToggleSwitch(config.wsenabled, vars.wsenabled)
-		t5.ToggleSwitch(config.smartws, vars.smartws)
-		t5.ToggleSwitch(config.smartcombo, vars.smartcombo)
-		t5.ToggleSwitch(config.smartcoconut, vars.smartcoconut)
-		t5.ToggleSwitch(config.smartshower, vars.smartshower)
-		t5.SetSlider(config.walkspeed, vars.walkspeed)
-		t5.SetSlider(config.walkspeed2, vars.walkspeed2)
-		t5.SetSlider(config.tweenspeed, vars.tweenspeed)
 		t5.RemoveAllDropdownItems(config.config)
 
 		for _, v in ipairs(listfiles("atlas1")) do
@@ -73752,7 +72652,6 @@ _G.loading = nil
 		local misc4 = t12.misc
 		local assist = t12.assist
 		local antilag = t12.antilag
-		local detected = t12.detected
 
 		t5.ToggleSwitch(debug_2.anonymous, misc4.anonymous)
 		t5.ToggleSwitch(debug_2.multiplefields, autofarm2.multiplefields)
@@ -73775,13 +72674,6 @@ _G.loading = nil
 		t5.ToggleSwitch(debug_2.players, antilag.players)
 		t5.ToggleSwitch(debug_2.bssui, antilag.bssui)
 		t5.ToggleSwitch(debug_2.main, antilag.main)
-		t5.ToggleSwitch(debug_2.fastshower, detected.fastshower, true)
-		t5.ToggleSwitch(debug_2.fastcoconut, detected.fastcoconut, true)
-		t5.ToggleSwitch(debug_2.fastcombococonut, detected.fastcombococonut, true)
-		t5.ToggleSwitch(debug_2.tprare, detected.tprare, true)
-		t5.SetDropdown(debug_2.rares, detected.rares)
-		t5.ToggleSwitch(debug_2.fastrare, detected.fastrare or false, true)
-		t5.SetDropdown(debug_2.tweenrares, detected.tweenrares or false)
 		t5.ToggleSwitch(debug_2.enabled, assist.enabled)
 		t5.ToggleSwitch(debug_2.combococonuts, assist.combococonuts)
 		t5.ToggleSwitch(debug_2.showers, assist.showers)
