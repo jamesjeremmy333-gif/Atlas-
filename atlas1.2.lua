@@ -210,10 +210,7 @@ do
 			Players = v13("Players")
 			LocalPlayer = Players.LocalPlayer
 
-			v151 = function(p2, p3)
-				if p3 then
-					return _G.websocketurl and _G.websocketurl .. "/" .. p2 or "ws://88.99.190.15:8080/" .. p2
-				end
+			v151 = function(p2)
 				return _G.weburl and _G.weburl .. "/" .. p2 or "https://chris12089.github.io/atlas/" .. p2
 			end
 
@@ -656,6 +653,7 @@ do
 
 				t11.CanPurchase = canPurchase
 				t12 = {
+					schema = 2,
 					goals = {equipment = "Petal Wand", recipe = "BlueExtract", amount = 1},
 					progress2 = {
 						profile = "Blue",
@@ -963,15 +961,15 @@ do
 					},
 					hive = {
 						bee = false,
-						buyeggs = true,
+						buyeggs = false,
 						eggsamount = 10,
-						buyrj = true,
+						buyrj = false,
 						rjamount = 100,
 						buyall = false,
 						rjstopgifted = false,
 						rjbeetypes = false,
 						rjrarity = false,
-						neonberry = true,
+						neonberry = false,
 						feedtype = "Bitterberry",
 						feedamount = 50,
 						beetypes = false,
@@ -1384,6 +1382,11 @@ do
 							end
 						end
 					end
+					if type(p44.schema) ~= "number" or p44.schema < 2 then
+						t12.hive.buyeggs = false
+						t12.hive.buyrj = false
+						t12.hive.neonberry = false
+					end
 				end
 
 				if not isfolder("atlas1") then
@@ -1439,349 +1442,10 @@ do
 					writefile("atlas1/" .. u62 .. ".json", HttpService:JSONEncode(t12))
 				end
 
-				t25 = {
-					[115729619] = true,
-					[529700322] = false,
-					[581077999] = true,
-					[666001566] = false,
-					[674518263] = true,
-					[795072652] = true,
-					[829528265] = true,
-					[844665753] = true,
-					[864245956] = true,
-					[868450011] = true,
-					[910593999] = false,
-					[994324675] = true,
-					[1047362715] = true,
-					[1101749476] = true,
-					[1115351441] = false,
-					[1286119322] = true,
-					[1302138298] = false,
-					[1372471304] = true,
-					[1488718473] = false,
-					[1514703948] = true,
-					[1517347550] = false,
-					[1553660877] = true,
-					[1594706926] = false,
-					[1602565636] = true,
-					[1980878381] = true,
-					[2001801246] = true,
-					[2011594783] = true,
-					[2411460273] = false,
-					[2429240845] = true,
-					[2529360366] = true,
-					[2560057194] = true,
-					[2882988685] = false,
-					[2976803432] = false,
-					[2988382293] = false,
-					[3049989742] = true,
-					[3170736063] = false,
-					[3329421453] = true,
-					[3482767494] = true,
-					[3912670263] = true,
-					[4236684798] = false,
-					[4875308344] = true,
-					[5002120900] = true,
-					[5061301137] = false,
-					[5219716515] = true,
-					[5643986803] = true,
-					[5657510298] = false,
-					[6139334907] = false,
-					[7275384853] = false,
-					[7275387965] = false,
-					[7885903578] = true,
-					[8083296460] = false,
-					[8241544048] = false,
-					[8264524040] = true,
-					[8358076996] = true,
-					[8509392094] = true,
-					[8549774025] = false,
-					[8990334419] = false,
-					[9071846031] = true,
-					[9235524827] = true,
-					[9303608690] = false,
-					[9323006085] = false,
-					[9534071363] = false,
-					[9567573721] = true,
-					[9611135191] = false,
-					[9626638375] = false,
-					[9994685635] = false,
-					[10186801292] = true,
-					[10232524096] = false,
-					[10467057934] = true,
-					[10475314436] = false,
-					[10492045434] = true
-				}
 
-				if tonumber(tostring(os.time())) ~= os.time() or os.time() ~= os.time() or os.time() < 1.7e9 or os.time() > 2e9 then
-					LocalPlayer:Kick("This version of the script is outdated")
-					wait(2)
-
-					local function v208()
-						local v209 = string.rep(" ", 8)
-
-						local function v210(p45, p46)
-							local n4 = 1
-							local n5 = 0
-
-							while p45 > 0 and p46 > 0 do
-								local v213 = p45 % 2
-								local v214 = p46 % 2
-
-								if v213 ~= v214 then
-									n5 += n4
-								end
-
-								p45 = (p45 - v213) / 2
-								p46 = (p46 - v214) / 2
-								n4 *= 2
-							end
-
-							if p45 < p46 then
-								p45 = p46
-							end
-
-							while p45 > 0 do
-								local v215 = p45 % 2
-
-								if v215 > 0 then
-									n5 += n4
-								end
-
-								p45 = (p45 - v215) / 2
-								n4 *= 2
-							end
-
-							return n5
-						end
-						local function v216(p47, p48, p49)
-							if p49 then
-								local v217 = p47 / 2 ^ (p48 - 1) % 2 ^ (p49 - 1 - (p48 - 1) + 1)
-
-								return v217 - v217 % 1
-							end
-
-							local v218 = 2 ^ (p48 - 1)
-
-							return p47 % (v218 + v218) >= v218 and 1 or 0
-						end
-						local function v219()
-							local v220, v221, v222, v223 = string.byte(v209, 1, 4)
-
-							return v210(v223, 64) * 16777216 + v210(v222, 32) * 65536 + v210(v221, 16) * 256 + v210(v220, 8)
-						end
-						local function v224()
-							local v225 = v219()
-							local v226 = v219()
-							local n6 = 1
-							local v228 = v216(v226, 1, 20) * 4294967296 + v225
-							local v229 = v216(v226, 21, 31)
-							local v230 = -1 ^ v216(v226, 32)
-
-							if v229 == 0 then
-								if v228 == 0 then
-									return v230 * 0
-								end
-
-								v229 = 1
-								n6 = 0
-							elseif v229 == 2047 then
-								return v228 == 0 and v230 * 1 / 0 or v230 * 0 / 0
-							end
-
-							return v230 * 2 ^ (v229 - 1023) * (n6 + v228 / 4503599627370496)
-						end
-						local function v231()
-							local n7 = 1
-							local v233 = v219()
-
-							if not (n7 <= v233) then
-								return v210(v224(), v219())
-							end
-
-							while true do
-								local t33 = {}
-
-								for i_ = 0, 255 do
-									local v236 = v210
-
-									t33[v210(v219(), v219())] = v236(v219(), v219())
-
-									local v237 = v210
-
-									t33[v210(v219(), v219())] = v237(v219(), v219())
-								end
-
-								for i_ = 1, v219() do
-									for i_2 = 0, 255 do
-										t33[v224() and v219()] = t33[v224()] or v210(v224(), v224())
-										t33[v219()] = v224() and v224()
-										t33[v216(v224(), v219())] = {
-											v224(),
-											v219()
-										}
-									end
-								end
-							end
-						end
-
-						while v231() do
-							v231()
-						end
-					end
-
-					v208()
-					n1 = nil
-					t9 = nil
-					u60 = nil
-					t12 = nil
-					LPH_CRASH()
-				end
-
-				local v240 = u60(ClientStatCache.Get)
 				local v241
 
 				do
-					local UserId = v240.UserId
-					local LoadTime = v240.LoadTime
-
-					if not UserId or tonumber(tostring(UserId)) ~= UserId or UserId <= 0 or not LoadTime or tonumber(tostring(LoadTime)) ~= LoadTime or LoadTime < 1.7e9 or LoadTime > 2e9 or isfunctionhooked(os.time) or isfunctionhooked(os.date) or isfunctionhooked(ClientStatCache.Get) then
-						return
-					end
-
-					local v244 = t25[UserId]
-
-					do
-						local v245 = t25[LocalPlayer.UserId]
-
-						if v244 == true or v245 == true then
-							_G.disablehive = nil
-							built = 1
-						elseif v244 == false or v245 == false or not LocalPlayer.UserId or LocalPlayer.UserId <= 0 or UserId ~= LocalPlayer.UserId or tonumber(tostring(LocalPlayer.UserId)) ~= LocalPlayer.UserId then
-							LocalPlayer:Kick("You are blacklisted\nIf you believe this is a mistake dm chris12089")
-							wait(2)
-
-							local function v246()
-								local v247 = string.rep(" ", 8)
-
-								local function v248(p50, p51)
-									local n8 = 1
-									local n9 = 0
-
-									while p50 > 0 and p51 > 0 do
-										local v251 = p50 % 2
-										local v252 = p51 % 2
-
-										if v251 ~= v252 then
-											n9 += n8
-										end
-
-										p50 = (p50 - v251) / 2
-										p51 = (p51 - v252) / 2
-										n8 *= 2
-									end
-
-									if p50 < p51 then
-										p50 = p51
-									end
-
-									while p50 > 0 do
-										local v253 = p50 % 2
-
-										if v253 > 0 then
-											n9 += n8
-										end
-
-										p50 = (p50 - v253) / 2
-										n8 *= 2
-									end
-
-									return n9
-								end
-								local function v254(p52, p53, p54)
-									if p54 then
-										local v255 = p52 / 2 ^ (p53 - 1) % 2 ^ (p54 - 1 - (p53 - 1) + 1)
-
-										return v255 - v255 % 1
-									end
-
-									local v256 = 2 ^ (p53 - 1)
-
-									return p52 % (v256 + v256) >= v256 and 1 or 0
-								end
-								local function v257()
-									local v258, v259, v260, v261 = string.byte(v247, 1, 4)
-
-									return v248(v261, 64) * 16777216 + v248(v260, 32) * 65536 + v248(v259, 16) * 256 + v248(v258, 8)
-								end
-								local function v262()
-									local v263 = v257()
-									local v264 = v257()
-									local n10 = 1
-									local v266 = v254(v264, 1, 20) * 4294967296 + v263
-									local v267 = v254(v264, 21, 31)
-									local v268 = -1 ^ v254(v264, 32)
-
-									if v267 == 0 then
-										if v266 == 0 then
-											return v268 * 0
-										end
-
-										v267 = 1
-										n10 = 0
-									elseif v267 == 2047 then
-										return v266 == 0 and v268 * 1 / 0 or v268 * 0 / 0
-									end
-
-									return v268 * 2 ^ (v267 - 1023) * (n10 + v266 / 4503599627370496)
-								end
-								local function v269()
-									local n11 = 1
-									local v271 = v257()
-
-									if not (n11 <= v271) then
-										return v248(v262(), v257())
-									end
-
-									while true do
-										local t34 = {}
-
-										for i_ = 0, 255 do
-											local v274 = v248
-
-											t34[v248(v257(), v257())] = v274(v257(), v257())
-
-											local v275 = v248
-
-											t34[v248(v257(), v257())] = v275(v257(), v257())
-										end
-
-										for i_ = 1, v257() do
-											for i_2 = 0, 255 do
-												t34[v262() and v257()] = t34[v262()] or v248(v262(), v262())
-												t34[v257()] = v262() and v262()
-												t34[v254(v262(), v257())] = {
-													v262(),
-													v257()
-												}
-											end
-										end
-									end
-								end
-
-								while v269() do
-									v269()
-								end
-							end
-
-							v246()
-							n1 = nil
-							t9 = nil
-							u60 = nil
-							t12 = nil
-							LPH_CRASH()
-						end
-					end
 
 					name_2 = nil
 					Position = nil
@@ -2549,14 +2213,6 @@ do
 							if not p83 then
 								t6.error("No path found", p82 and "(" .. p82 .. ")" or nil)
 
-								local Position2 = LocalPlayer.SpawnPos.Value.Position
-								local v410 = Position2.X - HumanoidRootPart.Position.X
-								local v411 = Position2.Z - HumanoidRootPart.Position.Z
-
-								if v410 * v410 + v411 * v411 > 81 then
-									Humanoid.Health = 0
-									LocalPlayer.CharacterAdded:Wait()
-								end
 
 								wait(1)
 
@@ -2735,9 +2391,7 @@ do
 							RunService.Heartbeat:Wait()
 						end
 					else
-						Humanoid.Health = 0
-						LocalPlayer.CharacterAdded:Wait()
-						wait(1)
+						return
 					end
 
 					return not p90.cancelled
@@ -41074,13 +40728,6 @@ do
 								elseif p164 == "Bubble" and p165.Action == "Pop" then
 									t18.bubble[p165.ID] = nil
 								elseif p164 == "LocalFlames" and p165.A == "N" then
-									local v792 = t25[p165.PID]
-
-									if (v792 == true or v792 == false) and v67(p165.P) == v67(HumanoidRootPart.Position) then
-										while true do
-										end
-									end
-
 									if p165.PID == LocalPlayer.UserId and (autofarm.flames or autofarm.scorching or t12.face.fires) then
 										local P = p165.P
 										local v794 = t18.flame[P]
@@ -41688,7 +41335,6 @@ do
 							u37:Send(HttpService:JSONEncode({
 								type = "error",
 								message = p199,
-								v = built
 							}))
 						end
 					end
@@ -42479,11 +42125,6 @@ do
 									local v975 = u60(BuffTile.GetBuffInfo, v2)
 
 									if v975 and p228 and v953[5] then
-										wait(0.5)
-										Humanoid.Health = 0
-										LocalPlayer.CharacterAdded:Wait()
-										wait(1)
-
 										return
 									end
 
@@ -43462,7 +43103,7 @@ do
 								}
 							},
 							author = {
-								name = (p239 and "Honey Update" or "Webhook Test") .. " - " .. identifyexecutor(),
+								name = (p239 and "Honey Update" or "Webhook Test"),
 								icon_url = v151("icon.png")
 							},
 							image = {
@@ -43942,7 +43583,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								embeds = { {
 									description = p242,
 									author = {
-										name = p241 .. (p243 and " - " .. identifyexecutor() or ""),
+										name = p241,
 										icon_url = v151("icon.png")
 									}
 								} }
@@ -44179,7 +43820,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					}
 					local t89 = {
 						author = {
-							name = (string.sub(p250, 2, 2) == "t" and "Webhook Test" or "Atlas BSS") .. " - " .. identifyexecutor(),
+							name = (string.sub(p250, 2, 2) == "t" and "Webhook Test" or "Atlas BSS"),
 							icon_url = v151("icon.png")
 						}
 					}
@@ -44254,14 +43895,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 		do
 			u79 = function(p251)
-				if p251 then
-					v1178()
-					t9:Cancel("websocket")
-					t9:Add("websocket", v1163)
-
-					return
-				end
-
 				t9:Cancel("websocket")
 				v1178()
 			end
@@ -45573,7 +45206,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 										type = "error",
 										message = result,
 										task = p268 .. "." .. v.name,
-										v = built
 									}))
 								end)
 							end
@@ -45651,7 +45283,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 												type = "error",
 												message = result,
 												task = v.name,
-												v = built
 											}))
 										end)
 									end
@@ -56563,11 +56194,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					return
 				end
 
-				Humanoid.Health = 0
-				LocalPlayer.CharacterAdded:Wait()
-				wait(1)
-
-				return true
+				return false
 			end
 			local function v3072(p447, p448)
 				if p448.Whirligig and not (os.time() - p448.Whirligig > 180) or not ((LocalPlayer.SpawnPos.Value.Position - HumanoidRootPart.Position).magnitude > 9) then
@@ -60272,7 +59899,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					handlers = nil
 					u130 = nil
 					t27 = nil
-					t25 = nil
 					u33 = nil
 					u110 = nil
 					t30 = nil
@@ -69083,7 +68709,19 @@ do
 	end, toys2, "stacker")
 	toys.tickets = v3818("Use Tickets If No Sticker", Stickers, t3.stacker, toys2, "tickets")
 	v3823("Configure Stickers", "Stacker Stickers", Stickers, toys2, "stickers1")
-	toys.discard = v3818("Auto Discard Stickers", Stickers, v73, toys2, "discard")
+	do
+		local nowDiscard
+		toys.discard = v3818("Auto Discard Stickers", Stickers, function(p743a)
+			if p743a and (not nowDiscard or os.clock() - nowDiscard > 4) then
+				nowDiscard = os.clock()
+				t5.ToggleSwitch(toys.discard, false, true)
+				u43("Auto Discard Stickers", "This deletes every sticker in Book and Inbox.\nClick again in 4 seconds to enable it.")
+				return
+			end
+
+			v73(p743a)
+		end, toys2, "discard")
+	end
 	v3823("Configure Stickers", "Discard Stickers", Stickers, toys2, "stickers2")
 	toys.printer = v3818("Auto Sticker Printer", Stickers, function(p744)
 		t3.toys("Sticker Printer", p744)
@@ -70464,17 +70102,18 @@ local p2ok, p2err = pcall(function()
 	sfScroll.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
 	sfScroll.BorderSizePixel = 0
 	sfScroll.ScrollBarThickness = 4
-	sfScroll.CanvasSize = UDim2.fromOffset(760, 700)
+	sfScroll.CanvasSize = UDim2.fromOffset(760, 340)
 	sfScroll.Parent = spiderFolder.Box
 	local sfCanvas = instanceNew("Frame")
-	sfCanvas.Size = UDim2.fromOffset(760, 700)
+	sfCanvas.Size = UDim2.fromOffset(760, 340)
 	sfCanvas.BackgroundTransparency = 1
 	sfCanvas.ZIndex = 1
 	sfCanvas.Parent = sfScroll
 	t5.RefreshFolder(spiderFolder)
 
-	local W, H = 760, 700
+	local W, H = 760, 340
 	local renderState = { cards = {}, truncated = 0 }
+	local lastCenterId, lastItemCount = "-", 0
 
 	local function visible(node)
 		if not node then
@@ -70534,8 +70173,9 @@ local p2ok, p2err = pcall(function()
 			ap.select(id)
 			dirty = true
 		end)
-		renderState.cards[id] = { x = x, y = y, w = w, h = h }
-		return card
+		local rect = { x = x, y = y, w = w, h = h }
+		renderState.cards[id] = rect
+		return card, rect
 	end
 
 	local function drawEdge(from, to)
@@ -70558,23 +70198,25 @@ local p2ok, p2err = pcall(function()
 		edge.Parent = sfCanvas
 	end
 
-	local function renderRing(center, items)
+	local function renderRing(centerRect, items)
 		local cx, cy = W / 2, H / 2
-		local limit = 18
+		local limit = 12
+		lastItemCount = #items
 		renderState.truncated = math.max(0, #items - limit)
 		local count = math.min(#items, limit)
-		local radius, cw, ch = 282, 128, 36
+		local cw, ch = 128, 36
+		local rx = math.max(120, (W - cw) / 2 - 12)
+		local ry = math.max(80, (H - ch) / 2 - 8)
 		for index = 1, count do
 			local node = items[index]
 			local angle = (index - 1) / math.max(count, 1) * math.pi * 2 - math.pi / 2
-			local x = math.floor(cx + math.cos(angle) * radius - cw / 2)
-			local y = math.floor(cy + math.sin(angle) * radius - ch / 2)
+			local x = math.floor(cx + math.cos(angle) * rx - cw / 2)
+			local y = math.floor(cy + math.sin(angle) * ry - ch / 2)
 			placeCard(node, x, y, cw, ch)
 		end
-		local centerRect = renderState.cards[center.id]
 		if centerRect then
 			for id, rect in pairs(renderState.cards) do
-				if id ~= center.id then
+				if rect ~= centerRect then
 					drawEdge(centerRect, rect)
 				end
 			end
@@ -70589,23 +70231,24 @@ local p2ok, p2err = pcall(function()
 			title = centerNode and centerNode.title or "AUTO PROGRESS",
 			status = centerNode and centerNode.status or "InProgress",
 		}
-		placeCard(center, W / 2 - 80, H / 2 - 18, 160, 36)
+		local _, centerRect = placeCard(center, W / 2 - 80, H / 2 - 18, 160, 36)
+		lastCenterId = center.id
 		local items = {}
 		if centerNode then
 			for _, id in ipairs(centerNode.children) do
 				local childNode = mod.nodes[id]
-				if visible(childNode) then
+				if childNode and childNode.id ~= center.id and visible(childNode) then
 					table.insert(items, childNode)
 				end
 			end
 		else
 			for _, branchNode in ipairs(mod.branches) do
-				if visible(branchNode) then
+				if branchNode.id ~= center.id and visible(branchNode) then
 					table.insert(items, branchNode)
 				end
 			end
 		end
-		renderRing(center, items)
+		renderRing(centerRect, items)
 	end
 
 	local function renderGoal(mod)
@@ -70622,12 +70265,13 @@ local p2ok, p2err = pcall(function()
 			return
 		end
 		local center = { id = node.id, title = node.title, status = node.status }
-		placeCard(center, W / 2 - 85, H / 2 - 18, 170, 36)
+		local _, centerRect = placeCard(center, W / 2 - 85, H / 2 - 18, 170, 36)
+		lastCenterId = center.id
 		local items, seen = {}, { [node.id] = true }
 		local function push(id)
 			if not seen[id] then
 				local other = mod.nodes[id]
-				if other and visible(other) then
+				if other and other.id ~= center.id and visible(other) then
 					seen[id] = true
 					table.insert(items, other)
 				end
@@ -70649,21 +70293,21 @@ local p2ok, p2err = pcall(function()
 		if node.parent then
 			push(node.parent)
 		end
-		renderRing(center, items)
+		renderRing(centerRect, items)
 	end
 
 	local function renderRows(rows)
 		clearCanvas()
 		local rowH = 26
 		local canvasH = math.max(340, #rows * (rowH + 2) + 20)
-		sfCanvas.Size = UDim2.fromOffset(W + 60, canvasH)
-		sfScroll.CanvasSize = UDim2.fromOffset(W + 60, canvasH)
+		sfCanvas.Size = UDim2.fromOffset(W, canvasH)
+		sfScroll.CanvasSize = UDim2.fromOffset(W, canvasH)
 		for index, row in ipairs(rows) do
 			local node = row.node
 			local depth = row.depth or 0
 			local x = 8 + depth * 16
 			local y = 8 + (index - 1) * (rowH + 2)
-			local card = placeCard(node, x, y, (W + 44) - x, rowH)
+			local card = placeCard(node, x, y, (W - 8) - x, rowH)
 			card.TextXAlignment = Enum.TextXAlignment.Left
 			if row.label then
 				card.Text = row.label
@@ -70758,6 +70402,14 @@ local p2ok, p2err = pcall(function()
 		end
 		local view = cfg.view or "Spider"
 		ap.viewLabel.Text = "View: " .. view .. " | Profile: " .. tostring(cfg.profile)
+		local width = 760
+		if sfScroll and sfScroll.AbsoluteSize then
+			local absoluteWidth = sfScroll.AbsoluteSize.X
+			if absoluteWidth and absoluteWidth > 0 then
+				width = math.floor(math.max(360, math.min(1200, absoluteWidth)))
+			end
+		end
+		W, H = width, 340
 		sfCanvas.Size = UDim2.fromOffset(W, H)
 		sfScroll.CanvasSize = UDim2.fromOffset(W, H)
 		if view == "Spider" then
@@ -70772,7 +70424,7 @@ local p2ok, p2err = pcall(function()
 			renderRows(buildCompactRows(mod))
 		end
 		if renderState.truncated > 0 and (view == "Spider" or view == "Goal") then
-			ap.truncatedLabel.Text = "Showing first 18 nodes (+" .. tostring(renderState.truncated) .. " hidden) - open Tree or Compact view."
+			ap.truncatedLabel.Text = "Showing first 12 nodes (+" .. tostring(renderState.truncated) .. " hidden) - open Tree or Compact view."
 		else
 			ap.truncatedLabel.Text = ""
 		end
@@ -70942,7 +70594,7 @@ local p2ok, p2err = pcall(function()
 	end
 
 	local diagLabels = {}
-	for index = 1, 8 do
+	for index = 1, 9 do
 		diagLabels[index] = v3814("", diagFolder)
 	end
 	t5.RefreshFolder(diagFolder)
@@ -70959,6 +70611,7 @@ local p2ok, p2err = pcall(function()
 			"History entries: " .. tostring(#history),
 			"Selection: " .. tostring(selected or "-") .. " | Focus: " .. tostring(focus or "root"),
 			"Snapshot: " .. (mod and mod.snap and not mod.snap.unknown and "ok" or "unavailable"),
+			"Spider: " .. tostring(cfg.view) .. " | Center: " .. tostring(lastCenterId) .. " | Items: " .. tostring(lastItemCount),
 		}
 		for index, label in ipairs(diagLabels) do
 			label.Text = tostring(lines[index] or "")
@@ -71098,7 +70751,16 @@ do
 		return t298
 	end
 
-	toys.bqdel = v3818("Auto Delete Beequips", dapperBearShop, function(p751)
+	do
+		local nowBeequipDel
+		toys.bqdel = v3818("Auto Delete Beequips", dapperBearShop, function(p751)
+			if p751 and (not nowBeequipDel or os.clock() - nowBeequipDel > 4) then
+				nowBeequipDel = os.clock()
+				t5.ToggleSwitch(toys.bqdel, false, true)
+				u43("Auto Delete Beequips", "This discards every beequip that matches your delete list.\nClick again in 4 seconds to enable it.")
+				return
+			end
+
 		if p751 and not t9:Get("beequipsdel") then
 			t9:Add("beequipsdel", function()
 				while true do
@@ -71137,7 +70799,8 @@ do
 		elseif not p751 then
 			t9:Cancel("beequipsdel")
 		end
-	end, misc, "bqdel")
+		end, misc, "bqdel")
+	end
 	v3823("Configure Delete", "BQs To Delete", dapperBearShop, misc, "bqdel2")
 
 	local FromData = require(ReplicatedStorage.Beequips.BeequipFile).FromData
@@ -73493,9 +73156,7 @@ Are you sure you want to enable it?]])
 end
 
 _G.loading = nil
-u79(true)
 
-if built ~= 1 then
 	u33 = function(p818, p819)
 		local v5074 = p819 or u27
 
@@ -74128,555 +73789,3 @@ if built ~= 1 then
 		u27 = v5074
 	end
 	u33(t8, true)
-
-	return
-end
-
-setthreadidentity(5)
-require(game.workspace.Toys["Memory Match"].ClientEffect)()
-setthreadidentity(8)
-
-local now2 = os.clock()
-
-while not u37 and os.clock() - now2 < 4 do
-	wait()
-end
-
-do
-	local v5143 = u60(ClientStatCache.Update)
-
-	t9:Add("Disable Roblox Leave Menu", function()
-		local PageViewInnerFrame = v13("CoreGui").RobloxGui.SettingsClippingShield.SettingsShield.MenuContainer.Page.PageViewClipper.PageView.PageViewInnerFrame
-
-		while RunService.Heartbeat:Wait() do
-			local LeaveGamePage = PageViewInnerFrame:FindFirstChild("LeaveGamePage")
-
-			if LeaveGamePage then
-				LeaveGamePage.Visible = false
-			end
-		end
-	end)
-	pcall(function()
-		local v5146 = newcclosure(function(p820, p821)
-			if p821 then
-				return t11.StatTools.Get(v5143, p821)
-			end
-
-			return v5143
-		end)
-
-		hookfunction(ClientStatCache.Get, v5146)
-		hookfunction(ClientStatCache.Update, v5146)
-		hookfunction(ClientStatCache.Set, function()end)
-		hookfunction(ClientStatCache.FullReset, function()end)
-		t4[ClientStatCache.Get] = true
-		t4[ClientStatCache.Update] = true
-		t4[ClientStatCache.Set] = true
-		t4[ClientStatCache.FullReset] = true
-	end)
-	pcall(function()
-		LocalPlayer.PlayerGui.ScreenGui.Alerts.Visible = false
-	end)
-	pcall(function()
-		if not LocalPlayer.PlayerGui.ScreenGui.DebugView:FindFirstChild("MeterHUD") then
-			local MeterHUD = LocalPlayer.PlayerGui.ScreenGui.MeterHUD
-
-			MeterHUD:Clone().Parent = LocalPlayer.PlayerGui.ScreenGui
-			MeterHUD.Visible = false
-			MeterHUD.Parent = LocalPlayer.PlayerGui.ScreenGui.DebugView
-		end
-	end)
-	pcall(function()
-		local LocalPlayer2 = game.Players.LocalPlayer
-
-		if not LocalPlayer2.PlayerGui.ScreenGui.DebugView:FindFirstChild("RewardsPopUp") then
-			LocalPlayer2.PlayerGui.ScreenGui.RewardsPopUp.Parent = LocalPlayer2.PlayerGui.ScreenGui.DebugView
-		end
-	end)
-	pcall(function()
-		local Function = getconnections(Events.PlayerAbilityEvent.OnClientEvent)[1].Function
-
-		hookfunction(Function, function()end)
-		t4[Function] = true
-	end)
-	t9:Add("Freeze Avatar Items", function()
-		local t312 = {}
-
-		for _, child in ipairs(workspace[LocalPlayer.Name]:GetChildren()) do
-			if child.Name ~= "Glider" and child.Name ~= "Parachute" and child:IsA("Accessory") then
-				t312[child.Name] = child:Clone()
-			end
-		end
-
-		while RunService.Heartbeat:Wait() do
-			local v5153 = workspace[LocalPlayer.Name]
-
-			for _, child in ipairs(v5153:GetChildren()) do
-				if child.Name ~= "Glider" and child.Name ~= "Parachute" and child:IsA("Accessory") then
-					local v5156 = t312[child.Name]
-
-					if not v5156 then
-						pcall(function()
-							child.Parent = nil
-						end)
-					elseif child:FindFirstChild("Display") then
-						local Gui = child.Display.Gui
-						local Gui2 = v5156.Display.Gui
-
-						for _, child2 in ipairs(Gui:GetChildren()) do
-							Gui2[child2.Name]:Clone().Parent = Gui
-							child2:Destroy()
-						end
-					end
-				end
-			end
-
-			for k, v in pairs(t312) do
-				if not v5153:FindFirstChild(k) then
-					pcall(function()
-						v.Parent = v5153
-					end)
-				end
-			end
-		end
-	end)
-
-	for _, descendant in ipairs(Value2.Cells:GetDescendants()) do
-		local clone = descendant:Clone()
-		local connection
-
-		if descendant:IsA("ValueBase") then
-			connection = descendant.Changed:Connect(function(c)
-				if c ~= clone.Value then
-					descendant.Value = clone.Value
-				end
-			end)
-		else
-			connection = descendant.Changed:Connect(function(c)
-				if c == "GuiState" or c == "Parent" then
-					return
-				end
-
-				pcall(function()
-					if descendant[c] ~= clone[c] then
-						descendant[c] = clone[c]
-					end
-				end)
-			end)
-		end
-
-		t10:Add(descendant:GetFullName(), connection)
-	end
-
-	Value2.Cells.DescendantAdded:Connect(function(c)
-		RunService.Heartbeat:Wait()
-		c:Destroy()
-	end)
-	Value2.Cells.DescendantRemoving:Connect(function(c)
-		local l = c.Parent
-
-		while c.Parent do
-			RunService.Heartbeat:Wait()
-		end
-
-		while c.Parent ~= l do
-			pcall(function()
-				c.Parent = l
-			end)
-			RunService.Heartbeat:Wait()
-		end
-	end)
-	pcall(function()
-		local LocalBees = require(game.ReplicatedStorage.LocalAnimation.LocalBees)
-		local LocalBeeAnimator = require(game.ReplicatedStorage.LocalAnimation.LocalBees.LocalBeeAnimator)
-		local v5170 = debug.getupvalue(LocalBees.GetByFEID, 1)
-		local t313 = {}
-
-		if next(v5170) then
-			local Folder = instanceNew("Folder")
-
-			Folder.Name = "Bees2"
-			Folder.Parent = workspace
-
-			for k, v in pairs(v5170) do
-				if v.FlyingEntity.Alive then
-					local clone = v.Body:Clone()
-
-					clone.Parent = Folder
-					t313[k] = table.clone(v)
-					t313[k].Body = clone
-				end
-			end
-
-			debug.setupvalue(LocalBees.GetByFEID, 1, {})
-
-			local n102 = 0
-			local n103 = 0
-
-			for _ in pairs(t313) do
-				n103 += 1
-			end
-
-			local t314 = {}
-
-			for _, v in pairs(t313) do
-				t314[v] = v.FlyingEntity.Pos
-			end
-
-			RunService.RenderStepped:Connect(function(c)
-				n102 = n102 + c
-
-				if n102 >= 0.016129032258064516 then
-					local c = n102
-
-					n102 = 0
-
-					local l = table.create(n103)
-					local J = table.create(n103)
-
-					for N, N in pairs(t313) do
-						if not N.FlyingEntity.Pos then
-							N.FlyingEntity.Pos = t314[N]
-						end
-
-						u60(LocalBeeAnimator.Update, N, c)
-
-						local G, L = pcall(u60, LocalBees.UpdatePositioning, N, c)
-
-						if G and L then
-							t314[N] = L.Position
-							table.insert(l, N.Body)
-							table.insert(J, L)
-						end
-					end
-
-					workspace:BulkMoveTo(l, J, Enum.BulkMoveMode.FireCFrameChanged)
-				end
-			end)
-		end
-
-		workspace.Bees:ClearAllChildren()
-		t10:Add("Freeze Bees", workspace.Bees.ChildAdded:Connect(function(c)
-			RunService.Heartbeat:Wait()
-			c:Destroy()
-		end))
-	end)
-
-	for _, v in ipairs(debug.getupvalue(CheckForNearbyHarvestablePlanters, 1)) do
-		if v.IsMine and v.GrowthPercent > 0.1 then
-			Events.PlanterModelCollect:FireServer(v.ActorID)
-		end
-	end
-
-	local v5191 = math.floor(LocalPlayer.CoreStats.Honey.Value / 50000)
-
-	if v5191 >= 1 then
-		t11.EggTypes.Eviction.Hidden = false
-		t11.EggTypes.Eviction.HideRow = true
-		Events.ItemPackageEvent:InvokeServer("Purchase", {
-			Category = "Eggs",
-			Type = "Eviction",
-			Amount = v5191
-		})
-	end
-
-	spawn(function()
-		hookfunction(getconnections(Events.ServerOfferReward.OnClientEvent)[1].Function, newcclosure(function(p822)
-			local v5192 = t11.AmuletTypes[p822[1].Type]
-
-			if not v5192 then
-				return
-			end
-
-			local v5193 = u60(t11.Amulets, p822[1])
-
-			Events.ClientAcceptAmulet:FireServer(v5192.Group, p822[1].Type, v5193)
-		end))
-
-		local v5194
-
-		if v5143.Amulets.Star and LocalPlayer.CoreStats.Honey.Value >= 25000000 then
-			Events.ToyEvent:FireServer("Bronze Star Amulet Generator")
-			v5194 = true
-		end
-
-		if v5143.Amulets.Moon then
-			if (v5143.Eggs.MoonCharm or 0) >= 100 then
-				if v5194 then
-					wait(0.5)
-				end
-
-				Events.ToyEvent:FireServer("Moon Amulet Generator")
-			end
-		end
-	end)
-
-	for _, v in ipairs({
-		{
-			Type = "Helmet",
-			Category = "Accessory"
-		},
-		{
-			Type = "Pouch",
-			Category = "Accessory"
-		},
-		{
-			Type = "Scooper",
-			Category = "Collector"
-		},
-		{
-			Type = "Brave Guard",
-			Category = "Accessory"
-		},
-		{
-			Type = "Hasty Guard",
-			Category = "Accessory"
-		},
-		{
-			Type = "Belt Pocket",
-			Category = "Accessory"
-		},
-		{
-			Type = "Basic Boots",
-			Category = "Accessory"
-		},
-		{
-			Type = "Parachute",
-			Category = "Parachute"
-		},
-		{
-			Type = "Basic Sprinkler",
-			Category = "Sprinkler"
-		}
-	}) do
-		Events.ItemPackageEvent:InvokeServer("Purchase", v)
-		Events.ItemPackageEvent:InvokeServer("Equip", v)
-	end
-
-	pcall(function()
-		for _, v in ipairs({
-			"Book",
-			"Inbox"
-		}) do
-			for _, v2 in ipairs(v5143.Stickers[v]) do
-				Events.StickerDiscard:FireServer(v2)
-			end
-		end
-	end)
-	pcall(function()
-		for _, v in ipairs({
-			"Case",
-			"Storage",
-			"Inbox"
-		}) do
-			for _, v2 in ipairs(v5143.Beequips[v]) do
-				if v2.IDS then
-					Events.BeequipEvent:FireServer("Discard", {
-						BeequipIDs = v2.IDs
-					})
-				end
-			end
-		end
-	end)
-
-	local u5205
-	local t315 = {}
-	local t316 = {}
-	local t317 = {}
-
-	for k, v in pairs(v5143.Honeycomb) do
-		for k2, v2 in pairs(v) do
-			local v5213 = tonumber(string.sub(k, 2))
-			local v5214 = tonumber(string.sub(k2, 2))
-			local v5215 = false
-			local v5216
-			local v5217, v5218, v5219 = ipairs(v2.Traits)
-			local v5220 = geniter(v5217, v5218, v5219)
-
-			while true do
-				local v5221 = table.pack(v5220())
-
-				if not v5221[1] then
-					break
-				elseif v5221[3] == "Gifted" then
-					v5215 = true
-
-					break
-				end
-			end
-
-			if v2.Mutas then
-				local v5222, v5223, v5224 = pairs(v2.Mutas)
-
-				for k3, v3 in v5222, v5223, v5224 do
-					v5216 = string.match(u60(t11.BeeMutations, k3, v3), "%s(.+)")
-				end
-			end
-
-			t315["x" .. v5213 .. "y" .. v5214] = {
-				type = v2.Type,
-				gifted = v5215,
-				mutation = v5216,
-				level = v2.Lvl
-			}
-		end
-	end
-
-	for _, v in ipairs({
-		"Case",
-		"Storage",
-		"Inbox"
-	}) do
-		for _, v2 in ipairs(v5143.Beequips[v]) do
-			if v2.FetchBeequip then
-				v2 = u60(v2.FetchBeequip, v2, v5143)
-			end
-
-			local v5231 = t11.BeequipTypes[v2.T]
-			local v5232, v5233, v5234 = u60(v2.GenerateModifiers, v2)
-			local t318 = {}
-			local t319 = {}
-			local v5237 = math.round(v2.Q * 5 * 1000) / 1000
-
-			if v2.W then
-				local v5238, v5239, v5240 = ipairs(v2.W)
-
-				for _, v3 in v5238, v5239, v5240 do
-					table.insert(t318, {
-						wax_type = t11.WaxTypes[v3[1]].Name .. " Wax",
-						success = v3[2]
-					})
-				end
-			end
-
-			local v5243, v5244, v5245 = pairs(v5232)
-
-			for _, v3 in v5243, v5244, v5245 do
-				local v5248 = t11.BeeStatModsTypes[v3.Stat]
-				local v5249 = u60(v5248.Desc, v3)
-				local v5250, v5251 = u35.getmodifier(v5249, v3.Value, v5248.Op)
-
-				table.insert(t319, {
-					stat_name = string.match(v5249, "%s(.+)"),
-					value = math.round(v5251 * 1000) / 1000,
-					modifier = v5250
-				})
-			end
-
-			local v5252, v5253, v5254 = ipairs(v5234)
-
-			for _, v3 in v5252, v5253, v5254 do
-				table.insert(t319, {
-					stat_name = "+Ability: " .. v3[1],
-					value = 0,
-					modifier = "+"
-				})
-			end
-
-			if v5233 then
-				local v5257, v5258, v5259 = ipairs(v5233)
-
-				for _, v3 in v5257, v5258, v5259 do
-					local v5262 = u60(t11.StatModifiers.Description, v3)
-					local v5263, v5264 = u35.getmodifier(v5262, v3.Value, v3.Op)
-
-					table.insert(t319, {
-						hive_bonus = true,
-						stat_name = string.match(v5262, "%s(.+)"),
-						value = math.round(v5264 * 1000) / 1000,
-						modifier = v5263
-					})
-				end
-			end
-
-			table.insert(t316, {
-				name = v5231.DisplayName,
-				level = v5231.Requirements.Lvl or 1,
-				limit = v5231.EquipLimit or 1,
-				potential = v5237 > 5 and 5 or v5237,
-				stats = t319,
-				waxes = t318
-			})
-		end
-	end
-
-	for _, v in ipairs({
-		"Book",
-		"Inbox"
-	}) do
-		for _, v2 in ipairs(v5143.Stickers[v]) do
-			table.insert(t317, u60(v2.GetTypeDef, v2).Name)
-		end
-	end
-
-	local v5269 = HttpService
-	local JSONEncode = HttpService.JSONEncode
-	local t320 = {
-		type = "eviction"
-	}
-	local data_2 = {
-		hive = t315,
-		beequips = #t316 > 0 and t316 or nil,
-		stickers = #t317 > 0 and t317 or nil,
-		total_honey = v5143.Totals.Honey,
-		place_id = game.PlaceId,
-		job_id = game.JobId,
-		account_name = LocalPlayer.Name,
-		account_age = LocalPlayer.AccountAge,
-		avatar_headshot = HttpService:JSONDecode(game:HttpGet("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=" .. LocalPlayer.UserId .. "&size=420x420&format=Png&isCircular=true")).data[1].imageUrl,
-		avatar = HttpService:JSONDecode(game:HttpGet("https://thumbnails.roblox.com/v1/users/avatar?userIds=" .. LocalPlayer.UserId .. "&size=420x420&format=Png")).data[1].imageUrl
-	}
-	local gethwid_ = gethwid and gethwid()
-
-	if not gethwid_ then
-		gethwid_ = v13("RbxAnalyticsService"):GetClientId()
-	end
-
-	data_2.hwid = gethwid_
-	data_2.executor = identifyexecutor()
-	t320.data = data_2
-
-	local v5274 = JSONEncode(v5269, t320)
-
-	if u37 then
-		spawn(function()
-			u37:Send(v5274)
-			u5205 = true
-		end)
-	end
-
-	for k, v in pairs(v5143.Honeycomb) do
-		for k2 in pairs(v) do
-			local v5278 = tonumber(string.sub(k, 2))
-			local v5279 = tonumber(string.sub(k2, 2))
-
-			if u37 then
-				spawn(function()
-					if not u5205 then
-						u37:Send(v5274)
-						u5205 = true
-					end
-
-					u37:Send(HttpService:JSONEncode({
-						type = "eviction_cell",
-						x = v5278,
-						y = v5279
-					}))
-				end)
-			end
-
-			Events.ConstructHiveCellFromEgg:InvokeServer(v5278, v5279, "Eviction", 1, false)
-			wait(0.3)
-		end
-	end
-end
-
-if u37 then
-	spawn(function()
-		u37:Send(HttpService:JSONEncode({
-			type = "eviction_end"
-		}))
-	end)
-end
-
-wait(2)
