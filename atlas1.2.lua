@@ -1933,6 +1933,8 @@ do
 							workspace.Gates
 						}
 						raycastParams.FilterType = Enum.RaycastFilterType.Include
+						-- The built-in points only lose entries. Never cache visibility or links.
+						local lastGoal, lastIndex, lastPoint
 						u130 = function(p69, p70, p71, p72, p73, p74, p75)
 							local v359 = p73 or u68
 							local v360 = p74 or u69
@@ -1950,19 +1952,25 @@ do
 							local v367
 							local v368
 
+							local cached = not p73 and lastIndex and lastGoal == p71 and v359[lastIndex] == lastPoint
+							if cached then v366 = lastIndex end
 							for k, v in pairs(v359) do
 								if p69 and p69.cancelled then
 									return
 								end
 
 								local magnitude = (p70 - v).magnitude
-								local magnitude2 = (p71 - v).magnitude
 
 								if (not v367 or magnitude < v367) and (p75 or magnitude < 100 and not workspace:Raycast(p70, v - p70, raycastParams)) then
 									v367 = magnitude
 									v365 = k
 								end
 
+								if cached then
+									if v367 == 0 then break end
+									continue
+								end
+								local magnitude2 = (p71 - v).magnitude
 								if not v368 or magnitude2 < v368 then
 									v368 = magnitude2
 									v366 = k
@@ -1972,6 +1980,9 @@ do
 							if v365 then
 								if v366 then
 									local magnitude = (p71 - p70).magnitude
+									if not p73 then
+										lastGoal, lastIndex, lastPoint = p71, v366, v359[v366]
+									end
 									local v374 = v359[v366]
 									local t43 = {
 										[v365] = {
@@ -2037,13 +2048,17 @@ do
 													break
 												end
 
-												table.insert(t46, 1, {
+												table.insert(t46, {
 													Position = v359[parent],
 													Label = v390.connection
 												})
 												parent = v390.parent
 											end
 
+											for left = 1, math.floor(#t46 / 2) do
+												local right = #t46 - left + 1
+												t46[left], t46[right] = t46[right], t46[left]
+											end
 											table.insert(t46, {
 												Position = p71,
 												Label = ""
@@ -2062,7 +2077,7 @@ do
 											local v394 = v359[k]
 
 											if not t44[k] then
-												local v395 = (not p72 or v == "" or v == "Jump" or v == "Jump1" or v == "CoconutJump" or v == "MultiJump" or v == "Drop" or v == "Wait" or (p70 - p71).magnitude < 300) and v380 + (v394 - v391).magnitude or v380 + (p70 - v391).magnitude * 0.7
+												local v395 = (not p72 or v == "" or v == "Jump" or v == "Jump1" or v == "CoconutJump" or v == "MultiJump" or v == "Drop" or v == "Wait" or magnitude < 300) and v380 + (v394 - v391).magnitude or v380 + (p70 - v391).magnitude * 0.7
 
 												if t43[k] then
 													if v395 < t43[k][1] then
@@ -2109,7 +2124,8 @@ do
 							owner, inAir, deployed, nextLaunch, nextDeploy, deployAttempts = Humanoid, false, false, 0, 0, 0
 						end
 						if not owner or not owner.Parent then return end
-						if Character:FindFirstChild("Glider") then
+						local gliding = Character:FindFirstChild("Glider")
+						if gliding then
 							deployed = true
 						end
 						local state = owner:GetState()
@@ -2122,6 +2138,7 @@ do
 						) then
 							resetFlight()
 						end
+						return gliding
 					end
 					local function triggerGliderInput(actor, midair)
 						if midair then
@@ -2151,16 +2168,57 @@ do
 						end)
 					end
 					t10:Add("gliderLanding", RunService.Heartbeat:Connect(observeFlight))
-					glideStep = function(distance, rise, required)
+					-- Reuse filters until the character or its collision group changes.
+					local filter, filteredCharacter, group
+					local function sweep(origin, direction)
+						local root = HumanoidRootPart
+						if filteredCharacter ~= Character or group ~= root.CollisionGroup then
+							local params = RaycastParams.new()
+							params.FilterDescendantsInstances = { Character }
+							params.RespectCanCollide = true
+							params.CollisionGroup = root.CollisionGroup
+							filter, filteredCharacter, group = params, Character, root.CollisionGroup
+						end
+						return workspace:Blockcast(CFrame.new(origin), root.Size, direction, filter)
+					end
+
+					local function clearLaunch(target, airborne)
+						local root = HumanoidRootPart
+						local start = root.Position
+						local offset = target - start
+						local flat = Vector3.new(offset.X, 0, offset.Z)
+						local distance = flat.Magnitude
+						local speed = Humanoid.WalkSpeed
+						if speed <= 0 or distance == 0 or workspace.Gravity <= 0 then return true end
+						local lift = 0
+						if not airborne then
+							lift = Humanoid.UseJumpPower and Humanoid.JumpPower ^ 2 / (2 * workspace.Gravity) or Humanoid.JumpHeight
+						end
+						local flight = math.min(distance / 70, (lift - offset.Y) / 24)
+						if flight <= 0 or flight * (70 - speed) <= (airborne and 0 or speed * 0.14) then return false end
+						local up = Vector3.new(0, lift, 0)
+						if lift > 0 and sweep(start, up) then return false end
+						return not sweep(start + up, (flat.Unit * 70 - Vector3.new(0, 24, 0)) * flight)
+					end
+
+					local checkAfter, checkedTarget, checkedOwner, checkedAir, allowed = 0
+					local function canLaunch(target, now)
+						if not target then return true end
+						if owner ~= checkedOwner or inAir ~= checkedAir or now >= checkAfter
+							or (target - checkedTarget).Magnitude > HumanoidRootPart.Size.X then
+							local ok, clear = pcall(clearLaunch, target, inAir)
+							allowed = not ok or clear
+							checkedTarget, checkedOwner, checkedAir = target, owner, inAir
+							checkAfter = now + 0.14
+						end
+						return allowed
+					end
+					glideStep = function(distance, rise, required, target)
 						if not required and (not t12.vars.glider or Humanoid.WalkSpeed > 70) then return end
 						if not required and t12.autofarm.enabled and t1.status == "farm" then return end
 						if Humanoid.Health <= 0
 							or HumanoidRootPart.Position.Y >= 1000 or rise > 10 then return end
-						observeFlight()
-						if Character:FindFirstChild("Glider") then
-							deployed = true
-							return
-						end
+						if observeFlight() then return end
 						if inAir then
 							local state = Humanoid:GetState()
 							local now = os.clock()
@@ -2171,6 +2229,7 @@ do
 								or (state ~= Enum.HumanoidStateType.Freefall and state ~= Enum.HumanoidStateType.Jumping)
 								or HumanoidRootPart.AssemblyLinearVelocity.Y > 4
 								or now < nextDeploy then return end
+							if not required and not canLaunch(target, now) then return end
 							deployed = true
 							deployAttempts += 1
 							nextDeploy = now + 0.3
@@ -2178,16 +2237,38 @@ do
 						else
 							local now = os.clock()
 							if distance < 12 or (not required and now < nextLaunch) or Humanoid.Jump then return end
+							if not required and not canLaunch(target, now) then return end
 							nextLaunch = now + (required and 0.35 or 0.55)
 							nextDeploy = now + 0.14
 							triggerGliderInput(Humanoid, false)
 						end
 					end
+					-- One grounded escape attempt per stalled plain waypoint.
+					local function escapeDirection(origin, forward)
+						local root = HumanoidRootPart
+						local width = root.Size.Magnitude
+						local ahead = forward * width
+						if not sweep(origin, ahead) then return end
+						local side = Vector3.new(-ahead.Z, 0, ahead.X)
+						local down = Vector3.new(0, -(math.abs(Humanoid.HipHeight) + width), 0)
+						for sign = -1, 1, 2 do
+							local step = side * sign
+							if not sweep(origin, step) and not sweep(origin + step, ahead)
+								and sweep(origin + step, down) and sweep(origin + step + ahead, down) then
+								return step.Unit
+							end
+						end
+					end
 					v132 = function(p80, p81, p82, p83)
 						local now2 = os.clock()
+						local actor, root = Humanoid, HumanoidRootPart
+						local function stopped()
+							return not actor or not root or actor ~= Humanoid or root ~= HumanoidRootPart or not actor.Parent
+								or not root.Parent or actor.Health <= 0 or (p80 and p80.cancelled)
+						end
 
 						while true do
-							if Humanoid.Health ~= 0 and (not p80 or not p80.cancelled) then
+							if not stopped() then
 								if not Character:FindFirstChild("Glider")
 									and (Humanoid.Jump or Humanoid:GetState() == Enum.HumanoidStateType.Freefall or Humanoid:GetState() == Enum.HumanoidStateType.Landed)
 									and os.clock() - now2 < 0.6 then
@@ -2202,14 +2283,14 @@ do
 							break
 						end
 
-						if Humanoid.Health == 0 or p80 and p80.cancelled then
+						if stopped() then
 							return
 						end
 
 						if not p83 then
 							p83 = u130(p80, HumanoidRootPart.Position, p81, t12.vars.cannon)
 
-							if Humanoid.Health == 0 or p80 and p80.cancelled then
+							if stopped() then
 								return
 							end
 
@@ -2223,7 +2304,7 @@ do
 						end
 
 						for i_, v in ipairs(p83) do
-							if Humanoid.Health == 0 or p80 and p80.cancelled then
+							if stopped() then
 								return
 							end
 
@@ -2249,6 +2330,7 @@ do
 
 								while v419 > 16 and (Humanoid.Jump or Humanoid:GetState() == Enum.HumanoidStateType.Freefall or Humanoid:GetState() == Enum.HumanoidStateType.Landed or Character:FindFirstChild("Glider")) and os.clock() - now3 < 0.8 do
 									RunService.Heartbeat:Wait()
+									if stopped() then return end
 
 									local v420 = v.Position.X - HumanoidRootPart.Position.X
 									local v421 = v.Position.Z - HumanoidRootPart.Position.Z
@@ -2267,10 +2349,19 @@ do
 							local now3 = os.clock()
 							local Position2 = HumanoidRootPart.Position
 							local n14 = 0
+							local attempted, escape, escapeUntil
+							local goal
+							if v.Label == "" and p82 ~= "Tunnel Bear" then
+								goal = v.Position
+								for j = i_ + 1, math.min(i_ + 5, #p83) do
+									if p83[j].Label ~= "" then break end
+									goal = p83[j].Position
+								end
+							end
 							local hopped = false
 
 							while true do
-								if Humanoid.Health == 0 or p80 and p80.cancelled then
+								if stopped() then
 									return
 								end
 
@@ -2295,18 +2386,17 @@ do
 									end
 								end
 
-								if v.Label == "" and p82 ~= "Tunnel Bear" then
-									local goal = v.Position
-									for j = i_ + 1, math.min(i_ + 5, #p83) do
-										if p83[j].Label ~= "" then break end
-										goal = p83[j].Position
-									end
+								local direction = Vector3.new(v425, 0, v426).Unit
+								if escape and os.clock() < escapeUntil and Humanoid.FloorMaterial ~= Enum.Material.Air then
+									direction = escape
+								elseif goal then
 									local delta = goal - curPos
-									glideStep(Vector3.new(delta.X, 0, delta.Z).Magnitude, delta.Y)
+									glideStep(Vector3.new(delta.X, 0, delta.Z).Magnitude, delta.Y, false, goal)
 								end
-								Humanoid:Move(Vector3.new(v425, 0, v426).Unit, false)
+								Humanoid:Move(direction, false)
 
 								local result = RunService.PreRender:Wait()
+								if stopped() then return end
 
 								if not (os.clock() - now3 > 0.15) or not ((HumanoidRootPart.Position - Position2).magnitude < 0.1) then
 									Position2 = HumanoidRootPart.Position
@@ -2317,6 +2407,16 @@ do
 
 								n14 += result
 
+								if hopped and not attempted and isPlainMid and n14 > 0.15 and Humanoid.FloorMaterial ~= Enum.Material.Air then
+									attempted = true
+									local ok, side = pcall(escapeDirection, root.Position, direction)
+									if ok and side then
+										escape = side
+										escapeUntil = os.clock() + math.min(0.25, root.Size.Magnitude / math.max(1, actor.WalkSpeed))
+										n14 = 0
+										continue
+									end
+								end
 								if not hopped and n14 > 0.15 and Humanoid.FloorMaterial ~= Enum.Material.Air then
 									hopped = true
 									n14 = 0
@@ -2447,7 +2547,8 @@ do
 
 						v445 = true
 						if not p100 and p94 < 12 and (not t1.task1 or t1.task1.name ~= "tunnelbear") then
-							glideStep(math.sqrt(v448), (p99 and p93.Position.Y or p93.Y) - HumanoidRootPart.Position.Y)
+							local target = p99 and p93.Position or p93
+							glideStep(math.sqrt(v448), target.Y - HumanoidRootPart.Position.Y, false, target)
 						end
 						Humanoid:Move(Vector3.new(v446, 0, v447).Unit, false)
 
@@ -42170,7 +42271,7 @@ do
 						break
 					end
 
-					glideStep((p230 - HumanoidRootPart.Position).Magnitude, p230.Y - HumanoidRootPart.Position.Y)
+					glideStep((p230 - HumanoidRootPart.Position).Magnitude, p230.Y - HumanoidRootPart.Position.Y, false, p230)
 					Humanoid:Move(Vector3.new(p230.X - HumanoidRootPart.Position.X, 0, p230.Z - HumanoidRootPart.Position.Z).Unit, false)
 
 					local result = RunService.PreRender:Wait()
@@ -50908,7 +51009,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 									break
 								end
 
-								glideStep(math.sqrt(v2270 * v2270 + v2271 * v2271), v2263.Y - HumanoidRootPart.Position.Y)
+								glideStep(math.sqrt(v2270 * v2270 + v2271 * v2271), v2263.Y - HumanoidRootPart.Position.Y, false, v2263)
 								Humanoid:Move(Vector3.new(v2270, 0, v2271).Unit, false)
 
 								local result = RunService.PreRender:Wait()

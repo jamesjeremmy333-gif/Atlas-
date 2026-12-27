@@ -5,6 +5,11 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Reuse the last route goal, build paths in linear time after search,
+  and check cancellation after movement waits. Try one side step after
+  a stalled hop. Check optional Glider launches for time gain and clearance.
+  Updated route notes and corrected the loader and deployment details.
+
 - Protected GUI error logging with an Output fallback. Scheduler errors now
   include task names and original tracebacks, even when GUI access is denied.
 

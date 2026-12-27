@@ -29,7 +29,7 @@ No test command exists. Game runtime is needed to test behavior in Roblox.
 
 [Atlas 1.0](../reference/Atlas1.0.lua) is a read-only reference.
 [Atlas 1.2](../atlas1.2.lua) is the WebSocket development version.
-The existing loader still runs main.lua.
+The loader fetches a pinned Atlas 1.2 from the Atlas- URL. It checks the digest when crypt.hash is available. Local edits need a direct run.
 
 Rare TP uses one menu entry per item. Field and Memory Match icons can differ.
 The menu also reads EggTypes at startup. Missing icons trigger warnings.
@@ -65,13 +65,23 @@ Other places open a compact Home panel with uptime, FPS, ping, a server
 link and Rejoin. The panel does not run Bee Swarm tasks or queue a script
 on teleport. Drag the panel to move it. Close it with ×.
 
+### Route checks
+
+The planner remembers only the last built-in goal node. It checks that
+the point still exists and scans starts for live visibility. Custom graphs
+skip this cache. A plain intermediate step can try one short side move
+after a stalled hop. It checks both clearance and floor support. Changing
+the character or cancelling the task ends the waypoint loop.
+
 ### Glider travel in Atlas 1.2
 
 Auto Farm skips optional Glider launches on fields. Required route steps remain active.
 Settings > Movement > Use Glider keeps normal steering on direct runs and
-ordinary waypoints, including precomputed paths. At WalkSpeed up to 70,
-Atlas launches at 12 studs or more. It sends one more jump when vertical
-speed falls to 2 studs/s or lower with at least 5 studs left. Landing resets
+ordinary waypoints, including precomputed paths. Optional launches need at least 12 studs and an estimated time gain.
+Atlas checks the jump and descent with root-sized Blockcasts. It retries
+the check after 0.14 s or when the flight state changes. If a query fails,
+the old launch rules apply. Deployment needs at least 5 studs left and
+vertical speed at or below 4 studs/s. Landing resets
 the latch. Route handlers share the latch.
 The supplied Glider stats are 70 forward and 24 down in studs per second.
 
