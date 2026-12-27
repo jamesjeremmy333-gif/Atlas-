@@ -2093,50 +2093,100 @@ do
 						end
 					end
 
-					-- Re-arm only after landing. The replicated Glider can appear late.
-					local owner, inAir, deployed, nextLaunch = nil, false, false, 0
+					-- Re-arm only after landing. Fire JumpRequest in midair so BSS deploys the glider reliably.
+					local owner, inAir, deployed, nextLaunch, nextDeploy, deployAttempts = nil, false, false, 0, 0, 0
+					local function resetFlight()
+						inAir, deployed, deployAttempts = false, false, 0
+						nextLaunch = os.clock() + 0.08
+						nextDeploy = 0
+					end
 					local function observeFlight()
 						if owner ~= Humanoid then
-							owner, inAir, deployed, nextLaunch = Humanoid, false, false, 0
+							owner, inAir, deployed, nextLaunch, nextDeploy, deployAttempts = Humanoid, false, false, 0, 0, 0
 						end
 						if not owner or not owner.Parent then return end
+						if Character:FindFirstChild("Glider") then
+							deployed = true
+						end
 						local state = owner:GetState()
 						if owner.FloorMaterial == Enum.Material.Air or state == Enum.HumanoidStateType.Jumping then
 							inAir = true
-						elseif inAir and (state == Enum.HumanoidStateType.Landed or state == Enum.HumanoidStateType.Running) then
-							inAir, deployed, nextLaunch = false, false, os.clock() + 0.15
+						elseif inAir and owner.FloorMaterial ~= Enum.Material.Air and (
+							state == Enum.HumanoidStateType.Landed
+							or state == Enum.HumanoidStateType.Running
+							or state == Enum.HumanoidStateType.RunningNoPhysics
+						) then
+							resetFlight()
 						end
+					end
+					local function triggerGliderInput(actor, midair)
+						if midair then
+							local fired = false
+							if typeof(firesignal) == "function" then
+								fired = pcall(firesignal, UserInputService.JumpRequest)
+							end
+							if not fired and typeof(getconnections) == "function" then
+								local ok, conns = pcall(getconnections, UserInputService.JumpRequest)
+								if ok and conns then
+									for _, conn in ipairs(conns) do
+										if pcall(function() conn:Fire() end) then
+											fired = true
+										end
+									end
+								end
+							end
+							if fired then
+								return
+							end
+						end
+						actor.Jump = true
+						RunService.Heartbeat:Once(function()
+							RunService.Heartbeat:Once(function()
+								if actor.Parent then actor.Jump = false end
+							end)
+						end)
 					end
 					t10:Add("gliderLanding", RunService.Heartbeat:Connect(observeFlight))
 					glideStep = function(distance, rise, required)
 						if not required and (not t12.vars.glider or Humanoid.WalkSpeed > 70) then return end
-						if not required and t12.autofarm.enabled and (t1.status == "farm" or v67(HumanoidRootPart.Position)) then return end
+						if not required and t12.autofarm.enabled and t1.status == "farm" then return end
 						if Humanoid.Health <= 0
 							or HumanoidRootPart.Position.Y >= 1000 or rise > 10 then return end
 						observeFlight()
-						if Character:FindFirstChild("Glider") then deployed = inAir return end
+						if Character:FindFirstChild("Glider") then
+							deployed = true
+							return
+						end
 						if inAir then
 							local state = Humanoid:GetState()
+							local now = os.clock()
+							if required and deployed and deployAttempts < 2 and now >= nextDeploy then
+								deployed = false
+							end
 							if deployed or distance < 5 or Humanoid.FloorMaterial ~= Enum.Material.Air
 								or (state ~= Enum.HumanoidStateType.Freefall and state ~= Enum.HumanoidStateType.Jumping)
-								or HumanoidRootPart.AssemblyLinearVelocity.Y > 2 then return end
+								or HumanoidRootPart.AssemblyLinearVelocity.Y > 4
+								or now < nextDeploy then return end
 							deployed = true
+							deployAttempts += 1
+							nextDeploy = now + 0.3
+							triggerGliderInput(Humanoid, true)
 						else
-							if distance < 12 or os.clock() < nextLaunch or Humanoid.Jump then return end
-							nextLaunch = os.clock() + 0.65
+							local now = os.clock()
+							if distance < 12 or (not required and now < nextLaunch) or Humanoid.Jump then return end
+							nextLaunch = now + (required and 0.35 or 0.55)
+							nextDeploy = now + 0.14
+							triggerGliderInput(Humanoid, false)
 						end
-						local actor = Humanoid
-						actor.Jump = true
-						RunService.Heartbeat:Once(function()
-							if actor.Parent then actor.Jump = false end
-						end)
 					end
 					v132 = function(p80, p81, p82, p83)
 						local now2 = os.clock()
 
 						while true do
 							if Humanoid.Health ~= 0 and (not p80 or not p80.cancelled) then
-								if (Humanoid.Jump or Humanoid:GetState() == Enum.HumanoidStateType.Freefall or Humanoid:GetState() == Enum.HumanoidStateType.Landed or Character:FindFirstChild("Glider")) and os.clock() - now2 < 4 then
+								if not Character:FindFirstChild("Glider")
+									and (Humanoid.Jump or Humanoid:GetState() == Enum.HumanoidStateType.Freefall or Humanoid:GetState() == Enum.HumanoidStateType.Landed)
+									and os.clock() - now2 < 0.6 then
 									RunService.Heartbeat:Wait()
 
 									continue
@@ -2162,8 +2212,7 @@ do
 							if not p83 then
 								t6.error("No path found", p82 and "(" .. p82 .. ")" or nil)
 
-
-								wait(1)
+								wait(0.25)
 
 								return
 							end
@@ -2188,17 +2237,13 @@ do
 
 							local Y = HumanoidRootPart.Position.Y
 
-							if v.Label == "Jump1" and Humanoid.WalkSpeed > 55 then
-								wait(0.1)
-							end
-
 							if v.Label == "Jump" or v.Label == "Jump1" then
 								local now3 = os.clock()
 								local v417 = v.Position.X - HumanoidRootPart.Position.X
 								local v418 = v.Position.Z - HumanoidRootPart.Position.Z
 								local v419 = v417 * v417 + v418 * v418
 
-								while v419 > 16 and (Humanoid.Jump or Humanoid:GetState() == Enum.HumanoidStateType.Freefall or Humanoid:GetState() == Enum.HumanoidStateType.Landed or Character:FindFirstChild("Glider")) and os.clock() - now3 < 4 do
+								while v419 > 16 and (Humanoid.Jump or Humanoid:GetState() == Enum.HumanoidStateType.Freefall or Humanoid:GetState() == Enum.HumanoidStateType.Landed or Character:FindFirstChild("Glider")) and os.clock() - now3 < 0.8 do
 									RunService.Heartbeat:Wait()
 
 									local v420 = v.Position.X - HumanoidRootPart.Position.X
@@ -2212,50 +2257,54 @@ do
 								end
 							end
 
+							local nextWp = p83[i_ + 1]
+							local isPlainMid = v.Label == "" and nextWp and nextWp.Label == ""
+							local stopSq = isPlainMid and 36 or 16
 							local now3 = os.clock()
 							local Position2 = HumanoidRootPart.Position
 							local n14 = 0
+							local hopped = false
 
 							while true do
 								if Humanoid.Health == 0 or p80 and p80.cancelled then
 									return
 								end
 
-								local v425 = v.Position.X - HumanoidRootPart.Position.X
-								local v426 = v.Position.Z - HumanoidRootPart.Position.Z
+								local curPos = HumanoidRootPart.Position
+								local v425 = v.Position.X - curPos.X
+								local v426 = v.Position.Z - curPos.Z
 								local v427 = v425 * v425 + v426 * v426
 
-								if v427 < 16 then
+								if v427 < stopSq then
 									break
 								end
 
-								if HumanoidRootPart.Position.Y + 2 < Y then
-									local v428 = p83[i_ + 1]
+								if nextWp and (
+									(curPos.Y + 2 < Y)
+									or (isPlainMid and math.abs(nextWp.Position.Y - v.Position.Y) <= 2.5)
+								) then
+									local v429 = nextWp.Position.X - curPos.X
+									local v430 = nextWp.Position.Z - curPos.Z
 
-									if v428 then
-										local v429 = v428.Position.X - HumanoidRootPart.Position.X
-										local v430 = v428.Position.Z - HumanoidRootPart.Position.Z
-
-										if v429 * v429 + v430 * v430 < v427 then
-											break
-										end
+									if v429 * v429 + v430 * v430 < v427 then
+										break
 									end
 								end
 
 								if v.Label == "" and p82 ~= "Tunnel Bear" then
 									local goal = v.Position
-									for j = i_ + 1, math.min(i_ + 3, #p83) do
+									for j = i_ + 1, math.min(i_ + 5, #p83) do
 										if p83[j].Label ~= "" then break end
 										goal = p83[j].Position
 									end
-									local delta = goal - HumanoidRootPart.Position
+									local delta = goal - curPos
 									glideStep(Vector3.new(delta.X, 0, delta.Z).Magnitude, delta.Y)
 								end
 								Humanoid:Move(Vector3.new(v425, 0, v426).Unit, false)
 
 								local result = RunService.PreRender:Wait()
 
-								if not (os.clock() - now3 > 0.2) or not ((HumanoidRootPart.Position - Position2).magnitude < 0.1) then
+								if not (os.clock() - now3 > 0.15) or not ((HumanoidRootPart.Position - Position2).magnitude < 0.1) then
 									Position2 = HumanoidRootPart.Position
 									n14 = 0
 
@@ -2264,7 +2313,15 @@ do
 
 								n14 += result
 
-								if n14 > 0.1 then
+								if not hopped and n14 > 0.15 and Humanoid.FloorMaterial ~= Enum.Material.Air then
+									hopped = true
+									n14 = 0
+									now3 = os.clock()
+									v125()
+									continue
+								end
+
+								if n14 > (hopped and 0.25 or 0.35) then
 									return
 								end
 							end
@@ -2544,7 +2601,7 @@ do
 					local now2 = os.clock()
 
 					while true do
-						if not (os.clock() - now2 < 1) then
+						if not (os.clock() - now2 < 1.4) then
 							return
 						end
 
@@ -45079,7 +45136,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						["Coconut Crab"] = 180, ["Stump Snail"] = 30}
 					local function survives(hp, defense, kind)
 						local hit = damage[kind]
-						return hit ~= nil and hp > hit * (1 - defense) + 1e-6
+						return hit ~= nil and hp > hit * (1 - defense) + 1e-6, hit and (hit * (1 - defense)) or nil
 					end
 					local function protection(stats)
 						local items = stats.EquippedAccessories or {}
@@ -45096,9 +45153,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						if wearing("Cobalt Guard") then percent += 10 end
 						if wearing("Diamond Mask") or wearing("Demon Mask") then percent += 35 end
 						for name, amulet in pairs(stats.Amulets or {}) do
-							if name == "Shell Amulet" or type(amulet.Type) == "string" and amulet.Type:find("Shell Amulet", 1, true) then
+							if name == "Shell Amulet" or (type(amulet) == "table" and type(amulet.Type) == "string" and amulet.Type:find("Shell Amulet", 1, true)) then
 								local desc = u60(t11.Amulets, amulet)
-								local bonus = desc and tonumber(desc:match("%+([%d%.]+)%% Defense"))
+								local bonus = type(desc) == "string" and tonumber(desc:match("%+([%d%.]+)%% Defense"))
 								if bonus then percent += math.clamp(bonus, 0, 5) end
 								break
 							end
@@ -45107,68 +45164,251 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 					-- PassiveTile.RegisterListeners uses the game clock for both Add and Use.
 					local shieldTag = "Emergency Coconut Shield"
-					local cooldownUntil, shieldOwner, retryContact, warned = nil, nil, 0, false
+					local bossKinds = {["Coconut Crab"] = true, ["King Beetle"] = true, ["Stump Snail"] = true}
+					local cooldownUntil, shieldOwner, retryContact, nextTileCheck = nil, nil, 0, 0
+					local waitingForUse, lastShieldMsg = false, nil
 					local generation = 0
+					local function shieldLog(msg)
+						if msg ~= lastShieldMsg then
+							lastShieldMsg = msg
+							t6.log("Auto Coconut Shield: " .. msg)
+						end
+					end
+					local function isShieldKey(key)
+						return key == shieldTag or (type(key) == "string" and key:lower():find("coconut shield", 1, true) ~= nil)
+					end
 					local function shieldEvent(changes)
-						local event = type(changes) == "table" and changes[shieldTag]
+						if type(changes) ~= "table" then return end
+						local event = changes[shieldTag]
+						if type(event) ~= "table" then
+							for k, v in pairs(changes) do
+								if type(v) == "table" and isShieldKey(k) then
+									event = v
+									break
+								end
+							end
+						end
 						if type(event) ~= "table" or event.Action == "Update" then return end
 						if event.Action == "Remove" then
 							cooldownUntil = nil
-						elseif event.Action == "Add" or event.Action == "Use" then
+							waitingForUse = false
+						elseif event.Action == "Add" then
+							cooldownUntil = tonumber(event.CooldownUntil) or 0
+							waitingForUse = false
+						elseif event.Action == "Use" then
 							cooldownUntil = tonumber(event.CooldownUntil)
-							if event.Action == "Add" and event.CooldownUntil == nil then cooldownUntil = 0 end
+							waitingForUse = cooldownUntil == nil
 						else return end
 						generation += 1
-						shieldOwner, warned = Character, event.Action == "Remove" or event.Action == "Use" and cooldownUntil == nil
+						shieldOwner = Character
+						if event.Action == "Use" and cooldownUntil == nil then
+							nextTileCheck = os.clock() + 1
+							shieldLog("activated, waiting for cooldown")
+						elseif cooldownUntil ~= nil then
+							nextTileCheck = 0
+							if cooldownUntil > t11.osTime() then
+								shieldLog("on cooldown (" .. math.ceil(cooldownUntil - t11.osTime()) .. "s)")
+							else
+								shieldLog("ready")
+							end
+						end
 					end
 					t10:Add("shieldState", Events.PlayerAbilityEvent.OnClientEvent:Connect(shieldEvent))
-					-- TileDisplay.Show captures the grid list. A cooldown loop id survives expiry.
-					local function initialShield()
-						local display = require(ReplicatedStorage.Gui.TileDisplay)
-						local grids = debug.getupvalue(display.Show, 1)
-						if type(grids) ~= "table" then return end
-						for _, grid in ipairs(grids) do
-							local tile = grid.TilesByTag and grid.TilesByTag[shieldTag]
-							if tile and tile.Obj and tile.Passive == shieldTag then
-								if not tile.CooldownLoopId then return true end
-								local icons = ReplicatedStorage.Gui.TileDisplay:FindFirstChild("PassiveTile")
-								local icon = icons and icons:FindFirstChild(shieldTag .. " Icon")
-								if not icon or not icon.Texture or icon.Texture == "" then return end
-								for _, image in ipairs(tile.Obj:GetDescendants()) do
-									if image:IsA("ImageLabel") and image.Image == icon.Texture then
-										return image.ImageTransparency == 0
+					local function getShieldIconTexture()
+						local icons = ReplicatedStorage.Gui.TileDisplay:FindFirstChild("PassiveTile")
+						local icon = icons and icons:FindFirstChild(shieldTag .. " Icon")
+						if icon and icon.Texture and icon.Texture ~= "" then
+							return icon.Texture
+						end
+					end
+					local function inspectTileObj(obj, iconTex)
+						if not obj or not obj.GetDescendants then return end
+						local sawDimmed, sawBright, sawTimer = false, false, false
+						for _, child in ipairs(obj:GetDescendants()) do
+							if child:IsA("TextLabel") and child.Visible and child.Text and child.Text ~= "" then
+								local txt = child.Text
+								local mins, secs = txt:match("(%d+):(%d+)")
+								if mins and secs then
+									if tonumber(mins) > 0 or tonumber(secs) > 0 then
+										sawTimer = true
+									end
+								else
+									local onlySec = txt:match("^%s*(%d+)%s*s?%s*$")
+									if onlySec and tonumber(onlySec) > 0 then
+										sawTimer = true
+									end
+								end
+							elseif child:IsA("ImageLabel") then
+								if iconTex and child.Image == iconTex then
+									if child.ImageTransparency > 0.05 then
+										sawDimmed = true
+									else
+										sawBright = true
 									end
 								end
 							end
+						end
+						if sawTimer or sawDimmed then
+							return false, nil
+						end
+						if sawBright then
+							return true, 0
+						end
+					end
+					local function inspectShieldTile(tile, iconTex, now)
+						if type(tile) ~= "table" then return end
+						local endTime = tonumber(tile.CooldownUntil) or tonumber(tile.CooldownEnd) or tonumber(tile.EndTime)
+						if not endTime and type(tile.TimerStart) == "number" and type(tile.TimerDur) == "number" then
+							endTime = tile.TimerStart + tile.TimerDur
+						end
+						if endTime then
+							return now >= endTime, endTime
+						end
+						if tile.Obj then
+							local objReady, objEnd = inspectTileObj(tile.Obj, iconTex)
+							if objReady ~= nil then
+								return objReady, objEnd
+							end
+						end
+						if not tile.CooldownLoopId then
+							return true, 0
+						end
+					end
+					local function initialShield(canAssumeReady)
+						local now = t11.osTime()
+						local iconTex = getShieldIconTexture()
+						local sawGrids = false
+
+						-- Source 1: TileDisplay.Show upvalues (check all upvalues, both TilesByTag and Tiles).
+						local okDisp, display = pcall(require, ReplicatedStorage.Gui.TileDisplay)
+						if okDisp and type(display) == "table" and type(display.Show) == "function" then
+							local upvals = {}
+							if typeof(debug) == "table" and type(debug.getupvalues) == "function" then
+								local okU, allU = pcall(debug.getupvalues, display.Show)
+								if okU and type(allU) == "table" then upvals = allU end
+							end
+							if not next(upvals) and typeof(debug) == "table" and type(debug.getupvalue) == "function" then
+								local ok1, u1 = pcall(debug.getupvalue, display.Show, 1)
+								if ok1 and type(u1) == "table" then upvals = {u1} end
+							end
+							for _, grids in pairs(upvals) do
+								if type(grids) == "table" then
+									for _, grid in pairs(grids) do
+										if type(grid) == "table" and (type(grid.TilesByTag) == "table" or type(grid.Tiles) == "table") then
+											sawGrids = true
+											if type(grid.TilesByTag) == "table" then
+												for tag, tile in pairs(grid.TilesByTag) do
+													if isShieldKey(tag) or (type(tile) == "table" and isShieldKey(tile.Passive)) then
+														local ready, endTime = inspectShieldTile(tile, iconTex, now)
+														if ready ~= nil then return ready, endTime end
+													end
+												end
+											end
+											if type(grid.Tiles) == "table" then
+												for _, tile in pairs(grid.Tiles) do
+													if type(tile) == "table" and (isShieldKey(tile.Passive) or isShieldKey(tile.Tag) or isShieldKey(tile.Name)) then
+														local ready, endTime = inspectShieldTile(tile, iconTex, now)
+														if ready ~= nil then return ready, endTime end
+													end
+												end
+											end
+										end
+									end
+								end
+							end
+						end
+
+						-- Source 2: BuffTile lookup fallback.
+						if type(BuffTile) == "table" and type(BuffTile.GetBuffTile) == "function" then
+							for _, tag in ipairs({shieldTag, "Coconut Shield"}) do
+								local tile = u60(BuffTile.GetBuffTile, tag)
+								if type(tile) == "table" then
+									local ready, endTime = inspectShieldTile(tile, iconTex, now)
+									if ready ~= nil then return ready, endTime end
+								end
+							end
+						end
+
+						-- Source 3: Scan visible PlayerGui tile containers for the passive tile/icon.
+						local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+						local sg = pg and pg:FindFirstChild("ScreenGui")
+						if sg then
+							for _, container in ipairs(sg:GetChildren()) do
+								local cname = container.Name:lower()
+								if cname:find("tile", 1, true) or cname:find("buff", 1, true) or cname:find("passive", 1, true) then
+									sawGrids = true
+									for _, inst in ipairs(container:GetDescendants()) do
+										if isShieldKey(inst.Name) or (iconTex and inst:IsA("ImageLabel") and inst.Image == iconTex) then
+											local root = inst:IsA("ImageLabel") and inst.Parent or inst
+											local ready, endTime = inspectTileObj(root, iconTex)
+											if ready ~= nil then return ready, endTime end
+										end
+									end
+								end
+							end
+						end
+
+						-- Source 4: Verified wearing Coconut Canister, readable UI grids, no active cooldown tile, and not waiting after a recent hit.
+						if canAssumeReady and sawGrids and not waitingForUse then
+							return true, 0
 						end
 					end
 					local function shieldAvailable()
 						return shieldOwner == Character and cooldownUntil ~= nil and t11.osTime() >= cooldownUntil
 					end
+					local function targetMatches(mob, isBoss)
+						local target = mob:FindFirstChild("Target")
+						if not target or not target.Value then
+							return isBoss, target
+						end
+						return target.Value == LocalPlayer or target.Value.Name == LocalPlayer.Name, target
+					end
 					function t3.shieldContact(ctx, mob, kind)
 						if not t12.combat.coconutShield or not damage[kind] or ctx.cancelled or ctx.cancelled2 or not mob.Parent then return end
 						if os.clock() < retryContact then return end
-						retryContact = os.clock() + 0.5
-						if shieldOwner ~= Character or cooldownUntil == nil and not warned then
-							local ok, ready = pcall(initialShield)
-							if ok and ready and (shieldOwner ~= Character or cooldownUntil == nil) then
-								cooldownUntil, shieldOwner = 0, Character
+						if shieldOwner ~= Character then
+							cooldownUntil, shieldOwner, waitingForUse, nextTileCheck, lastShieldMsg = nil, Character, false, 0, nil
+						end
+						-- 1) Respect known active cooldown: wait until CooldownUntil passes without stepping into hits.
+						if cooldownUntil ~= nil and t11.osTime() < cooldownUntil then
+							shieldLog("on cooldown (" .. math.ceil(cooldownUntil - t11.osTime()) .. "s)")
+							return
+						end
+						-- Verify Coconut Canister & compute defense before checking readiness/distance.
+						local stats = u60(ClientStatCache.Get)
+						local defense = stats and protection(stats)
+						if not defense then
+							shieldLog("Coconut Canister not equipped")
+							return
+						end
+						-- 2) If shield state is unknown, re-check passive tile sources every 1 s.
+						if cooldownUntil == nil and os.clock() >= nextTileCheck then
+							nextTileCheck = os.clock() + 1
+							local ok, ready, endTime = pcall(initialShield, true)
+							if ok and endTime ~= nil then
+								cooldownUntil, shieldOwner, waitingForUse = endTime, Character, false
+							elseif ok and ready then
+								cooldownUntil, shieldOwner, waitingForUse = 0, Character, false
 							end
 						end
 						if not shieldAvailable() then
-							if not warned and (not cooldownUntil or shieldOwner ~= Character) then
-								warned = true
-								t6.log("Auto Coconut Shield: waiting for passive Add or Use. Keeping normal movement.")
-							end
+							shieldLog(waitingForUse and "waiting for cooldown timer" or "waiting for passive state")
 							return
 						end
-						local stats = u60(ClientStatCache.Get)
-						local defense = stats and protection(stats)
-						if not defense or not survives(Humanoid.Health, defense, kind) then return end
+						-- 3) Off cooldown: verify target/range and whether 1 hit is survivable.
+						local isBoss = bossKinds[kind] == true
 						local part = mob:FindFirstChild(kind == "Stump Snail" and "Head" or "HumanoidRootPart")
-						local target = mob:FindFirstChild("Target")
-						if not part or not part:IsA("BasePart") or not target then return end
-						if (part.Position - HumanoidRootPart.Position).Magnitude > 35 then return end
+						local okTarget, target = targetMatches(mob, isBoss)
+						if not part or not part:IsA("BasePart") or not okTarget then return end
+						local maxDist = isBoss and 65 or 50
+						local dist = (part.Position - HumanoidRootPart.Position).Magnitude
+						if dist > maxDist then return end
+						local canSurvive, postMitDmg = survives(Humanoid.Health, defense, kind)
+						if not canSurvive then
+							shieldLog("skipping fatal 1-hit from " .. kind .. " (" .. math.floor((postMitDmg or 0) * 10 + 0.5) / 10 .. " >= " .. math.floor(Humanoid.Health) .. " HP)")
+							return
+						end
+						shieldLog("stepping into " .. kind .. " (est dmg " .. math.floor((postMitDmg or 0) * 10 + 0.5) / 10 .. " < " .. math.floor(Humanoid.Health) .. " HP)")
 						local initialGeneration = generation
 						local hp, start = Humanoid.Health, os.clock()
 						local hurt = false
@@ -45177,21 +45417,24 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							hp = value
 						end)
 						while not ctx.cancelled and not ctx.cancelled2 and t12.combat.coconutShield and shieldAvailable()
-							and shieldOwner == Character and mob.Parent and part.Parent == mob and target.Value
-							and target.Value.Name == LocalPlayer.Name and not hurt and Humanoid.Health > 0 and os.clock() - start < 1.2 do
+							and shieldOwner == Character and mob.Parent and part.Parent == mob and not hurt and Humanoid.Health > 0 and os.clock() - start < 1.8 do
+							if target and target.Value and target.Value ~= LocalPlayer and target.Value.Name ~= LocalPlayer.Name then break end
 							if kind == "Coconut Crab" and next(t18.crabcoconut) then break end
 							if not survives(Humanoid.Health, defense, kind) then break end
 							local delta = part.Position - HumanoidRootPart.Position
-							if delta.Magnitude > 35 then break end
+							if delta.Magnitude > maxDist + 5 then break end
 							local flat = Vector3.new(delta.X, 0, delta.Z)
 							Humanoid:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
 							RunService.PreRender:Wait()
 						end
 						connection:Disconnect()
 						if hurt and initialGeneration == generation then
-							cooldownUntil, warned = nil, true
+							cooldownUntil = nil
+							waitingForUse = true
+							nextTileCheck = os.clock() + 3
+							shieldLog("hit taken, waiting for cooldown")
 						end
-						retryContact = os.clock() + 3
+						retryContact = os.clock() + (hurt and 3 or 1.5)
 						Humanoid:Move(Vector3.zero, false)
 					end
 					-- Emergency Coconut Shield is an on-hit passive of the equipped container.
@@ -45208,7 +45451,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						end
 						if not table.find(items, canister) and not items[canister] then
 							t5.ToggleSwitch(t8.combat.coconutShield, false, true)
-							u43("Auto Coconut Shield", "Requires Coconut Canister")
+							u43("Auto Coconut Shield", "Requires Coconut Canister (obtain it first)")
 							return
 						end
 						if not ctx then
@@ -50467,6 +50710,13 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								exitTo2 = 2
 
 								break
+							end
+
+							if t12.combat.coconutShield then
+								for mob in pairs(t157) do
+									local kind = mob:FindFirstChild("MonsterType")
+									if mob.Parent and kind then t3.shieldContact(p353, mob, kind.Value) end
+								end
 							end
 
 							local n55 = 0
@@ -66957,32 +67207,6 @@ do
 	planters.nectar = nectar
 
 	local Nectar = v3816("Automatic Nectar", Planters)
-	local nectarStatus = v3816("Nectar Status", Planters, v4618)
-	local nectarStatusText = v3814("Nectar: reading...", nectarStatus, true)
-	local nectarStatusAcc, nectarStatusBusy = 0, false
-	t10:Add("nectarStatus", RunService.Heartbeat:Connect(function(dt)
-		if not nectarStatus.Open or nectarStatusBusy then
-			return
-		end
-		if not Planters.Parent or not Planters.Parent.Parent then
-			return
-		end
-		nectarStatusAcc += dt
-		if nectarStatusAcc < 3 then
-			return
-		end
-		nectarStatusAcc, nectarStatusBusy = 0, true
-		pcall(function()
-			local parts = {}
-			for _, name in ipairs({"Comforting", "Motivating", "Refreshing", "Satisfying", "Invigorating"}) do
-				local hours = t20.nectarHours(name)
-				local pct = hours and hours / 24
-				table.insert(parts, name .. " " .. (pct and (tostring(math.floor(pct * 100 + 0.5)) .. "%") or "?"))
-			end
-			nectarStatusText.Text = "Nectar: " .. table.concat(parts, " | ")
-		end)
-		nectarStatusBusy = false
-	end))
 	local nectar2 = planters2.nectar
 
 	nectar.folder = Nectar
@@ -68258,7 +68482,7 @@ local p2ok, p2err = pcall(function()
 	end
 	def("profile", "Blue")
 	def("view", "Flow")
-	if cfg.view == "Spider" then cfg.view = "Flow" end
+	if cfg.view == "Spider" or cfg.view == "Goal" then cfg.view = "Flow" end
 	def("enabled", false)
 	def("showLocked", true)
 	def("showUnknown", true)
@@ -68311,6 +68535,15 @@ local p2ok, p2err = pcall(function()
 	}
 	local TRACK_ORDER = {"tools", "Container", "Hat", "Right Shoulder", "Left Shoulder", "Boots", "Belt", "sprinklers", "gliders", "planters"}
 	local NECTARS = {"Comforting", "Motivating", "Refreshing", "Satisfying", "Invigorating"}
+	local AMULET_DEFS = {
+		{ key = "Star", title = "Star", match = "Star", tiers = { "Bronze", "Silver", "Gold", "Diamond", "Supreme" } },
+		{ key = "Cog", title = "Cog (RBC)", match = "Cog", tiers = { "Bronze", "Silver", "Gold", "Diamond", "Supreme" } },
+		{ key = "Ant", title = "Ant", match = "Ant", tiers = { "Bronze", "Silver", "Gold", "Diamond", "Supreme" } },
+		{ key = "Shell", title = "Shell", match = "Shell", tiers = { "Bronze", "Silver", "Gold", "Diamond", "Supreme" } },
+		{ key = "StickBug", title = "Stick Bug", match = "Stick Bug", tiers = { "Bronze", "Silver", "Gold", "Diamond" } },
+		{ key = "Moon", title = "Moon", match = "Moon", tiers = nil, note = "Up to +250k Cap (no tiers)" },
+		{ key = "KingBeetle", title = "King Beetle", match = "Beetle", tiers = nil, note = "1-in-7 drop (no tiers)" },
+	}
 	local QUEST_NPCS = {
 		"Black Bear", "Brown Bear", "Mother Bear", "Science Bear", "Panda Bear", "Polar Bear", "Spirit Bear",
 		"Bucko Bee", "Riley Bee", "Bee Bear", "Gummy Bear", "Dapper Bear", "Stick Bug", "Honey Bee",
@@ -68374,6 +68607,18 @@ local p2ok, p2err = pcall(function()
 		return nil
 	end
 
+	local function normPlanter(name)
+		if type(name) ~= "string" then
+			return nil
+		end
+		local s = string.lower(name)
+		s = string.gsub(s, "^the%s+", "")
+		s = string.gsub(s, "planter%s+of%s+plenty", "plenty")
+		s = string.gsub(s, "planter", "")
+		s = string.gsub(s, "[%s_%-]", "")
+		return s ~= "" and s or nil
+	end
+
 	local function owns(snap, category, item)
 		local stats = snap.stats
 		if type(stats) ~= "table" then
@@ -68387,6 +68632,30 @@ local p2ok, p2err = pcall(function()
 		end
 		if type(stats.Eggs) == "table" and (tonumber(stats.Eggs[item]) or 0) > 0 then
 			return true
+		end
+		if category == "planters" then
+			local key = normPlanter(item)
+			-- A planter placed on a field leaves stats.Eggs (count becomes 0), so check active planters too.
+			if key and type(snap.activePlanters) == "table" and snap.activePlanters[key] then
+				return true
+			end
+			if type(stats.Planters) == "table" then
+				for k, v in pairs(stats.Planters) do
+					local nk = normPlanter(tostring(k))
+					if key and nk == key and v ~= false and v ~= 0 then
+						return true
+					end
+					if type(v) == "table" then
+						local vt = normPlanter(v.Type)
+						local vn = normPlanter(v.Name)
+						if key and (vt == key or vn == key) then
+							return true
+						end
+					elseif type(v) == "string" and key and normPlanter(v) == key then
+						return true
+					end
+				end
+			end
 		end
 		return false
 	end
@@ -68557,9 +68826,36 @@ local p2ok, p2err = pcall(function()
 			snap.badgeTotal = total
 		end
 		snap.amulets = {}
+		snap.amuletTiers = {}
 		if stats and type(stats.Amulets) == "table" then
-			for name in pairs(stats.Amulets) do
-				table.insert(snap.amulets, tostring(name))
+			for name, amulet in pairs(stats.Amulets) do
+				local slotName = tostring(name)
+				table.insert(snap.amulets, slotName)
+				local raw = (type(amulet) == "table" and type(amulet.Type) == "string" and amulet.Type) or slotName
+				local rawLower = string.lower(raw)
+				local slotLower = string.lower(slotName)
+				local tier = "Owned"
+				if string.find(rawLower, "supreme", 1, true) then
+					tier = "Supreme"
+				elseif string.find(rawLower, "diamond", 1, true) then
+					tier = "Diamond"
+				elseif string.find(rawLower, "gold", 1, true) then
+					tier = "Gold"
+				elseif string.find(rawLower, "silver", 1, true) then
+					tier = "Silver"
+				elseif string.find(rawLower, "bronze", 1, true) then
+					tier = "Bronze"
+				end
+				for _, def in ipairs(AMULET_DEFS) do
+					local needle = string.lower(def.match)
+					if string.find(slotLower, needle, 1, true) or string.find(rawLower, needle, 1, true) then
+						local prev = snap.amuletTiers[def.key]
+						local order = { Owned = 0, Bronze = 1, Silver = 2, Gold = 3, Diamond = 4, Supreme = 5 }
+						if not prev or (order[tier] or 0) > (order[prev] or 0) then
+							snap.amuletTiers[def.key] = tier
+						end
+					end
+				end
 			end
 			table.sort(snap.amulets)
 		end
@@ -68583,6 +68879,37 @@ local p2ok, p2err = pcall(function()
 			nectarCache = { t = now, data = data }
 		end
 		snap.nectar = nectarCache.data
+		snap.activePlanters = {}
+		pcall(function()
+			if type(CheckForNearbyHarvestablePlanters) == "function" then
+				local active = debug.getupvalue(CheckForNearbyHarvestablePlanters, 1)
+				if type(active) == "table" then
+					local byDisplay = {}
+					if type(t20) == "table" and type(t20.planters) == "table" then
+						for pKey, pDef in pairs(t20.planters) do
+							if type(pDef) == "table" and type(pDef.DisplayName) == "string" then
+								local dk = normPlanter(pDef.DisplayName)
+								if dk then byDisplay[dk] = normPlanter(pKey) or dk end
+							end
+						end
+					end
+					for _, pot in ipairs(active) do
+						if type(pot) == "table" and pot.IsMine then
+							local k1 = normPlanter(pot.Type)
+							local k2 = pot.PotModel and normPlanter(pot.PotModel.Name)
+							if k1 then
+								snap.activePlanters[k1] = true
+								if byDisplay[k1] then snap.activePlanters[byDisplay[k1]] = true end
+							end
+							if k2 then
+								snap.activePlanters[k2] = true
+								if byDisplay[k2] then snap.activePlanters[byDisplay[k2]] = true end
+							end
+						end
+					end
+				end
+			end
+		end)
 		snap.gates = {}
 		for _, gate in ipairs(GATE_NAMES) do
 			snap.gates[gate] = type(t2.gates) == "table" and t2.gates[gate] == true or nil
@@ -68690,6 +69017,45 @@ local p2ok, p2err = pcall(function()
 						goal = categories[item] and { field = "equipment", key = item } or nil,
 					})
 					child(trackNode, node)
+				end
+				-- Cascade completion: if a later item in the progression chain is owned,
+				-- mark all earlier items in that chain as Completed too.
+				if cfg.profile == "Blue" then
+					local highestRank = 0
+					for _, cid in ipairs(trackNode.children) do
+						local cnode = nodes[cid]
+						local rank = cnode and BLUE_RANK[cnode.title]
+						if rank and cnode.status == "Completed" and rank > highestRank then
+							highestRank = rank
+						end
+					end
+					if highestRank > 0 then
+						for _, cid in ipairs(trackNode.children) do
+							local cnode = nodes[cid]
+							local rank = cnode and BLUE_RANK[cnode.title]
+							if rank and rank < highestRank and cnode.status ~= "Completed" then
+								cnode.status = "Completed"
+								cnode.implied = true
+								cnode.desc = tostring(cnode.desc or cnode.title) .. " (auto: later item owned)"
+							end
+						end
+					end
+				else
+					local lastOwned = 0
+					for index, cid in ipairs(trackNode.children) do
+						local cnode = nodes[cid]
+						if cnode and cnode.status == "Completed" then
+							lastOwned = index
+						end
+					end
+					for index = 1, lastOwned - 1 do
+						local cnode = nodes[trackNode.children[index]]
+						if cnode and cnode.status ~= "Completed" then
+							cnode.status = "Completed"
+							cnode.implied = true
+							cnode.desc = tostring(cnode.desc or cnode.title) .. " (auto: later item owned)"
+						end
+					end
 				end
 				child(gearBranch, trackNode)
 			end
@@ -68843,16 +69209,18 @@ local p2ok, p2err = pcall(function()
 			child(nectarBranch, node)
 		end
 
-		-- Planters.
+		-- Planters (counts both inventory and planters currently growing on fields).
 		local planterBranch = branch("planters", "Planters")
 		for _, name in ipairs(itemsTable.planters or {}) do
 			local held = itemCount(snap, name)
+			local owned = owns(snap, "planters", name)
+			local isActive = type(snap.activePlanters) == "table" and snap.activePlanters[normPlanter(name)] == true
 			local node = add("planter:" .. name, {
 				title = display(name),
 				kind = "goal",
 				category = "planters",
-				status = held == nil and "Unknown" or (held > 0 and "Completed" or "Unknown"),
-				desc = display(name) .. ": " .. (held and tostring(held) or "?"),
+				status = owned == true and "Completed" or (owned == nil and "Unknown" or "Unknown"),
+				desc = display(name) .. ": " .. (isActive and "growing on field" or (held and tostring(held) or "?")),
 			})
 			child(planterBranch, node)
 		end
@@ -68868,34 +69236,48 @@ local p2ok, p2err = pcall(function()
 		})
 		child(badgeBranch, badgeNode)
 
-		-- Amulets.
+		-- Amulets: parent of 7 independent wiki chains (tiered ones cascade earlier tiers as Completed).
 		local amuletBranch = branch("amulets", "Amulets")
-		local amuletNames = {"Star Amulet", "Moon Amulet", "Ant Amulet", "King Beetle Amulet", "Shell Amulet", "Stick Bug Amulet", "Cog Amulet"}
-		local equippedAmulets = {}
-		for _, name in ipairs(snap.amulets) do
-			local title = display(name)
-			equippedAmulets[title] = true
-			equippedAmulets[name] = true
-			local node = add("amulet:" .. name, {
-				title = title,
-				kind = "goal",
+		local amuletTiers = snap.amuletTiers or {}
+		for _, def in ipairs(AMULET_DEFS) do
+			local groupNode = add("amulet-group:" .. def.key, {
+				title = def.title,
+				kind = "track",
 				category = "amulets",
-				status = "Completed",
-				desc = "Equipped amulet: " .. title,
+				status = "Unknown",
+				desc = def.note or (def.title .. " Amulet progression"),
 			})
-			child(amuletBranch, node)
-		end
-		for _, name in ipairs(amuletNames) do
-			if not equippedAmulets[name] then
-				local node = add("amulet:" .. name, {
-					title = name,
+			groupNode.children = {}
+			local currentTier = amuletTiers[def.key]
+			if def.tiers then
+				local ownedIdx = currentTier and table.find(def.tiers, currentTier) or 0
+				for tierIdx, tierName in ipairs(def.tiers) do
+					local completed = ownedIdx > 0 and tierIdx <= ownedIdx
+					local implied = ownedIdx > 0 and tierIdx < ownedIdx
+					local leaf = add("amulet:" .. def.key .. ":" .. tierName, {
+						title = tierName,
+						kind = "goal",
+						category = "amulets",
+						status = completed and "Completed" or "Unknown",
+						implied = implied or nil,
+						desc = tierName .. " " .. def.title .. " Amulet"
+							.. (implied and " (auto: higher tier owned)" or (completed and " (owned)" or " (not owned)")),
+					})
+					child(groupNode, leaf)
+				end
+			else
+				local completed = currentTier ~= nil
+				local leaf = add("amulet:" .. def.key .. ":info", {
+					title = def.note or def.title,
 					kind = "goal",
 					category = "amulets",
-					status = "Unknown",
-					desc = name .. ": not equipped",
+					status = completed and "Completed" or "Unknown",
+					desc = def.title .. " Amulet - " .. (def.note or "")
+						.. (completed and " (owned)" or " (not owned)"),
 				})
-				child(amuletBranch, node)
+				child(groupNode, leaf)
 			end
+			child(amuletBranch, groupNode)
 		end
 
 		-- Quests (local quest data is not available, so nodes stay Unknown).
@@ -69213,7 +69595,7 @@ local p2ok, p2err = pcall(function()
 				focus = parent.id
 			end
 		end
-		cfg.view = "Goal"
+		cfg.view = "Flow"
 		dirty = true
 	end
 
@@ -69268,15 +69650,9 @@ local p2ok, p2err = pcall(function()
 		if ap.setVisibility then ap.setVisibility() end
 	end, cfg, "enabled")
 	t5.ToggleFolder(controls, true)
-	local overview = v3816("Overview", tab)
 	local spiderFolder = v3816("Task Flow", right)
-	local historyFolder = v3816("History", right)
 	local settingsFolder = v3816("Progress Settings", right)
 	local detailsFolder = v3816("Node Details", right)
-	local diagFolder = v3816("Progress Diagnostics", right)
-	if overview.Instance then
-		overview.Instance.LayoutOrder = 0
-	end
 	if spiderFolder.Instance then
 		spiderFolder.Instance.LayoutOrder = 0
 	end
@@ -69286,36 +69662,12 @@ local p2ok, p2err = pcall(function()
 	if settingsFolder.Instance then
 		settingsFolder.Instance.LayoutOrder = 3
 	end
-	if historyFolder.Instance then
-		historyFolder.Instance.LayoutOrder = 4
-	end
-	if diagFolder.Instance then
-		diagFolder.Instance.LayoutOrder = 5
-	end
 	ap.folders = {
-		overview = overview,
 		spider = spiderFolder,
 		flow = spiderFolder,
-		history = historyFolder,
 		settings = settingsFolder,
 		details = detailsFolder,
-		diag = diagFolder,
 	}
-	local collectionFolder = v3816("Collection", tab)
-	if collectionFolder.Instance then
-		collectionFolder.Instance.LayoutOrder = 3
-	end
-	local col = {}
-	col.hive = v3814("Hive: reading...", collectionFolder, true)
-	col.gifted = v3814("Gifted: reading...", collectionFolder, true)
-	col.event = v3814("Event bees: reading...", collectionFolder, true)
-	col.nectar = v3814("Nectars: reading...", collectionFolder, true)
-	col.badges = v3814("Badges: reading...", collectionFolder, true)
-	col.amulets = v3814("Amulets: reading...", collectionFolder, true)
-	col.zones = v3814("Zones: reading...", collectionFolder, true)
-	col.quests = v3814("Quests: local quest data is unavailable", collectionFolder, true)
-	ap.folders.collection = collectionFolder
-	t5.ToggleFolder(overview, true)
 	t5.ToggleFolder(spiderFolder, true)
 
 	local function makeBar(parent, height, clickable)
@@ -69353,38 +69705,6 @@ local p2ok, p2err = pcall(function()
 		label.Parent = holder
 		return holder, fill, label
 	end
-
-	local ov = {}
-	ov.stage = v3814("Stage: ?", overview)
-	ov.overallBar, ov.overallFill, ov.overallLabel = makeBar(overview.Box, 24)
-	ov.snapshot = v3814("Bees: ? | Slots: ? | Honey: ?", overview)
-	ov.next = v3814("Next goal: ?", overview)
-	ov.next.RichText = true
-	v3813(overview, 8)
-	ov.branchRows = {}
-	local function setupBranches()
-		if #ov.branchRows > 0 or not model then return end
-		for _, branchNode in ipairs(model.branches) do
-			local holder, fill, label = makeBar(overview.Box, 22, true)
-			holder.MouseButton1Click:Connect(function()
-				if not model then
-					return
-				end
-				selected = branchNode.id
-				focus = branchNode.id
-				cfg.view = "Flow"
-				dirty = true
-				if ap.folders and ap.folders.spider then
-					t5.ToggleFolder(ap.folders.spider, true)
-				end
-			end)
-			table.insert(ov.branchRows, { id = branchNode.id, fill = fill, label = label })
-		end
-		t5.RefreshFolder(overview)
-	end
-	v3813(overview, 8)
-	v3814("Click a branch bar to open it in Task Flow.", overview)
-	t5.RefreshFolder(overview)
 
 	local ctl = {}
 	ctl.profile = v3820("Profile", settingsFolder, PROFILE_LIST, false, function(value)
@@ -69526,76 +69846,328 @@ local p2ok, p2err = pcall(function()
 		ap.syncControls()
 	end
 
-	ap.viewLabel = v3814("View: ?", spiderFolder)
+	ap.viewLabel = v3814("View: Flow", spiderFolder)
 	ap.currentTask = v3814("Now: Idle", spiderFolder)
 	ap.truncatedLabel = v3814("", spiderFolder)
-	local sfScroll = instanceNew("ScrollingFrame")
-	sfScroll.Size = UDim2.new(1, -6, 0, 340)
-	sfScroll.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
-	sfScroll.BorderSizePixel = 0
-	sfScroll.ScrollBarThickness = 8
-	sfScroll.ScrollingDirection = Enum.ScrollingDirection.XY
-	sfScroll.Active = true
-	local navigation = instanceNew("Frame")
-	navigation.BackgroundTransparency = 1
-	navigation.Size = UDim2.new(1, -6, 0, 24)
-	navigation.Parent = spiderFolder.Box
-	local flow = {zoom = 50, step = 264}
-	local function zoomAxis(position, window, size, before, after)
-		local center = window / 2
-		return math.clamp((position + center) * after / before - center, 0, math.max(0, size * after / 100 - window))
-	end
-	function flow.resize(percent)
-		if not flow.scale or not flow.scale.Parent then return end
-		local before = flow.zoom
-		local after = math.clamp(percent, 25, 200)
-		local pos, window = sfScroll.CanvasPosition, sfScroll.AbsoluteWindowSize
-		flow.zoom = after
-		flow.label.Text = after .. "%"
-		flow.scale.Scale = after / 100
-		sfScroll.CanvasSize = UDim2.fromOffset(flow.width * after / 100, flow.height * after / 100)
-		sfScroll.CanvasPosition = Vector2.new(
-			zoomAxis(pos.X, window.X, flow.width, before, after),
-			zoomAxis(pos.Y, window.Y, flow.height, before, after))
-	end
-	for i, name in ipairs({"◀", "−", "50%", "+", "▶", "Focus"}) do
-		local button = t7.button:Clone()
-		button.Text = name
-		button.Size = UDim2.new(1/6, -3, 1, 0)
-		button.Position = UDim2.fromScale((i - 1)/6, 0)
-		button.Parent = navigation
-		if i == 3 then flow.label = button end
-		if i == 6 then flow.focusButton = button end
-		button.Activated:Connect(function()
-			if i == 1 or i == 5 then
-				local pos = sfScroll.CanvasPosition
-				local limit = math.max(0, sfScroll.AbsoluteCanvasSize.X - sfScroll.AbsoluteWindowSize.X)
-				local step = flow.scale and flow.scale.Parent and flow.step * flow.zoom / 100 or 168
-				sfScroll.CanvasPosition = Vector2.new(math.clamp(pos.X + (i == 1 and -step or step), 0, limit), pos.Y)
-			elseif i == 6 then
-				if not flow.root and not flow.target then
-					u43("Task Flow", "Select a branch first, then press Focus.")
-					return
-				end
-				if flow.root then flow.root = nil else flow.root = flow.target end
-				flow.reset, dirty = true, true
-			else
-				flow.resize(i == 3 and 100 or flow.zoom + (i == 2 and -10 or 10))
-			end
-		end)
-	end
-	sfScroll.CanvasSize = UDim2.fromOffset(760, 340)
-	sfScroll.Parent = spiderFolder.Box
-	local sfCanvas = instanceNew("Frame")
-	sfCanvas.Size = UDim2.fromOffset(760, 340)
-	sfCanvas.BackgroundTransparency = 1
-	sfCanvas.ZIndex = 1
-	sfCanvas.Parent = sfScroll
-	t5.RefreshFolder(spiderFolder)
+	ap.viewLabel.LayoutOrder = 1
+	ap.currentTask.LayoutOrder = 2
+	ap.truncatedLabel.LayoutOrder = 3
 
-	local W, H = 760, 340
+	-- Complete Task Flow rebuild: direct zoom geometry (no UIScale inside ScrollingFrame),
+	-- no ClearAllChildren collisions, no forward references, single MouseButton1Click handler.
+	local flowZoom = 0.5
+	local flowViewH = 380
+	local firstFlow = true
+	local W, H = 760, flowViewH
 	local renderState = { cards = {}, truncated = 0 }
 	local lastCenterId, lastItemCount = "-", 0
+	local render
+
+	local navigation = instanceNew("Frame")
+	navigation.Name = "TaskFlowNav"
+	navigation.BackgroundTransparency = 1
+	navigation.BorderSizePixel = 0
+	navigation.Size = UDim2.new(1, -6, 0, 26)
+	navigation.LayoutOrder = 4
+	navigation.Parent = spiderFolder.Box
+
+	local zoomLabel = instanceNew("TextLabel")
+	zoomLabel.Name = "ZoomLabel"
+	zoomLabel.BackgroundColor3 = Color3.fromRGB(16, 26, 38)
+	zoomLabel.BorderSizePixel = 0
+	zoomLabel.Font = Enum.Font.GothamBold
+	zoomLabel.TextSize = 12
+	zoomLabel.TextColor3 = Color3.fromRGB(235, 244, 250)
+	zoomLabel.Text = "50%"
+	zoomLabel.Size = UDim2.new(0.28, 0, 1, 0)
+	zoomLabel.Position = UDim2.new(0.36, 0, 0, 0)
+	zoomLabel.Parent = navigation
+	local zoomCorner = instanceNew("UICorner")
+	zoomCorner.CornerRadius = UDim.new(0, 5)
+	zoomCorner.Parent = zoomLabel
+
+	local sfScroll = instanceNew("ScrollingFrame")
+	sfScroll.Name = "TaskFlowScroll"
+	sfScroll.Size = UDim2.new(1, -6, 0, flowViewH)
+	sfScroll.BackgroundColor3 = Color3.fromRGB(10, 16, 26)
+	sfScroll.BorderSizePixel = 0
+	sfScroll.ClipsDescendants = true
+	sfScroll.ScrollBarThickness = 8
+	sfScroll.ScrollBarImageColor3 = Color3.fromRGB(56, 178, 212)
+	sfScroll.ScrollingDirection = Enum.ScrollingDirection.XY
+	sfScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
+	sfScroll.CanvasSize = UDim2.fromOffset(760, flowViewH)
+	sfScroll.Active = true
+	sfScroll.LayoutOrder = 5
+	sfScroll.Parent = spiderFolder.Box
+	local scrollCorner = instanceNew("UICorner")
+	scrollCorner.CornerRadius = UDim.new(0, 6)
+	scrollCorner.Parent = sfScroll
+	local scrollStroke = instanceNew("UIStroke")
+	scrollStroke.Color = Color3.fromRGB(34, 62, 82)
+	scrollStroke.Thickness = 1
+	scrollStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	scrollStroke.Parent = sfScroll
+
+	local sfCanvas = instanceNew("Frame")
+	sfCanvas.Name = "TaskFlowCanvas"
+	sfCanvas.Size = UDim2.fromOffset(760, flowViewH)
+	sfCanvas.BackgroundTransparency = 1
+	sfCanvas.BorderSizePixel = 0
+	sfCanvas.ZIndex = 1
+	sfCanvas.Parent = sfScroll
+
+	local function fitFlowFolder()
+		local height = 37
+		for _, item in ipairs(spiderFolder.Box:GetChildren()) do
+			local cls = item.ClassName
+			if cls ~= "UIPadding" and cls ~= "UIListLayout" and cls ~= "UICorner" and cls ~= "UIStroke" and item.Visible then
+				local h = item.AbsoluteSize.Y
+				if h < item.Size.Y.Offset then
+					h = item.Size.Y.Offset
+				end
+				height += h + 4
+			end
+		end
+		spiderFolder.StartSize = height
+		if spiderFolder.Open and spiderFolder.Instance then
+			spiderFolder.Instance.Size = UDim2.new(1, 0, 0, height)
+		end
+	end
+
+	local function scrollHorizontal(delta)
+		local viewW = sfScroll.AbsoluteWindowSize.X
+		if not viewW or viewW <= 0 then
+			viewW = sfScroll.AbsoluteSize.X
+		end
+		if not viewW or viewW <= 0 then
+			viewW = 300
+		end
+		local maxX = math.max(0, sfScroll.CanvasSize.X.Offset - viewW)
+		local nextX = math.clamp(sfScroll.CanvasPosition.X + delta, 0, maxX)
+		sfScroll.CanvasPosition = Vector2.new(nextX, sfScroll.CanvasPosition.Y)
+	end
+
+	local function setFlowZoom(nextZoom, screenPos)
+		local oldZoom = flowZoom
+		local newZoom = math.clamp(math.floor(nextZoom * 20 + 0.5) / 20, 0.25, 1.5)
+		if newZoom == oldZoom then
+			return
+		end
+		local viewW = sfScroll.AbsoluteWindowSize.X
+		local viewH = sfScroll.AbsoluteWindowSize.Y
+		if not viewW or viewW <= 0 then
+			viewW = sfScroll.AbsoluteSize.X
+		end
+		if not viewH or viewH <= 0 then
+			viewH = sfScroll.AbsoluteSize.Y
+		end
+		if not viewW or viewW <= 0 then
+			viewW = 300
+		end
+		if not viewH or viewH <= 0 then
+			viewH = flowViewH
+		end
+
+		local relX = viewW * 0.5
+		local relY = viewH * 0.5
+		if screenPos then
+			relX = math.clamp(screenPos.X - sfScroll.AbsolutePosition.X, 0, viewW)
+			relY = math.clamp(screenPos.Y - sfScroll.AbsolutePosition.Y, 0, viewH)
+		end
+
+		local worldX = (sfScroll.CanvasPosition.X + relX) / oldZoom
+		local worldY = (sfScroll.CanvasPosition.Y + relY) / oldZoom
+
+		flowZoom = newZoom
+		zoomLabel.Text = tostring(math.floor(flowZoom * 100 + 0.5)) .. "%"
+		if model and (cfg.view == "Flow" or cfg.view == "Spider") and render then
+			render(model)
+		end
+
+		local maxX = math.max(0, sfScroll.CanvasSize.X.Offset - viewW)
+		local maxY = math.max(0, sfScroll.CanvasSize.Y.Offset - viewH)
+		local targetX = math.clamp(worldX * newZoom - relX, 0, maxX)
+		local targetY = math.clamp(worldY * newZoom - relY, 0, maxY)
+		sfScroll.CanvasPosition = Vector2.new(targetX, targetY)
+	end
+
+	local function makeNavButton(text, xScale, wScale, onClick)
+		local btn = instanceNew("TextButton")
+		btn.AutoButtonColor = true
+		btn.BackgroundColor3 = Color3.fromRGB(20, 44, 62)
+		btn.BorderSizePixel = 0
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 13
+		btn.TextColor3 = Color3.fromRGB(232, 246, 252)
+		btn.Text = text
+		btn.Size = UDim2.new(wScale, 0, 1, 0)
+		btn.Position = UDim2.new(xScale, 0, 0, 0)
+		btn.Parent = navigation
+		local corner = instanceNew("UICorner")
+		corner.CornerRadius = UDim.new(0, 5)
+		corner.Parent = btn
+		local stroke = instanceNew("UIStroke")
+		stroke.Color = Color3.fromRGB(45, 134, 166)
+		stroke.Thickness = 1
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = btn
+		btn.MouseButton1Click:Connect(function()
+			pcall(onClick)
+		end)
+		return btn
+	end
+
+	makeNavButton("<", 0.00, 0.16, function() scrollHorizontal(-180) end)
+	makeNavButton("-", 0.18, 0.16, function() setFlowZoom(flowZoom - 0.1) end)
+	makeNavButton("+", 0.66, 0.16, function() setFlowZoom(flowZoom + 0.1) end)
+	makeNavButton(">", 0.84, 0.16, function() scrollHorizontal(180) end)
+
+	-- Mouse wheel zoom toward cursor + click-and-drag panning while locking parent ScrollingFrames.
+	local flowHovered = false
+	local lockedScrolls = {}
+	local pan = { active = false, moved = false, startPos = Vector2.zero, startCanvas = Vector2.zero, lastEnd = 0 }
+	local function setAncestorScrolling(lock)
+		if lock then
+			sfScroll.ScrollingEnabled = false
+			local cur = sfScroll.Parent
+			while cur do
+				if cur:IsA("ScrollingFrame") then
+					if lockedScrolls[cur] == nil then
+						lockedScrolls[cur] = cur.ScrollingEnabled
+					end
+					cur.ScrollingEnabled = false
+				end
+				cur = cur.Parent
+			end
+		else
+			sfScroll.ScrollingEnabled = true
+			for scr, prev in pairs(lockedScrolls) do
+				if scr and scr.Parent then
+					scr.ScrollingEnabled = prev
+				end
+			end
+			table.clear(lockedScrolls)
+		end
+	end
+	local function getInputPos(input)
+		local p = Vector2.new(input.Position.X, input.Position.Y)
+		if p.X == 0 and p.Y == 0 then
+			local m = LocalPlayer:GetMouse()
+			p = Vector2.new(m.X, m.Y)
+		end
+		return p
+	end
+	local function isPointerInFlow(pos)
+		local apPos = sfScroll.AbsolutePosition
+		local apSize = sfScroll.AbsoluteSize
+		return pos.X >= apPos.X and pos.X <= apPos.X + apSize.X
+			and pos.Y >= apPos.Y and pos.Y <= apPos.Y + apSize.Y
+	end
+	sfScroll.MouseEnter:Connect(function()
+		flowHovered = true
+		if cfg.enabled and spiderFolder.Open and (cfg.view == "Flow" or cfg.view == "Spider") then
+			setAncestorScrolling(true)
+		end
+	end)
+	sfScroll.MouseLeave:Connect(function()
+		flowHovered = false
+		if not pan.active then
+			setAncestorScrolling(false)
+		end
+	end)
+	t10:Add("flowPanStart", UserInputService.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.MouseButton3 then
+			return
+		end
+		if not cfg.enabled or not spiderFolder.Open or (cfg.view ~= "Flow" and cfg.view ~= "Spider") then
+			return
+		end
+		local pos = getInputPos(input)
+		if not flowHovered and not isPointerInFlow(pos) then
+			return
+		end
+		if not isPointerInFlow(pos) then
+			return
+		end
+		pan.active = true
+		pan.moved = false
+		pan.startPos = pos
+		pan.startCanvas = sfScroll.CanvasPosition
+		setAncestorScrolling(true)
+	end))
+	t10:Add("flowPanEnd", UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.MouseButton3 then
+			return
+		end
+		if not pan.active then
+			return
+		end
+		if pan.moved then
+			pan.lastEnd = os.clock()
+		end
+		pan.active = false
+		pan.moved = false
+		if not flowHovered then
+			setAncestorScrolling(false)
+		end
+	end))
+	t10:Add("flowWheelZoom", UserInputService.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement and pan.active then
+			if not cfg.enabled or not spiderFolder.Open or (cfg.view ~= "Flow" and cfg.view ~= "Spider") then
+				pan.active = false
+				pan.moved = false
+				flowHovered = false
+				setAncestorScrolling(false)
+				return
+			end
+			local pos = getInputPos(input)
+			local delta = pos - pan.startPos
+			if not pan.moved and delta.Magnitude >= 5 then
+				pan.moved = true
+			end
+			if pan.moved then
+				local viewW = sfScroll.AbsoluteWindowSize.X
+				local viewH = sfScroll.AbsoluteWindowSize.Y
+				if not viewW or viewW <= 0 then viewW = sfScroll.AbsoluteSize.X end
+				if not viewH or viewH <= 0 then viewH = sfScroll.AbsoluteSize.Y end
+				local maxX = math.max(0, sfScroll.CanvasSize.X.Offset - (viewW or 0))
+				local maxY = math.max(0, sfScroll.CanvasSize.Y.Offset - (viewH or 0))
+				sfScroll.CanvasPosition = Vector2.new(
+					math.clamp(pan.startCanvas.X - delta.X, 0, maxX),
+					math.clamp(pan.startCanvas.Y - delta.Y, 0, maxY)
+				)
+			end
+			return
+		end
+		if input.UserInputType ~= Enum.UserInputType.MouseWheel then
+			return
+		end
+		if not flowHovered then
+			return
+		end
+		if not cfg.enabled or not spiderFolder.Open or (cfg.view ~= "Flow" and cfg.view ~= "Spider") then
+			flowHovered = false
+			pan.active = false
+			pan.moved = false
+			setAncestorScrolling(false)
+			return
+		end
+		local screenPos = getInputPos(input)
+		if not isPointerInFlow(screenPos) then
+			flowHovered = false
+			if not pan.active then
+				setAncestorScrolling(false)
+			end
+			return
+		end
+		local delta = input.Position.Z > 0 and 0.1 or (input.Position.Z < 0 and -0.1 or 0)
+		if delta ~= 0 then
+			setAncestorScrolling(true)
+			setFlowZoom(flowZoom + delta, screenPos)
+		end
+	end))
+	fitFlowFolder()
 
 	local function visible(node)
 		if not node then
@@ -69622,12 +70194,33 @@ local p2ok, p2err = pcall(function()
 	end
 
 	local function clearCanvas()
-		sfCanvas:ClearAllChildren()
+		for _, child in ipairs(sfCanvas:GetChildren()) do
+			child:Destroy()
+		end
 		renderState.cards = {}
 		renderState.truncated = 0
 	end
 
-	local function placeCard(node, x, y, w, h)
+	local function showCanvasError(message)
+		clearCanvas()
+		sfCanvas.Size = UDim2.fromOffset(W, flowViewH)
+		sfScroll.CanvasSize = UDim2.fromOffset(W, flowViewH)
+		local errLabel = instanceNew("TextLabel")
+		errLabel.Size = UDim2.new(1, -24, 1, -24)
+		errLabel.Position = UDim2.fromOffset(12, 12)
+		errLabel.BackgroundTransparency = 1
+		errLabel.Font = Enum.Font.GothamMedium
+		errLabel.TextSize = 13
+		errLabel.TextColor3 = Color3.fromRGB(255, 138, 128)
+		errLabel.TextWrapped = true
+		errLabel.TextXAlignment = Enum.TextXAlignment.Left
+		errLabel.TextYAlignment = Enum.TextYAlignment.Top
+		errLabel.Text = "Task Flow error:\n" .. tostring(message)
+		errLabel.ZIndex = 4
+		errLabel.Parent = sfCanvas
+	end
+
+	local function placeCard(node, x, y, w, h, onClick)
 		local card = instanceNew("TextButton")
 		card.ZIndex = 3
 		card.Size = UDim2.fromOffset(w, h)
@@ -69647,14 +70240,20 @@ local p2ok, p2err = pcall(function()
 		corner.Parent = card
 		local stroke = instanceNew("UIStroke")
 		stroke.Color = STATUS_COLORS[node.status] or STATUS_COLORS.Unknown
-		stroke.Thickness = (node.id == selected) and 3 or 1.5
+		stroke.Thickness = (node.id == selected) and 2.5 or 1.5
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Parent = card
 		local id = node.id
 		card.MouseButton1Click:Connect(function()
-			if cfg.view == "Flow" or cfg.view == "Spider" then return end
-			ap.select(id)
-			dirty = true
+			if pan.moved or os.clock() - pan.lastEnd < 0.15 then
+				return
+			end
+			if onClick then
+				onClick(id)
+			else
+				ap.select(id)
+				dirty = true
+			end
 		end)
 		local rect = { x = x, y = y, w = w, h = h }
 		renderState.cards[id] = rect
@@ -69669,14 +70268,15 @@ local p2ok, p2err = pcall(function()
 		if len < 4 then
 			return
 		end
+		-- Roblox rotates around the Frame's center, so anchor at (0.5, 0.5) on the midpoint.
 		local edge = instanceNew("Frame")
 		edge.ZIndex = 2
-		edge.AnchorPoint = Vector2.new(0, 0.5)
-		edge.Position = UDim2.fromOffset(ax, ay)
+		edge.AnchorPoint = Vector2.new(0.5, 0.5)
+		edge.Position = UDim2.fromOffset((ax + bx) / 2, (ay + by) / 2)
 		edge.Size = UDim2.fromOffset(len, 2)
 		edge.Rotation = math.deg(math.atan2(dy, dx))
-		edge.BackgroundColor3 = Color3.fromRGB(92, 102, 126)
-		edge.BackgroundTransparency = 0.3
+		edge.BackgroundColor3 = Color3.fromRGB(56, 178, 212)
+		edge.BackgroundTransparency = 0.25
 		edge.BorderSizePixel = 0
 		edge.Parent = sfCanvas
 	end
@@ -69698,7 +70298,7 @@ local p2ok, p2err = pcall(function()
 			placeCard(node, x, y, cw, ch)
 		end
 		if centerRect then
-			for id, rect in pairs(renderState.cards) do
+			for _, rect in pairs(renderState.cards) do
 				if rect ~= centerRect then
 					drawEdge(centerRect, rect)
 				end
@@ -69706,188 +70306,422 @@ local p2ok, p2err = pcall(function()
 		end
 	end
 
-	local render
-	local expanded = {}
-	local flowAnchor, firstFlow = nil, true
-	local function flowLayout(mod)
-		local nodes = mod.nodes
-		local root = {id = "flow", title = cfg.profile, children = {}, status = "InProgress"}
-		local used = {}
-		local function add(title, ...)
-			local ids = {}
-			for _, id in ipairs({...}) do
-				if nodes[id] then
-					table.insert(ids, id)
-					used[id] = true
-				end
-			end
-			if #ids == 0 then return end
-			local node = nodes[ids[1]]
-			if #ids > 1 then
-				node = {id = "group:" .. title, children = ids, status = "InProgress"}
-			end
-			table.insert(root.children, {node = node, title = title or node.title})
-		end
-		add("Masks", "track:Hat")
-		add("Backpacks", "track:Container")
-		add("Guards", "track:Left Shoulder", "track:Right Shoulder")
-		add("Belts", "track:Belt")
-		add("Boots", "track:Boots")
-		add("Tools", "track:tools")
-		add("Planters", "track:planters", "branch:planters")
-		add("Amulets", "branch:amulets")
-		local gear = nodes["branch:gear"]
-		for _, id in ipairs(gear and gear.children or {}) do
-			if not used[id] then add(nil, id) end
-		end
-		for _, branch in ipairs(mod.branches) do
-			if branch ~= gear and not used[branch.id] then add(nil, branch.id) end
-		end
+	local FLOW_SHORT = {
+		["Beekeeper's Mask"] = "Beekeeper's",
+		["Beekeeper's Boots"] = "Beekeeper's",
+		["Blue Port-O-Hive"] = "Blue Port-O",
+		["Porcelain Port-O-Hive"] = "Porcelain",
+		["Porcelain Dipper"] = "Porcelain Dip.",
+		["Electro-Magnet"] = "Electro-Mag",
+		["Diamond Drenchers"] = "Diamond Drench.",
+		["The Supreme Saturator"] = "Supreme Saturator",
+		["Looker Guard"] = "Looker",
+		["Brave Guard"] = "Brave",
+		["Elite Blue Guard"] = "Elite Blue",
+		["Mondo Belt Bag"] = "Mondo Belt",
+		["PlasticPlanter"] = "Plastic",
+		["CandyPlanter"] = "Candy",
+		["Blue ClayPlanter"] = "Blue Clay",
+		["Red ClayPlanter"] = "Red Clay",
+		["TackyPlanter"] = "Tacky",
+		["PesticidePlanter"] = "Pesticide",
+		["HydroponicPlanter"] = "Hydroponic",
+		["PetalPlanter"] = "Petal",
+		["Heat-TreatedPlanter"] = "Heat-Treated",
+		["PlentyPlanter"] = "Plenty",
+		["Basic Sprinkler"] = "Basic",
+	}
 
-		local rows, y, width = {}, 56, 0
-		local short = {["Star Amulet"]="Star", ["Cog Amulet"]="RBC", ["Moon Amulet"]="Moon",
-			["Shell Amulet"]="Shell", ["Ant Amulet"]="Ant", ["Stick Bug Amulet"]="Stick Bug", ["King Beetle Amulet"]="Beetle"}
-		local function visit(node, title, depth)
-			local row = {node = node, title = title, x = 16 + depth * flow.step, children = {}}
-			table.insert(rows, row)
-			width = math.max(width, row.x + 224)
-			local children = node.children or {}
-			row.open = depth == 0 or expanded[node.id]
-			if row.open then
-				if node.id == "branch:amulets" then
-					local order = {"Star Amulet", "Cog Amulet", "Moon Amulet", "Shell Amulet", "Ant Amulet", "Stick Bug Amulet", "King Beetle Amulet"}
-					children = table.clone(children)
-					table.sort(children, function(a, b)
-						local left = table.find(order, nodes[a].title) or 99
-						local right = table.find(order, nodes[b].title) or 99
-						if left == right then return a < b end
-						return left < right
-					end)
-				end
-				for _, entry in ipairs(children) do
-					local child, label
-					if node == root then
-						child, label = entry.node, entry.title
-					else
-						child = nodes[entry]
-						if not child or (child.kind ~= "track" and child.kind ~= "branch" and not visible(child)) then continue end
-						label = short[child.title] or child.title
-						if node.id == "group:Planters" then
-							label = child.kind == "track" and "Equipment" or "Inventory"
+	local function flowGearChain(nodes, trackIds)
+		local list, seen = {}, {}
+		for _, tid in ipairs(trackIds) do
+			local track = nodes[tid]
+			if track and track.children then
+				for _, cid in ipairs(track.children) do
+					local node = nodes[cid]
+					if node and not seen[node.id] then
+						if cfg.profile ~= "Blue" or BLUE_RANK[node.title] then
+							seen[node.id] = true
+							table.insert(list, node)
 						end
 					end
-					table.insert(row.children, visit(child, label, depth + 1))
 				end
 			end
-			local kids = row.children
-			if #kids == 0 then
-				row.y = y
-				y += 92
-			else
-				row.y = math.round((kids[1].y + kids[#kids].y) / 2)
-			end
-			return row
 		end
-		local start, title = root, root.title
-		if flow.root then
-			for _, entry in ipairs(root.children) do
-				if entry.node.id == flow.root then start, title = entry.node, entry.title break end
+		if cfg.profile == "Blue" then
+			table.sort(list, function(a, b)
+				return (BLUE_RANK[a.title] or 999) < (BLUE_RANK[b.title] or 999)
+			end)
+			-- Combined cascade (covers Guards spanning Left/Right Shoulder).
+			local highestRank = 0
+			for _, node in ipairs(list) do
+				local rank = BLUE_RANK[node.title] or 0
+				if node.status == "Completed" and rank > highestRank then
+					highestRank = rank
+				end
 			end
-			if start == root and nodes[flow.root] then start, title = nodes[flow.root], nodes[flow.root].title end
-			if start == root then flow.root = nil end
+			if highestRank > 0 then
+				for _, node in ipairs(list) do
+					local rank = BLUE_RANK[node.title] or 0
+					if rank < highestRank and node.status ~= "Completed" then
+						node.status = "Completed"
+						node.implied = true
+						node.desc = tostring(node.desc or node.title) .. " (auto: later item owned)"
+					end
+				end
+			end
+		else
+			local lastOwned = 0
+			for idx, node in ipairs(list) do
+				if node.status == "Completed" then
+					lastOwned = idx
+				end
+			end
+			for idx = 1, lastOwned - 1 do
+				local node = list[idx]
+				if node.status ~= "Completed" then
+					node.status = "Completed"
+					node.implied = true
+					node.desc = tostring(node.desc or node.title) .. " (auto: later item owned)"
+				end
+			end
 		end
-		visit(start, title, 0)
-		return rows, width, y - 36
-	end
-
-	local function connectFlow(parent, child)
-		local path = instanceNew("Path2D")
-		path.Color3 = Color3.fromRGB(24, 104, 133)
-		path.Thickness, path.ZIndex = 2, 2
-		local zero = UDim2.fromOffset(0, 0)
-		local handle = (child.x - parent.x - 208) * 0.58
-		path:SetControlPoints({
-			Path2DControlPoint.new(UDim2.fromOffset(parent.x + 208, parent.y), zero, UDim2.fromOffset(handle, 0)),
-			Path2DControlPoint.new(UDim2.fromOffset(child.x, child.y), UDim2.fromOffset(-handle, 0), zero),
-		})
-		path.Visible = true
-		path.Parent = sfCanvas
+		return list
 	end
 
 	local function renderFlow(mod)
-		if focus then
-			flow.root = nil
-			if focus == "branch:gear" then focus = "track:Hat" end
-			if focus == "branch:planters" then expanded["group:Planters"] = true end
-			expanded[focus] = true
-			flowAnchor = {id = focus, offset = 72}
-			focus = nil
-		end
-		local rows, width, height = flowLayout(mod)
-		local signature = {}
-		for i, row in ipairs(rows) do
-			signature[i] = table.concat({row.node.id, row.title, row.x, row.y, tostring(row.open), #(row.node.children or {})}, "|")
-		end
-		local key = table.concat(signature, "\n")
-		if not flowAnchor and not flow.reset and key == flow.key and flow.scale and flow.scale.Parent then return end
 		clearCanvas()
-		flow.key = key
-		flow.focusButton.Text = flow.root and "All" or "Focus"
-		flow.width, flow.height = width, height
-		local scale = flow.zoom / 100
-		sfCanvas.Size = UDim2.fromOffset(width, height)
-		flow.scale = instanceNew("UIScale")
-		flow.scale.Scale = scale
-		flow.scale.Parent = sfCanvas
-		sfScroll.CanvasSize = UDim2.fromOffset(width * scale, height * scale)
-		for _, row in ipairs(rows) do
-			local node, kids = row.node, row.children
-			local x, y = row.x, row.y
-			for _, child in ipairs(kids) do connectFlow(row, child) end
-			local parent = #kids > 1 or row == rows[1]
-			local h = parent and 110 or 70
-			local card = instanceNew("TextButton")
-			card.Size = UDim2.fromOffset(208, h)
-			card.Position = UDim2.fromOffset(x, y - h/2)
-			card.ZIndex, card.BorderSizePixel = 3, 0
-			card.BackgroundColor3 = Color3.fromRGB(20, 96, 127)
-			card.TextColor3 = Color3.new(0, 0, 0)
-			card.Font = Enum.Font.GothamBold
-			card.Text = row.title .. (parent and node.id ~= "flow" and ":" or "")
-			card.TextScaled, card.TextWrapped = true, true
-			local limit = instanceNew("UITextSizeConstraint")
-			limit.MaxTextSize, limit.Parent = parent and 36 or 28, card
-			local pad = instanceNew("UIPadding")
-			pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 7), UDim.new(0, 7)
-			pad.Parent = card
-			local corner = instanceNew("UICorner")
-			corner.CornerRadius, corner.Parent = UDim.new(0, parent and 16 or 10), card
-			card.Parent = sfCanvas
-			local branch = node.children and #node.children > 0
-			card.Activated:Connect(function()
-				if node.id == "flow" then return end
-				if not node.id:match("^group:") then
-					selected = node.id
-					t5.ToggleFolder(detailsFolder, true)
-				end
-				if branch then
-					flow.target = node.id
-					if flow.root == node.id then
-						flow.root, flow.reset, dirty = nil, true, true
-						return
-					end
-					expanded[node.id] = not row.open
-					flowAnchor = {id = node.id, offset = y * scale - sfScroll.CanvasPosition.Y}
-				end
-				dirty = true
-			end)
-			if (flowAnchor and flowAnchor.id == node.id) or ((firstFlow or flow.reset) and not flowAnchor and row == rows[1]) then
-				local top = y * scale - (flowAnchor and flowAnchor.offset or 170)
-				sfScroll.CanvasPosition = Vector2.new(flowAnchor and sfScroll.CanvasPosition.X or 0, math.max(0, top))
+		focus = nil
+		local nodes = mod.nodes or {}
+		local z = flowZoom
+		local function px(n)
+			return math.floor(n * z + 0.5)
+		end
+		local function sz(n, minVal)
+			return math.max(minVal or 1, math.floor(n * z + 0.5))
+		end
+
+		local ROW_H, ROW_GAP = 38, 10
+		local PITCH_Y = ROW_H + ROW_GAP
+		local ROOT_X, ROOT_W, ROOT_H = 20, 128, 54
+		local CAT_X, CAT_W = 216, 148
+		local CHAIN_X = 404
+		local RIGHT_X = 1244
+		local SPAN_W = RIGHT_X - CHAIN_X
+		local AMULET_GROUP_W = 126
+		local AMULET_GAP = 16
+		local AMULET_STEP_W = math.floor((SPAN_W - AMULET_GROUP_W - AMULET_GAP * 5) / 5)
+		local LINE_T = math.max(1, math.floor(2 * z + 0.5))
+
+		local LINE_COLOR = Color3.fromRGB(58, 184, 214)
+		local CYAN_GLOW = Color3.fromRGB(78, 236, 255)
+		local DIVIDER_COLOR = Color3.fromRGB(50, 96, 122)
+		local DONE_BG = Color3.fromRGB(34, 138, 78)
+		local DONE_STROKE = Color3.fromRGB(102, 232, 152)
+		local DONE_TEXT = Color3.fromRGB(246, 255, 248)
+		local TEAL_BG = Color3.fromRGB(34, 156, 184)
+		local CAT_BG = Color3.fromRGB(32, 150, 178)
+		local ITEM_BG = Color3.fromRGB(28, 136, 162)
+		local AMULET_PARENT_BG = Color3.fromRGB(26, 218, 248)
+		local DARK_TEXT = Color3.fromRGB(8, 22, 30)
+		local SELECT_STROKE = Color3.fromRGB(255, 228, 122)
+
+		local function drawRect(x, y, w, h, color, transparency)
+			local rw = math.max(1, px(x + w) - px(x))
+			local rh = math.max(1, px(y + h) - px(y))
+			local part = instanceNew("Frame")
+			part.BorderSizePixel = 0
+			part.ZIndex = 2
+			part.BackgroundColor3 = color or LINE_COLOR
+			part.BackgroundTransparency = transparency or 0
+			part.Position = UDim2.fromOffset(px(x), px(y))
+			part.Size = UDim2.fromOffset(rw, rh)
+			part.Parent = sfCanvas
+			return part
+		end
+
+		local function drawSegment(ax, ay, bx, by, color, thickness)
+			local sx, sy, ex, ey = px(ax), px(ay), px(bx), px(by)
+			local dx, dy = ex - sx, ey - sy
+			local len = math.sqrt(dx * dx + dy * dy)
+			if len < 1 then
+				return
+			end
+			local seg = instanceNew("Frame")
+			seg.BorderSizePixel = 0
+			seg.ZIndex = 2
+			seg.AnchorPoint = Vector2.new(0.5, 0.5)
+			seg.Position = UDim2.fromOffset((sx + ex) / 2, (sy + ey) / 2)
+			seg.Size = UDim2.fromOffset(len + 0.5, thickness or LINE_T)
+			seg.Rotation = math.deg(math.atan2(dy, dx))
+			seg.BackgroundColor3 = color or LINE_COLOR
+			seg.Parent = sfCanvas
+			return seg
+		end
+
+		local function drawCurve(x1, y1, x2, y2, color)
+			local steps = 10
+			local mx = (x1 + x2) * 0.5
+			local lx, ly = x1, y1
+			for i = 1, steps do
+				local t = i / steps
+				local u = 1 - t
+				-- Cubic Bezier with horizontal tangents matching the reference curves.
+				local nx = u * u * u * x1 + 3 * u * u * t * mx + 3 * u * t * t * mx + t * t * t * x2
+				local ny = u * u * u * y1 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y2
+				drawSegment(lx, ly, nx, ny, color, LINE_T)
+				lx, ly = nx, ny
 			end
 		end
-		firstFlow, flowAnchor, flow.reset = false, nil, false
-		lastItemCount, lastCenterId = #rows, selected or "flow"
+
+		local function drawArrow(x1, x2, cy, color)
+			if x2 <= x1 then
+				return
+			end
+			drawSegment(x1, cy, x2 - 4, cy, color, LINE_T)
+			local tip = instanceNew("TextLabel")
+			tip.BackgroundTransparency = 1
+			tip.BorderSizePixel = 0
+			tip.ZIndex = 2
+			tip.Font = Enum.Font.GothamBold
+			tip.Text = ">"
+			tip.TextSize = math.clamp(math.floor(11 * z + 0.5), 7, 16)
+			tip.TextColor3 = color or LINE_COLOR
+			local tw = math.max(8, math.floor(10 * z + 0.5))
+			tip.Size = UDim2.fromOffset(tw, tw)
+			tip.AnchorPoint = Vector2.new(1, 0.5)
+			tip.Position = UDim2.fromOffset(px(x2) + 1, px(cy))
+			tip.Parent = sfCanvas
+		end
+
+		local function drawGlow(x, y, w, h, color, alpha, pad)
+			local p = pad or 4
+			local halo = instanceNew("Frame")
+			halo.BorderSizePixel = 0
+			halo.ZIndex = 1
+			halo.BackgroundColor3 = color
+			halo.BackgroundTransparency = alpha
+			halo.Position = UDim2.fromOffset(px(x - p), px(y - p))
+			halo.Size = UDim2.fromOffset(sz(w + p * 2, 20), sz(h + p * 2, 16))
+			halo.Parent = sfCanvas
+			local c = instanceNew("UICorner")
+			c.CornerRadius = UDim.new(0, math.max(4, math.floor(10 * z + 0.5)))
+			c.Parent = halo
+		end
+
+		local function flowCard(node, x, y, w, h, label, isDone, role, isEnd)
+			local isRoot = role == "root"
+			local isCat = role == "cat"
+			local isAmuletsParent = role == "amulets"
+			if not isDone and (isAmuletsParent or isEnd) then
+				drawGlow(x, y, w, h, CYAN_GLOW, isAmuletsParent and 0.62 or 0.78, isAmuletsParent and 6 or 3)
+			elseif isDone and isEnd then
+				drawGlow(x, y, w, h, DONE_STROKE, 0.76, 3)
+			end
+			local sw, sh = sz(w, 18), sz(h, 14)
+			local card = placeCard(node, px(x), px(y), sw, sh, function(id)
+				if id == "flow" then
+					return
+				end
+				if nodes[id] then
+					selected = id
+					t5.ToggleFolder(detailsFolder, true)
+					dirty = true
+				end
+			end)
+			card.Text = tostring(label)
+			-- Use one uniform font size and weight across all Task Flow cards.
+			card.TextSize = math.clamp(math.floor(13 * z + 0.5), 8, 22)
+			card.Font = Enum.Font.GothamBold
+			card.TextColor3 = isDone and DONE_TEXT or DARK_TEXT
+			card.BackgroundColor3 = isDone and DONE_BG
+				or (isAmuletsParent and AMULET_PARENT_BG
+				or (isRoot and TEAL_BG
+				or (isCat and CAT_BG or ITEM_BG)))
+			local corner = card:FindFirstChildOfClass("UICorner")
+			if corner then
+				corner.CornerRadius = UDim.new(0, math.max(3, math.floor(8 * z + 0.5)))
+			end
+			local stroke = card:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				if node.id == selected then
+					stroke.Color = SELECT_STROKE
+					stroke.Thickness = math.max(1.5, 2.5 * z)
+				elseif isDone then
+					stroke.Color = DONE_STROKE
+					stroke.Thickness = math.max(1, 1.8 * z)
+				elseif isAmuletsParent or isEnd then
+					stroke.Color = CYAN_GLOW
+					stroke.Thickness = math.max(1.2, 2.2 * z)
+				else
+					stroke.Color = Color3.fromRGB(54, 182, 212)
+					stroke.Thickness = math.max(0.8, 1 * z)
+				end
+			end
+			return card
+		end
+
+		local y = 20
+		local branchAnchors = {}
+
+		-- 1. Amulets block at the TOP: glowing parent fanning into 7 independent wiki chains.
+		local amuletBranch = nodes["branch:amulets"]
+		local amuletRows = {}
+		if amuletBranch and amuletBranch.children then
+			for _, gid in ipairs(amuletBranch.children) do
+				local group = nodes[gid]
+				if group then
+					local items = {}
+					for _, lid in ipairs(group.children or {}) do
+						if nodes[lid] then
+							table.insert(items, nodes[lid])
+						end
+					end
+					local rowY = y
+					local cy = rowY + ROW_H / 2
+					local allDone = #items > 0
+					for _, leaf in ipairs(items) do
+						if leaf.status ~= "Completed" then
+							allDone = false
+							break
+						end
+					end
+					flowCard(group, CHAIN_X, rowY, AMULET_GROUP_W, ROW_H, group.title, allDone, "cat", false)
+					local pxEnd = CHAIN_X + AMULET_GROUP_W
+					local ix = pxEnd + AMULET_GAP
+					for idx, leaf in ipairs(items) do
+						local iw
+						if #items == 1 then
+							iw = (group.title == "Moon") and 248 or 224
+						elseif idx == 5 then
+							iw = RIGHT_X - ix
+						else
+							iw = AMULET_STEP_W
+						end
+						local isEnd = #items > 1 and idx == #items
+						local isDone = leaf.status == "Completed"
+						drawArrow(pxEnd, ix, cy, isDone and DONE_STROKE or LINE_COLOR)
+						flowCard(leaf, ix, rowY, iw, ROW_H, leaf.title, isDone, "item", isEnd)
+						pxEnd = ix + iw
+						ix = pxEnd + AMULET_GAP
+					end
+					table.insert(amuletRows, cy)
+					y += PITCH_Y
+				end
+			end
+			if #amuletRows > 0 then
+				local aDone = amuletBranch.status == "Completed"
+				local parentCy = amuletRows[1]
+				flowCard(amuletBranch, CAT_X, parentCy - ROW_H / 2, CAT_W, ROW_H, "Amulets", aDone, "amulets", false)
+				for _, rcy in ipairs(amuletRows) do
+					drawCurve(CAT_X + CAT_W, parentCy, CHAIN_X, rcy, LINE_COLOR)
+				end
+				table.insert(branchAnchors, parentCy)
+			end
+		end
+
+		-- Horizontal divider separating Amulets from Gear progression.
+		y += 8
+		local dividerY = y
+		y += 18
+
+		-- 2. Gear progression rows (no Gliders, no Materials), aligned flush right at RIGHT_X.
+		local gearSpecs = {
+			{ title = "Masks", tracks = { "track:Hat" } },
+			{ title = "Backpacks", tracks = { "track:Container" } },
+			{ title = "Guards", tracks = { "track:Left Shoulder", "track:Right Shoulder" } },
+			{ title = "Belts", tracks = { "track:Belt" } },
+			{ title = "Boots", tracks = { "track:Boots" } },
+			{ title = "Tools", tracks = { "track:tools" } },
+			{ title = "Sprinklers", tracks = { "track:sprinklers" } },
+			{ title = "Planters", tracks = { "track:planters" } },
+		}
+
+		for _, spec in ipairs(gearSpecs) do
+			local items = flowGearChain(nodes, spec.tracks)
+			if #items > 0 then
+				local rowY = y
+				local cy = rowY + ROW_H / 2
+				local allDone = true
+				for _, item in ipairs(items) do
+					if item.status ~= "Completed" then
+						allDone = false
+						break
+					end
+				end
+				local catNode = nodes[spec.tracks[1]] or { id = "group:" .. spec.title, title = spec.title, status = allDone and "Completed" or "InProgress" }
+				flowCard(catNode, CAT_X, rowY, CAT_W, ROW_H, spec.title, allDone, "cat", false)
+
+				local count = #items
+				local gap = count >= 9 and 10 or (count >= 7 and 14 or 22)
+				local usable = SPAN_W - 22 - gap * math.max(0, count - 1)
+				local baseW = math.floor(usable / math.max(1, count))
+				if spec.title == "Guards" and count == 4 then
+					-- Match reference: keep first 3 compact and stretch connector to right-aligned Cobalt Guard.
+					local gw = 114
+					local ggap = 28
+					local positions = {
+						CHAIN_X + 22,
+						CHAIN_X + 22 + gw + ggap,
+						CHAIN_X + 22 + (gw + ggap) * 2,
+						RIGHT_X - 118,
+					}
+					local widths = { gw, gw, gw, 118 }
+					local pxEnd = CAT_X + CAT_W
+					for idx, item in ipairs(items) do
+						local ix = positions[idx]
+						local iw = widths[idx]
+						local isDone = item.status == "Completed"
+						local isEnd = idx == count
+						drawArrow(pxEnd, ix, cy, isDone and DONE_STROKE or LINE_COLOR)
+						flowCard(item, ix, rowY, iw, ROW_H, FLOW_SHORT[item.title] or item.title, isDone, "item", isEnd)
+						pxEnd = ix + iw
+					end
+				else
+					local pxEnd = CAT_X + CAT_W
+					local ix = CHAIN_X + 22
+					for idx, item in ipairs(items) do
+						local iw = (idx == count) and (RIGHT_X - ix) or baseW
+						local isDone = item.status == "Completed"
+						local isEnd = idx == count
+						drawArrow(pxEnd, ix, cy, isDone and DONE_STROKE or LINE_COLOR)
+						flowCard(item, ix, rowY, iw, ROW_H, FLOW_SHORT[item.title] or item.title, isDone, "item", isEnd)
+						pxEnd = ix + iw
+						ix = pxEnd + gap
+					end
+				end
+				table.insert(branchAnchors, cy)
+				y += PITCH_Y
+			end
+		end
+
+		local totalW = RIGHT_X + 24
+		local totalH = math.max(380, y + 18)
+		drawRect(CAT_X, dividerY, RIGHT_X - CAT_X, 1, DIVIDER_COLOR)
+
+		if #branchAnchors == 0 then
+			showCanvasError("No Task Flow nodes available yet. Click Refresh now in Progress Settings.")
+			return
+		end
+
+		-- Root node ("Blue" / active profile) centered with smooth curved branches to every row.
+		local rootCy = math.floor((branchAnchors[1] + branchAnchors[#branchAnchors]) / 2)
+		local rootNode = { id = "flow", title = tostring(cfg.profile or "Blue"), status = "InProgress" }
+		flowCard(rootNode, ROOT_X, rootCy - ROOT_H / 2, ROOT_W, ROOT_H, rootNode.title, false, "root", false)
+
+		for _, bcy in ipairs(branchAnchors) do
+			drawCurve(ROOT_X + ROOT_W, rootCy, CAT_X, bcy, LINE_COLOR)
+		end
+
+		local scaledW = math.max(1, math.ceil(totalW * z))
+		local scaledH = math.max(1, math.ceil(totalH * z))
+		sfCanvas.Size = UDim2.fromOffset(scaledW, scaledH)
+		sfScroll.CanvasSize = UDim2.fromOffset(scaledW, scaledH)
+		if firstFlow then
+			sfScroll.CanvasPosition = Vector2.new(0, 0)
+			firstFlow = false
+		end
+		lastItemCount, lastCenterId = #branchAnchors, selected or "flow"
 	end
 
 	local function renderGoal(mod)
@@ -69938,7 +70772,7 @@ local p2ok, p2err = pcall(function()
 	local function renderRows(rows)
 		clearCanvas()
 		local rowH = 26
-		local canvasH = math.max(340, #rows * (rowH + 2) + 20)
+		local canvasH = math.max(flowViewH, #rows * (rowH + 2) + 20)
 		sfCanvas.Size = UDim2.fromOffset(W, canvasH)
 		sfScroll.CanvasSize = UDim2.fromOffset(W, canvasH)
 		for index, row in ipairs(rows) do
@@ -70040,12 +70874,13 @@ local p2ok, p2err = pcall(function()
 			return
 		end
 		local view = cfg.view or "Flow"
-		local isFlow = view == "Flow" or view == "Spider"
-		if navigation.Visible ~= isFlow then
-			navigation.Visible = isFlow
-			t5.RefreshFolder(spiderFolder)
+		if view == "Spider" then
+			view = "Flow"
 		end
 		ap.viewLabel.Text = "View: " .. view .. " | Profile: " .. tostring(cfg.profile)
+		zoomLabel.Text = tostring(math.floor(flowZoom * 100 + 0.5)) .. "%"
+		navigation.Visible = (view == "Flow")
+
 		local width = 300
 		if sfScroll and sfScroll.AbsoluteSize then
 			local absoluteWidth = sfScroll.AbsoluteSize.X
@@ -70053,22 +70888,36 @@ local p2ok, p2err = pcall(function()
 				width = math.max(160, math.floor(absoluteWidth) - 4)
 			end
 		end
-		W, H = width, 340
-		if view ~= "Flow" and view ~= "Spider" then
-		sfCanvas.Size = UDim2.fromOffset(W, H)
-		sfScroll.CanvasSize = UDim2.fromOffset(W, H)
+		W, H = width, flowViewH
+
+		local ok, err = pcall(function()
+			if view ~= "Flow" then
+				flowHovered = false
+				pan.active = false
+				pan.moved = false
+				setAncestorScrolling(false)
+				sfCanvas.Size = UDim2.fromOffset(W, H)
+				sfScroll.CanvasSize = UDim2.fromOffset(W, H)
+			end
+			if view == "Flow" then
+				renderFlow(mod)
+			elseif view == "Goal" then
+				renderGoal(mod)
+			elseif view == "Tree" then
+				renderRows(buildTreeRows(mod))
+			elseif view == "Timeline" then
+				renderRows(buildTimelineRows(mod))
+			else
+				renderRows(buildCompactRows(mod))
+			end
+		end)
+		if not ok then
+			ap.diag.errors += 1
+			ap.diag.lastError = "render: " .. tostring(err)
+			showCanvasError(err)
 		end
-		if view == "Flow" or view == "Spider" then
-			renderFlow(mod)
-		elseif view == "Goal" then
-			renderGoal(mod)
-		elseif view == "Tree" then
-			renderRows(buildTreeRows(mod))
-		elseif view == "Timeline" then
-			renderRows(buildTimelineRows(mod))
-		else
-			renderRows(buildCompactRows(mod))
-		end
+
+		fitFlowFolder()
 		if renderState.truncated > 0 and view == "Goal" then
 			ap.truncatedLabel.Text = "Showing first 12 nodes (+" .. tostring(renderState.truncated) .. " hidden) - open Tree or Compact view."
 		else
@@ -70102,86 +70951,10 @@ local p2ok, p2err = pcall(function()
 		return tostring(math.floor(value * 100 + 0.5)) .. "%"
 	end
 
-	local function updateOverview(mod)
-		setupBranches()
-		local snap = mod.snap or {}
-		ov.stage.Text = "Stage: " .. (mod.stage and mod.stage.title or "?") .. " (bees: " .. tostring(snap.bees or "?") .. ")"
-		ov.overallFill.Size = UDim2.new(mod.overall or 0, 0, 1, 0)
-		ov.overallFill.BackgroundColor3 = STATUS_COLORS[mod.overall and mod.overall >= 1 and "Completed" or "InProgress"] or STATUS_COLORS.InProgress
-		ov.overallLabel.Text = "Overall: " .. pctText(mod.overall) .. " (" .. tostring(mod.done or 0) .. "/" .. tostring(mod.total or 0) .. ")"
-		ov.snapshot.Text = "Bees: " .. tostring(snap.bees or "?") .. " | Slots: " .. tostring(snap.slots or "?")
-			.. " | Honey: " .. (snap.honey and v48(snap.honey) or "?") .. " | Gifted: " .. tostring(snap.gifted or "?")
-		for _, row in ipairs(ov.branchRows) do
-			local branchNode = mod.nodes[row.id]
-			if branchNode then
-				row.fill.Size = UDim2.new(branchNode.progress or 0, 0, 1, 0)
-				row.fill.BackgroundColor3 = STATUS_COLORS[branchNode.status] or STATUS_COLORS.Unknown
-				row.label.Text = branchNode.title .. "  " .. pctText(branchNode.progress)
-					.. " (" .. tostring(branchNode.done or 0) .. "/" .. tostring(branchNode.total or 0) .. ")"
-			end
-		end
-		local available, missing
-		for _, node in ipairs(mod.order) do
-			if node.kind == "goal" and node.category == "gear" then
-				if node.status == "Available" then
-					available = available or node
-				elseif node.status == "MissingMaterials" then
-					missing = missing or node
-				end
-			end
-		end
-		local nextNode = available or missing
-		if nextNode then
-			ov.next.Text = "Next gear: " .. nextNode.title .. " (" .. tostring(nextNode.status) .. ")"
-				.. (nextNode.cost and (" - " .. v48(nextNode.cost) .. " honey") or "")
-		else
-			ov.next.Text = "Next gear: none found"
-		end
-	end
-
-	local function shortList(list, limit)
-		if type(list) ~= "table" or #list == 0 then
-			return "-"
-		end
-		local size = limit or 8
-		local parts = {}
-		for index = 1, math.min(#list, size) do
-			table.insert(parts, tostring(list[index]))
-		end
-		if #list > size then
-			table.insert(parts, "+" .. tostring(#list - size))
-		end
-		return table.concat(parts, ", ")
-	end
-
-	local function updateCollection(mod)
-		local snap = mod.snap or {}
-		col.hive.Text = "Hive: bees " .. tostring(snap.bees or "?") .. " | slots " .. tostring(snap.slots or "?")
-			.. " | avg level " .. (snap.avgLevel and string.format("%.1f", snap.avgLevel) or "?")
-			.. " | gifted " .. tostring(snap.gifted or "?") .. " | mythic " .. tostring(snap.mythic or "?")
-			.. " | event " .. tostring(snap.event or "?")
-		col.gifted.Text = "Gifted types (" .. tostring(#(snap.giftedList or {})) .. "/40): " .. shortList(snap.giftedList, 10)
-		col.event.Text = "Event bees (" .. tostring(#(snap.eventList or {})) .. "): " .. shortList(snap.eventList, 10)
-		local nectarParts = {}
-		for _, name in ipairs(NECTARS) do
-			local pct = snap.nectar and snap.nectar[name]
-			table.insert(nectarParts, name .. " " .. (pct and (tostring(math.floor(pct * 100 + 0.5)) .. "%") or "?"))
-		end
-		col.nectar.Text = "Nectars: " .. table.concat(nectarParts, " | ")
-		col.badges.Text = "Badge tiers: " .. tostring(snap.badgeTotal or "?")
-		col.amulets.Text = "Amulets: " .. shortList(snap.amulets, 10)
-		local zoneParts = {}
-		for _, gate in ipairs(GATE_NAMES) do
-			local value = snap.gates and snap.gates[gate]
-			table.insert(zoneParts, gate .. " " .. (value == true and "yes" or (value == nil and "?" or "no")))
-		end
-		col.zones.Text = "Zones: " .. table.concat(zoneParts, " | ")
-	end
-
 	local function updateDetails(mod)
 		local node = mod and selected and mod.nodes[selected]
 		if not node then
-			dt.title.Text = "Select an algorithm in Task Flow."
+			dt.title.Text = "Select a goal in Task Flow."
 			dt.status.Text = "Status: -"
 			dt.desc.Text = mod and ("Overall: " .. pctText(mod.overall) .. " | Stage: " .. (mod.stage and mod.stage.title or "?")) or ""
 			dt.progressFill.Size = UDim2.new(mod and mod.overall or 0, 0, 1, 0)
@@ -70218,80 +70991,12 @@ local p2ok, p2err = pcall(function()
 		dt.info.Text = table.concat(parts, "\n")
 	end
 
-	local diagLabels = {}
-	for index = 1, 9 do
-		diagLabels[index] = v3814("", diagFolder)
-	end
-	t5.RefreshFolder(diagFolder)
-
-	local function updateDiag(mod)
-		local d = ap.diag
-		local lines = {
-			"Nodes: " .. tostring(mod and #mod.order or 0) .. " | Branches: " .. tostring(mod and #mod.branches or 0),
-			"Builds: " .. tostring(d.builds) .. " | Last build: " .. tostring(d.lastMs) .. " ms | Errors: " .. tostring(d.errors),
-			"Cycles: " .. tostring(mod and #mod.cycles or 0) .. (mod and mod.cycles[1] and (" (" .. mod.cycles[1] .. ")") or ""),
-			"Last error: " .. tostring(d.lastError or "none"),
-			"FPS cap setting: " .. tostring(cfg.fpsCap) .. " | Active: " .. tostring(ap.fpsActive)
-				.. (type(fpsSet) == "function" and "" or " (setfpscap unavailable)"),
-			"History entries: " .. tostring(#history),
-			"Selection: " .. tostring(selected or "-") .. " | Focus: " .. tostring(focus or "root"),
-			"Snapshot: " .. (mod and mod.snap and not mod.snap.unknown and "ok" or "unavailable"),
-			"Flow: " .. tostring(cfg.view)
-		}
-		for index, label in ipairs(diagLabels) do
-			label.Text = tostring(lines[index] or "")
-		end
-	end
-
-	local histRows = {}
-	local shownHistory = #history
-	local function rebuildHistory()
-		for _, label in ipairs(histRows) do
-			pcall(function()
-				label:Destroy()
-			end)
-		end
-		histRows = {}
-		local list = history
-		if #list == 0 then
-			table.insert(histRows, v3814("No history yet.", historyFolder))
-		end
-		for index = #list, 1, -1 do
-			local entry = list[index]
-			local text = tostring(type(entry) == "table" and entry.text or entry)
-			if type(entry) == "table" and type(entry.t) == "number" then
-				local ok, stamp = pcall(os.date, "!%m-%d %H:%M", entry.t)
-				if ok and stamp then
-					text = stamp .. "  " .. text
-				end
-			end
-			table.insert(histRows, v3814(text, historyFolder))
-		end
-		if t5.RefreshFolder then
-			t5.RefreshFolder(historyFolder)
-		end
-	end
-	v3817("Clear history", historyFolder, function()
-		ap.clearHistory()
-		shownHistory = 0
-		rebuildHistory()
-	end)
-	rebuildHistory()
-
-
 	local lastRender = 0
 	local function updateAll(mod, forceRender)
 		if not mod then
 			return
 		end
-		updateOverview(mod)
-		updateCollection(mod)
 		updateDetails(mod)
-		updateDiag(mod)
-		if #history ~= shownHistory then
-			shownHistory = #history
-			rebuildHistory()
-		end
 		if forceRender or (spiderFolder.Open and (dirty or os.clock() - lastRender > 4)) then
 			render(mod)
 			lastRender = os.clock()
@@ -70305,6 +71010,10 @@ local p2ok, p2err = pcall(function()
 		for _, panel in pairs(t3.goalsPanel or {}) do panel.folder.Instance.Visible = on end
 		if t8.home.nextStep then t8.home.nextStep.Instance.Visible = on end
 		if not on then
+			flowHovered = false
+			pan.active = false
+			pan.moved = false
+			setAncestorScrolling(false)
 			model, lastSnap = nil, nil
 			clearCanvas()
 			return
@@ -70316,11 +71025,17 @@ local p2ok, p2err = pcall(function()
 
 	local acc = 0
 	t10:Add("autoProgress", RunService.Heartbeat:Connect(function(dt)
+		if (flowHovered or pan.active) and (not cfg.enabled or not spiderFolder.Open or (cfg.view ~= "Flow" and cfg.view ~= "Spider") or not t12 or not tab or not tab.Parent or not tab.Parent.Parent) then
+			flowHovered = false
+			pan.active = false
+			pan.moved = false
+			setAncestorScrolling(false)
+		end
 		if not cfg.enabled then return end
 		if not t12 or not tab or not tab.Parent or not tab.Parent.Parent then
 			return
 		end
-		if not (overview.Open or spiderFolder.Open or historyFolder.Open or settingsFolder.Open or detailsFolder.Open or diagFolder.Open or collectionFolder.Open) then
+		if not (spiderFolder.Open or settingsFolder.Open or detailsFolder.Open) then
 			return
 		end
 		acc += dt
@@ -70332,7 +71047,7 @@ local p2ok, p2err = pcall(function()
 		local current = t12.autofarm.enabled and main and main.name or "Idle"
 		local action = sub and sub.name
 		ap.currentTask.Text = "Now: " .. tostring(current) .. (current ~= "Idle" and action and ("  ›  " .. tostring(action)) or "")
-		local ok = pcall(function()
+		local ok, err = pcall(function()
 			local mod = ap.refresh(false)
 			if mod then
 				trackChanges(mod)
@@ -70341,6 +71056,7 @@ local p2ok, p2err = pcall(function()
 		end)
 		if not ok then
 			ap.diag.errors += 1
+			ap.diag.lastError = "loop: " .. tostring(err)
 		end
 	end))
 	ap.update = function()

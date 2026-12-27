@@ -3,7 +3,12 @@
 Branch update. The removal list and checks below describe the original cut.
 Toys now has optional Hidden Stickers collection using walk navigation and
 fireclickdetector within range. Credits and the invite have been removed.
-See code.md for the current ESP, movement and UI behavior.
+Walk navigation (`v132`) now uses shorter air/fail waits, wider intermediate
+plain-waypoint radii, forward-skipping on flat segments, and a single curb
+hop on snag; `glideStep` fires `UserInputService.JumpRequest` in midair for
+reliable legitimate glider deployment and only blocks optional gliding during
+active field farming (`t1.status == "farm"`), with no `WalkSpeed` writes or
+physics overrides. See code.md for the current ESP, movement and UI behavior.
 
 
 Scope: `atlas1.2.lua` only. `main.lua` and `loader.lua` were not changed by

@@ -136,14 +136,20 @@ Atlas also checks before a new Robo Bear Challenge. It skips shop trips
 during incidental mob avoidance.
 
 Atlas tracks PlayerAbilityEvent Add, Use and Remove with CooldownUntil and
-OsTime. For late starts, it checks the existing passive tile. Unknown state
-keeps ordinary combat movement. The event tag and the initial tile lookup
-need a live check. Atlas tries one hit only if current HP exceeds the supplied
-contact damage times (1 − defense). Guards add 10% each, Diamond or Demon
-Mask adds 35%, and a measured Shell Amulet defense line adds up to 5%.
+OsTime. While an active CooldownUntil is known, Atlas skips contact and waits
+for cooldown to expire. When the shield state is unknown, it checks all
+TileDisplay.Show upvalues, BuffTile.GetBuffTile, and PlayerGui tile containers
+every 1 s; if grids are readable with Coconut Canister equipped, no active
+cooldown tile exists, and no hit just triggered, it treats the shield as ready
+and logs each state transition via t6.log. Atlas tries one hit only if current
+HP exceeds the supplied contact damage times (1 − defense). Guards add 10%
+each, Diamond or Demon Mask adds 35%, and a measured Shell Amulet defense line
+adds up to 5%.
 Supported contact targets are Ladybug, Rhino Beetle, King Beetle, Coconut
-Crab and the head of Stump Snail. Other hits are never sought. Damage,
-cooldown, cancellation or a 1.2 second timeout stops the approach.
+Crab and the head of Stump Snail (within 65 studs for bosses and 50 studs for
+field mobs, checked during active mob loops as well). Other hits are never
+sought. Damage, cooldown, cancellation or a 1.8 second timeout stops the
+approach.
 
 ### Automatic Nectar in Atlas 1.2
 

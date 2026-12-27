@@ -5,10 +5,112 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
-- Updated the loader pin and digest for Task Flow zoom and branch focus.
+- Task Flow drag-to-pan camera (`atlas1.2.lua`, `src/components/TaskFlowPreview.tsx`):
+  - Added click-and-drag panning with left/middle mouse button (threshold `5px`
+    so normal card clicks still work without firing on drag release),
+    `cursor-grab`/`cursor-grabbing` feedback in the web preview, and automatic
+    pan cancellation when closing/switching views or disabling Task Flow.
 
-- Updated Task Flow and its guide with curved connectors, short amulet labels,
-  branch focus and centered zoom. Reuse unchanged diagrams.
+- Auto Coconut Shield multi-source readiness check & logging (`atlas1.2.lua`):
+  - Expanded passive cooldown detection across all `TileDisplay.Show` upvalues
+    (`TilesByTag` and `Tiles`), `BuffTile.GetBuffTile`, and visible
+    `PlayerGui.ScreenGui` tile/buff/passive containers; added `type(desc) ==
+    "string"` guard for Shell Amulet defense parsing and case-insensitive
+    `"coconut shield"` key matching.
+  - When wearing `Coconut Canister` with readable UI grids, no active
+    cooldown tile, and not waiting after a recent hit, the shield is treated
+    as ready instead of deadlocking forever on a missed `Add` event.
+  - Added non-spammy `t6.log` status messages showing exact decisions
+    (`on cooldown`, `Coconut Canister not equipped`, `skipping fatal 1-hit`,
+    `stepping into <mob>`, `hit taken, waiting for cooldown`).
+
+- Auto Coconut Shield contact fixes (`atlas1.2.lua`):
+  - Fixed `initialShield()` getting permanently locked out after `warned = true`
+    or missing dictionary-keyed `TileDisplay` grids; it now polls every `1s`
+    while unavailable, reads `CooldownUntil`/`TimerStart + TimerDur`, uses
+    `pairs`, and allows `ImageTransparency <= 0.05`.
+  - Stopped setting `retryContact` before validating the mob, part, target, and
+    distance so one out-of-range mob no longer blocks checking nearby mobs.
+  - Raised contact approach radius (`65` studs for `Coconut Crab`,
+    `King Beetle`, `Stump Snail` so Coconut Crab's 40-stud dodge no longer
+    blocks it; `50` studs for field mobs), increased lunge window to `1.8s`,
+    made missing `Target` non-fatal on solo bosses, and checked
+    `t3.shieldContact` inside the active field-mob `while` loop. Survivable
+    HP guard (`hp > hit * (1 - defense)`) stays unchanged.
+  - Prevented `initialShield()` from overriding an active known
+    `CooldownUntil`, deferred tile re-check by `1s` after `Use` without
+    `CooldownUntil` (so the script simply waits for cooldown to expire after
+    activation), and clarified the missing-canister message.
+
+- Task Flow zoom-to-cursor & parent scroll lock (`atlas1.2.lua`,
+  `src/components/TaskFlowPreview.tsx`):
+  - `setFlowZoom(nextZoom, screenPos)` now anchors zoom to the mouse cursor
+    position (or viewport center for `-`/`+` toolbar buttons) instead of the
+    top-left corner.
+  - While hovering over Task Flow in `Flow` view, `setAncestorScrolling(true)`
+    locks `ScrollingEnabled` on `sfScroll` and all ancestor `ScrollingFrame`s
+    so wheel zooming no longer scrolls the Atlas menu; original flags are
+    restored on `MouseLeave`, folder close, tab/view switch, disable, and
+    Heartbeat safety checks.
+  - Upgraded `TaskFlowPreview.tsx` to a non-passive `wheel` event listener
+    calling `preventDefault()`/`stopPropagation()` with cursor-centered zoom
+    applied in `useLayoutEffect`.
+
+- Legit movement & glider fixes (`atlas1.2.lua`):
+  - `glideStep()` now triggers `UserInputService.JumpRequest` in midair via
+    `firesignal` (with `getconnections` `:Fire()` and held `Humanoid.Jump`
+    fallbacks) instead of pulsing `Humanoid.Jump = true` for one frame, which
+    missed Bee Swarm's glider deploy listener.
+  - Stopped blocking optional gliding when leaving a field (`t1.status == "farm"`
+    only instead of also checking `v67(pos)`), expanded flat waypoint lookahead
+    from `3` to `5`, raised midair deploy velocity threshold (`<= 4`), and gave
+    `handlers.Glider` a `1.4s` window that bypasses stale ground launch cooldowns
+    with safe retry limits (without double-toggling an open glider).
+  - Sped up `v132` walk navigation: cut pre-walk air wait from `4s` to `0.6s`,
+    jump-waypoint wait from `4s` to `0.8s`, `"No path found"` wait from `1s` to
+    `0.25s`, removed the `0.1s` `Jump1` pause, widened plain intermediate
+    waypoint advance radius (`6` studs) with forward-skipping on flat stretches,
+    and added a single ground hop before aborting on tiny curb snags. No
+    `Humanoid.WalkSpeed` writes or physics/velocity overrides added.
+
+- Task Flow & Progress cleanup (`atlas1.2.lua`):
+  - `owns()` and `ap.snapshot()` now detect **active/growing planters** on
+    fields via `debug.getupvalue(CheckForNearbyHarvestablePlanters, 1)`
+    (`v.IsMine`, normalized across `v.Type`, `v.PotModel.Name`, and
+    `t20.planters` display names) plus `stats.Planters` fallback, so a
+    planted planter (`stats.Eggs` count `0`) still counts as owned/completed.
+  - Removed `History`, `Progress Diagnostics`, `Overview`, and `Collection`
+    from the Progress tab, and removed `Nectar Status` (and its Heartbeat
+    loop) from the `Nectars` tab.
+  - Added mouse-wheel zoom while hovering over Task Flow (`UserInputService`
+    `MouseWheel` + `ScrollingEnabled` toggle while hovered).
+  - Unified font size and weight across all Task Flow cards (`13 * z`,
+    `GothamBold`). Updated `TaskFlowPreview.tsx` with wheel zoom and uniform
+    text size.
+
+- Fixed stale `progress2.view = "Goal"` configs opening the old ring view
+  instead of Task Flow (`atlas1.2.lua`): reset legacy `Spider`/`Goal` saved
+  views to `Flow` on startup, kept `ap.focusNode()` in `Flow`, and fixed
+  `drawEdge()` rotation pivot (`AnchorPoint = (0.5, 0.5)` at midpoint).
+  Upgraded `renderFlow()` to match the target Blue board: flush right-aligned
+  rows, glowing cyan `Amulets` parent and endgame borders, cubic Bezier
+  fanning curves, arrowheads, bold dark text on teal cards, and solid green
+  completed markers with light text. Added an interactive live preview tab
+  (`src/components/TaskFlowPreview.tsx`) in the web companion.
+
+- Rebuilt Task Flow (`atlas1.2.lua`) after fixing runtime/UI bugs from the
+  first pass: removed `UIScale` (`flowScale` was destroyed by
+  `sfCanvas:ClearAllChildren()` on every render) and switched to direct
+  zoom-scaled coordinates (`50%` default, `25%–150%`), fixed the `sfCanvas`
+  forward-reference bug in `setFlowZoom`, replaced cloned `t7.button` /
+  `.Activated` toolbar controls with plain `TextButton` + `MouseButton1Click`
+  (`-`, `+`, `<`, `>` with no `Focus`), gave each card a single click handler,
+  added explicit `fitFlowFolder()` height calculation so `spiderFolder` cannot
+  collapse to ~40 px when children have `AbsoluteSize.Y == 0`, made amulet
+  matching case-insensitive, added cascading fallback for non-Blue profiles,
+  and wrapped `render()` in `pcall` to display errors inside the canvas
+  instead of a blank frame (plus recording `loop:` errors in `ap.diag`).
+  Static checks only (no Luau runtime in container, no Roblox in-game run).
 
 - Pinned loader.lua to the Task Flow tree release.
 

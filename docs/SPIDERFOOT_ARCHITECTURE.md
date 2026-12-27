@@ -30,19 +30,56 @@ canvas: card Frames (ZIndex 3), connectors (ZIndex 2), labels/buttons (5-7)
 - Branch and track totals include every leaf, even under collapsed rows.
 - `cycles` comes from a DFS over `deps` and is shown in Diagnostics.
 
-## Read-only tree (`renderFlow`)
+## Horizontal progression board (`renderFlow`)
 
-The scheduler supplies task and subtask names above the scroll area.
-The active profile connects to gear tracks and other progress branches.
-Guards and Planters group related tracks without changing model totals.
-Cards are 208 pixels wide with a column pitch of 264 and leaf pitch of 92.
-Each child has a separate Path2D curve between side midpoints. Horizontal
-tangents keep both ends level. Cards show names. Node Details holds status.
-Select a branch and press Focus to isolate it. All restores the full tree.
-Use the arrows to pan by a column. Minus and plus zoom from 25% to 200%.
-The percentage button returns to 100%. The initial scale is 50%.
-Zoom keeps the view center where scroll bounds allow. Layout and zoom are
-local to the session. Unchanged layouts reuse their cards and curves.
+Task Flow renders the active profile (`Blue` by default) horizontally from
+left to right:
+
+- Top navigation bar uses plain `TextButton` controls (`<`, `-`, zoom
+  percentage `50%` default, `+`, `>`) with `MouseButton1Click` (no `Focus`
+  button and no `UIScale`). Zoom scales node positions, sizes, fonts,
+  strokes, and `CanvasSize` directly from `25%` to `150%`. Mouse wheel zooms
+  toward the cursor while hovering over Task Flow and temporarily locks
+  `ScrollingEnabled` on ancestor `ScrollingFrame`s (restored on leave, view
+  change, close, or disable). Holding left or middle mouse button and dragging
+  pans the canvas (with a `5px` threshold so card clicks stay intact). Toolbar
+  `-`/`+` buttons zoom toward the viewport center.
+- `clearCanvas()` destroys canvas children without touching scrolling or
+  zoom state. `fitFlowFolder()` computes folder height from
+  `max(AbsoluteSize.Y, Size.Y.Offset)` so the panel cannot collapse when
+  opened before Roblox finishes layout.
+- `render()` runs inside `pcall` and prints errors directly on the canvas
+  while recording them in `ap.diag.lastError`.
+- **Amulets** sits at the very top as a glowing cyan parent node fanning via
+  cubic Bezier segments into 7 wiki sub-chains (`Star`, `Cog (RBC)`, `Ant`,
+  `Shell` up to `Supreme`; `Stick Bug` up to `Diamond`; `Moon` and
+  `King Beetle` standalone).
+- Below a divider sit 8 gear progression rows (`Masks`, `Backpacks`,
+  `Guards`, `Belts`, `Boots`, `Tools`, `Sprinklers`, `Planters`) ordered by
+  `BLUE_ORDER` when the profile is `Blue`, aligned flush right at `RIGHT_X`
+  with arrowheads on every horizontal step. `Gliders` and `Materials` are
+  excluded from Task Flow.
+- All Task Flow cards share one uniform font size and bold weight (`13 * z`,
+  `GothamBold`). Completed nodes use a solid green fill (`RGB(34, 138, 78)`)
+  with crisp light text (`RGB(246, 255, 248)`) and a mint border; uncompleted
+  teal cards use bold dark text (`RGB(8, 22, 30)`).
+- Active/planted planters are detected via
+  `debug.getupvalue(CheckForNearbyHarvestablePlanters, 1)` (`IsMine`) plus
+  `stats.Planters` fallback, normalized so growing planters count as owned
+  even when `stats.Eggs` drops to `0`.
+- Legacy saved configs with `view = "Spider"` or `view = "Goal"` reset to
+  `Flow` on startup, and `ap.focusNode()` keeps `Flow` active.
+- `Overview`, `Collection`, `History`, and `Progress Diagnostics` were
+  removed from the Progress tab, and `Nectar Status` was removed from the
+  `Nectars` tab.
+- **Cascading completion**: owning a later item in a progression chain (or a
+  higher amulet tier) automatically marks all earlier steps in that chain as
+  `Completed` (`implied = true`). In the `Blue` profile, only items present
+  in `BLUE_RANK` trigger cascading so off-plan gear cannot falsely complete
+  earlier Blue steps.
+
+Clicking any card uses a single `MouseButton1Click` handler to open it in
+`Node Details`. The toolbar hides automatically outside `Flow` view.
 
 ## Other views
 
