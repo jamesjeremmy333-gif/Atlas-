@@ -5,6 +5,8 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Pinned loader.lua to the Task Flow tree release.
+
 - Rebuilt Task Flow as a two-axis profile tree with ordered gear tracks,
   centered connectors and column navigation. Updated the flow guide.
 
