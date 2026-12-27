@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- `loader.lua` now runs `atlas1.2.lua` (legit build) at commit `871040c` with
+  its sha256; the legacy `main.lua` with tween flight is no longer served.
+  Bump PIN_COMMIT, PIN_SHA256 and the Rejoin URL together on the next push.
 - `t18.queueAtlas` queues `raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/main/atlas1.2.lua`
   instead of the pre-legit `fa1b38b` snapshot, so Rejoin and auto rejoin load
   the legit script. `loader.lua` moves to `atlas1.2.lua` in the next commit.
