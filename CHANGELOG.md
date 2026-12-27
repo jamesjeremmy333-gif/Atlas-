@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Removed the experimental global feature search after it caused the Atlas
+  interface to open without its tabs and content.
+
 - Multi-site non-duplicate mechanics & meta update (`docs/mechanics/*`, fetched
   2026-12-27 from `bssmeta.org`, `bssoptimizer.github.io`,
   `beeswarmsimulatorwiki.com`, and `bsstools.org`):
