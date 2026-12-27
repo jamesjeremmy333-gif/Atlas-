@@ -1,4 +1,3 @@
--- discord.gg/syncrypt
 
 if _G.loading then return end
 
@@ -667,14 +666,12 @@ do
 						historyLimit = 30,
 						fpsCap = 0,
 						custom = {},
-						flowDisabled = {},
+						enabled = false,
 					},
 					vars = {
 						cannon = false,
 						jumpshortcuts = false,
 						glider = false,
-						beeSpeedBonus = 0,
-						beeAttackBonus = 0,
 						title = false,
 						background = false,
 						scale = false,
@@ -1241,7 +1238,8 @@ do
 						left = 0
 					},
 					toys = {
-						maploot = false,
+						treasureESP = false,
+						hiddenstickers = false,
 						autoblender = false,
 						blenderOrders = {},
 						enabled = false,
@@ -1322,16 +1320,6 @@ do
 											for _, name in ipairs(v198) do
 												if type_(name) == "string" then
 													table.insert(v[k2], name)
-												end
-											end
-										end
-									elseif k == "progress2" and k2 == "flowDisabled" then
-										-- Task Flow toggles: keep only disabled ids.
-										v[k2] = {}
-										if type_(v198) == "table" then
-											for name, off in pairs(v198) do
-												if type_(name) == "string" and off == true then
-													v[k2][name] = true
 												end
 											end
 										end
@@ -2105,33 +2093,35 @@ do
 						end
 					end
 
-					-- User-supplied Glider stats. Keep the original Move loop in charge of steering.
-					local nextPress, launched, pending, owner, controlled = 0
-					glideStep = function(distance, rise, approach)
-						local now = os.clock()
+					-- Re-arm only after landing. The replicated Glider can appear late.
+					local owner, inAir, deployed, nextLaunch = nil, false, false, 0
+					local function observeFlight()
 						if owner ~= Humanoid then
-							owner, launched, pending, nextPress, controlled = Humanoid, nil, nil, 0, false
+							owner, inAir, deployed, nextLaunch = Humanoid, false, false, 0
 						end
-						if Humanoid.Health <= 0 or now < nextPress then return end
-						local open = Character:FindFirstChild("Glider")
-						local eligible = t12.vars.glider and Humanoid.WalkSpeed <= 70 and HumanoidRootPart.Position.Y < 1000
-						local airborne = Humanoid.FloorMaterial == Enum.Material.Air
-						if not airborne and not open then controlled = false end
-						if open then
-							if not controlled then return end
-												launched, pending = nil, nil
-							if eligible and distance > (approach and 3 or 8) then return end
-							nextPress = now + 0.45
-						elseif not eligible or rise > 10 or distance < (approach and 5 or launched and airborne and 8 or 12) then
-							return
-						elseif pending and now - pending < (airborne and 1.5 or 0.4) then
-							return
-						elseif not airborne then
-							launched, pending, nextPress = now, nil, now + 0.12
-						elseif Humanoid:GetState() == Enum.HumanoidStateType.Freefall or launched and now - launched < 0.8 then
-							pending, launched, nextPress, controlled = now, nil, now + 0.25, true
+						if not owner or not owner.Parent then return end
+						local state = owner:GetState()
+						if owner.FloorMaterial == Enum.Material.Air or state == Enum.HumanoidStateType.Jumping then
+							inAir = true
+						elseif inAir and (state == Enum.HumanoidStateType.Landed or state == Enum.HumanoidStateType.Running) then
+							inAir, deployed, nextLaunch = false, false, os.clock() + 0.15
+						end
+					end
+					t10:Add("gliderLanding", RunService.Heartbeat:Connect(observeFlight))
+					glideStep = function(distance, rise, required)
+						if not required and (not t12.vars.glider or Humanoid.WalkSpeed > 70) or Humanoid.Health <= 0
+							or HumanoidRootPart.Position.Y >= 1000 or rise > 10 then return end
+						observeFlight()
+						if Character:FindFirstChild("Glider") then deployed = inAir return end
+						if inAir then
+							local state = Humanoid:GetState()
+							if deployed or distance < 5 or Humanoid.FloorMaterial ~= Enum.Material.Air
+								or (state ~= Enum.HumanoidStateType.Freefall and state ~= Enum.HumanoidStateType.Jumping)
+								or HumanoidRootPart.AssemblyLinearVelocity.Y > 2 then return end
+							deployed = true
 						else
-							return
+							if distance < 12 or os.clock() < nextLaunch or Humanoid.Jump then return end
+							nextLaunch = os.clock() + 0.65
 						end
 						local actor = Humanoid
 						actor.Jump = true
@@ -2564,9 +2554,7 @@ do
 							return true
 						end
 
-						Humanoid.Jump = true
-						RunService.Heartbeat:Wait()
-						Humanoid.Jump = false
+						glideStep(math.huge, 0, true)
 						RunService.Heartbeat:Wait()
 					end
 				end
@@ -42896,6 +42884,7 @@ do
 				if type(tile.TimerStart) ~= "number" or type(tile.TimerDur) ~= "number" then return end
 				return math.clamp((tile.TimerStart + tile.TimerDur - t11.osTime()) / 3600, 0, 24)
 			end
+			t20.nectarHours = nectarHours
 			local nextCheck = 0
 			function t20.runNectarStage(ctx)
 				local settings = t12.planters.nectar
@@ -49538,10 +49527,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local now = os.clock()
 				if ctx.cancelled or Humanoid.Health <= 0 then return end
 				if now < nextScan then
-					if now < lootUntil and v67(HumanoidRootPart.Position) == lastField then
-						v123(lastField)
-						return v143("fireflies", {loot = true})
-					end
+					if now < lootUntil then return true end
 					return
 				end
 				nextScan = now + 0.25
@@ -49549,19 +49535,20 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				if not folder then return end
 				local target, field, best
 				for _, fly in ipairs(folder:GetChildren()) do
-					if fly.Name ~= "Firefly" or not fly:IsA("BasePart") or not resting(fly, folder)
-						or now < (seen[fly] or 0) then continue end
+					if fly.Name ~= "Firefly" or not fly:IsA("BasePart") or not resting(fly, folder) then continue end
 					local zone = v67(fly.Position)
-					if not zone or not t13[zone] or zone == "Stump Field" and v137("StumpSnail")
-						or zone == "Coconut Field" and v137("CoconutCrab") then continue end
+					local visit = seen[fly]
+					if not zone or not t13[zone] or visit and visit.field == zone and now < visit.retry then continue end
 					local distance = (fly.Position - HumanoidRootPart.Position).Magnitude
 					if not best or distance < best then target, field, best = fly, zone, distance end
 				end
 				if not target then
 					if now < lootUntil and v67(HumanoidRootPart.Position) == lastField then
 						v123(lastField)
-						return v143("fireflies", {loot = true})
+						v143("fireflies", {loot = true, ignorefield = true})
+						return true
 					end
+					if now < lootUntil then return true end
 					return
 				end
 				v123(field)
@@ -49584,9 +49571,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						RunService.PreRender:Wait()
 					end
 					Humanoid:Move(Vector3.zero, false)
-					lastField, lootUntil = field, os.clock() + 4
+					lastField, lootUntil = field, os.clock() + 8
+					nextScan = 0
 				end
-				seen[target] = os.clock() + 2
+				seen[target] = {field = field, retry = os.clock() + 2}
 				return true
 			end)
 		end
@@ -53923,183 +53911,79 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 			end
-			-- Map treasure points by unlock requirement. Order follows docs/map-treasure.txt;
-			-- newer points sit in the group of the nearest farmed point.
-			-- A group opens when its thresholds pass. Missing data keeps the group closed.
-			local groups = {
-				{ bees = 0, points = {
-					Vector3.new(-168.46104431152344, 33.840431213378906, 76.9292984008789),
-					Vector3.new(14.022793769836426, 4.5928144454956055, 68.14900207519531),
-					Vector3.new(-64.23152160644531, 37.71692657470703, 113.38774108886719),
-					Vector3.new(-374.18780517578125, 19.293209075927734, 494.7056884765625),
-					Vector3.new(-365.9684143066406, 18.3247127532959, 464.2096252441406),
-					Vector3.new(-233.2725830078125, 43.782169342041016, 418.7121887207031),
-					Vector3.new(87.33222961425781, 54.94021987915039, 396.049072265625),
-					Vector3.new(68.82431030273438, 65.60093688964844, 316.6397399902344),
-					Vector3.new(139.45660400390625, 64.43104553222656, 258.4818115234375),
-					Vector3.new(34.86427688598633, 57.96503829956055, 190.51075744628906),
-					Vector3.new(-189.31715393066406, 64.26322937011719, 367.29473876953125),
-					Vector3.new(98.66006469726562, 35.20281219482422, 355.489013671875),
-					Vector3.new(272.8492431640625, 97.6637954711914, 457.2261657714844),
-					Vector3.new(314.3119201660156, 61.6384162902832, 213.96385192871094),
-					Vector3.new(146.3509063720703, 37.49603271484375, 266.0859375),
-					-- Added from the 73 object Collectibles dump. Group follows the nearest
-					-- farmed point, so check a point in game before moving it.
-					Vector3.new(48.96, 52.594, 400.147),
-					Vector3.new(48.205, 13.869, 374.217),
-					Vector3.new(68.417, 63.185, 419.99),
-					Vector3.new(18.129, 13.869, 390.077),
-				} },
-				{ bees = 5, points = {
-					Vector3.new(218.61819458007812, 35.426795959472656, -29.125577926635742),
-					Vector3.new(131.64907836914062, 117.50926208496094, -63.04363250732422),
-					Vector3.new(-219.29220581054688, 20.45829200744629, -59.90536880493164),
-					Vector3.new(110.86051177978516, 63.71779251098633, -59.57771682739258),
-					Vector3.new(-54.35238265991211, 19.424358367919922, -62.27788543701172),
-					Vector3.new(189.206, 20.775, 56.373),
-					Vector3.new(154, 22.172, -62),
-				} },
-				{ bees = 10, points = {
-					Vector3.new(338.76171875, 130.92079162597656, -233.84364318847656),
-					Vector3.new(535.6323852539062, 183.0349578857422, -351.06561279296875),
-					Vector3.new(518.9127807617188, 177.1676788330078, -291.61981201171875),
-					Vector3.new(524.5060424804688, 151.90162658691406, -411.8759765625),
-					Vector3.new(499.40087890625, 177.16831970214844, -420.6256103515625),
-					Vector3.new(600.6361083984375, 177.1673126220703, -436.89813232421875),
-					Vector3.new(369.31427001953125, 84.816162109375, -237.07652282714844),
-					Vector3.new(175.8548583984375, 69.52711486816406, -223.7711944580078),
-					Vector3.new(191.82347106933594, 68.65254974365234, -163.64181518554688),
-					Vector3.new(142.53514099121094, 69.52711486816406, -217.0493927001953),
-				} },
-				{ bees = 15, points = {
-					Vector3.new(-383.7144470214844, 55.4559211730957, 82.08206176757812),
-					Vector3.new(-357.5382080078125, 129.8998565673828, -227.21456909179688),
-					Vector3.new(-232.84506225585938, 184.9242706298828, -249.955322265625),
-					Vector3.new(-468.9040832519531, 100.25933837890625, 173.32984924316406),
-					Vector3.new(-43.689491271972656, 148.99264526367188, -249.78903198242188),
-					Vector3.new(-336.5309143066406, 132.36778259277344, -384.9282531738281),
-					Vector3.new(83.80662536621094, 69.47663879394531, -142.1493377685547),
-					Vector3.new(-122.99150085449219, 67.37088775634766, -218.43646240234375),
-					-- Moved from the 0 bee group: this point needs 15 bees.
-					Vector3.new(-293.51275634765625, 50.17993927001953, 266.9001159667969),
-					Vector3.new(-374.259, 115.58, 51.633),
-				} },
-				{ bees = 20, points = {
-					Vector3.new(48.22895050048828, 31.310012817382812, 705.0133666992188),
-				} },
-				{ bees = 25, points = {
-					Vector3.new(6.461483955383301, 228.99264526367188, -169.16134643554688),
-					Vector3.new(5.215156078338623, 174.66423034667956, -96.96016693115234),
-				} },
-				{ bees = 30, points = {
-					Vector3.new(-138.00503540039062, 161.06289672851562, -322.5448913574219),
-					Vector3.new(87.59656524658203, 310.2191162109375, -294.3338623046875),
-					Vector3.new(3.3575220108032227, 304.2304992675781, -266.304931640625),
-					Vector3.new(41.73595428466797, 151.05587768554688, -531.8909301757812),
-					Vector3.new(-43.275428771972656, 194.35679626464844, -263.0542907714844),
-					Vector3.new(54.619, 136.501, -298.937),
-				} },
-				{ bees = 35, points = {
-					Vector3.new(-312.02313232421875, 117.1653823852539, 477.46685791015625),
-					Vector3.new(-412.989501953125, 19.293210983276367, 467.024169921875),
-					Vector3.new(-444.32275390625, 122.51593780517578, 353.5992431640625),
-				} },
-				{ bees = 35, crab = true, points = {
-					Vector3.new(-132.0909423828125, 100.20962524414062, 545.749755859375),
-					Vector3.new(-105.18533325195312, 71.71090698242188, 557.9666748046875),
-					Vector3.new(-115.2096176147461, 71.74689483642578, 558.1861572265625),
-					Vector3.new(-124.22305297851562, 71.74689483642578, 558.220947265625),
-					-- The last two points also need Discover Bees quest progress.
-					Vector3.new(263.9461975097656, 57.138309478759766, 108.3685073852539),
-					Vector3.new(-380.6947021484375, 54.6801872253418, 206.6320037841797),
-				}, extra = {
-					[5] = { Color = "Blue", Amount = 4 },
-					[6] = { Color = "Red", Amount = 4 },
-				} },
-				{ ace = 1, points = {
-					Vector3.new(-481.0661315917969, 71.7060546875, -0.2596874237060547),
-				} },
-				{ badges = 15, points = {
-					Vector3.new(-436.2663879394531, 94.3154296875, 49.612403869628906),
-				} },
-				{ goo = 2, lair = true, points = {
-					Vector3.new(226.92938232421875, 25252.52734375, -716.011474609375),
-					Vector3.new(301.8563537597656, 25283.02734375, -807.7046508789062),
-					Vector3.new(271.97344970703125, 25294.12890625, -871.0853881835938),
-				} },
+			-- Known positions identify treasure already present when Atlas starts.
+			local points = {
+				Vector3.new(-168.46104431152344, 33.840431213378906, 76.9292984008789),
+				Vector3.new(14.022793769836426, 4.5928144454956055, 68.14900207519531),
+				Vector3.new(-64.23152160644531, 37.71692657470703, 113.38774108886719),
+				Vector3.new(-374.18780517578125, 19.293209075927734, 494.7056884765625),
+				Vector3.new(-365.9684143066406, 18.3247127532959, 464.2096252441406),
+				Vector3.new(-233.2725830078125, 43.782169342041016, 418.7121887207031),
+				Vector3.new(87.33222961425781, 54.94021987915039, 396.049072265625),
+				Vector3.new(68.82431030273438, 65.60093688964844, 316.6397399902344),
+				Vector3.new(139.45660400390625, 64.43104553222656, 258.4818115234375),
+				Vector3.new(34.86427688598633, 57.96503829956055, 190.51075744628906),
+				Vector3.new(-189.31715393066406, 64.26322937011719, 367.29473876953125),
+				Vector3.new(98.66006469726562, 35.20281219482422, 355.489013671875),
+				Vector3.new(272.8492431640625, 97.6637954711914, 457.2261657714844),
+				Vector3.new(314.3119201660156, 61.6384162902832, 213.96385192871094),
+				Vector3.new(146.3509063720703, 37.49603271484375, 266.0859375),
+				Vector3.new(48.96, 52.594, 400.147),
+				Vector3.new(48.205, 13.869, 374.217),
+				Vector3.new(68.417, 63.185, 419.99),
+				Vector3.new(18.129, 13.869, 390.077),
+				Vector3.new(218.61819458007812, 35.426795959472656, -29.125577926635742),
+				Vector3.new(131.64907836914062, 117.50926208496094, -63.04363250732422),
+				Vector3.new(-219.29220581054688, 20.45829200744629, -59.90536880493164),
+				Vector3.new(110.86051177978516, 63.71779251098633, -59.57771682739258),
+				Vector3.new(-54.35238265991211, 19.424358367919922, -62.27788543701172),
+				Vector3.new(189.206, 20.775, 56.373),
+				Vector3.new(154, 22.172, -62),
+				Vector3.new(338.76171875, 130.92079162597656, -233.84364318847656),
+				Vector3.new(535.6323852539062, 183.0349578857422, -351.06561279296875),
+				Vector3.new(518.9127807617188, 177.1676788330078, -291.61981201171875),
+				Vector3.new(524.5060424804688, 151.90162658691406, -411.8759765625),
+				Vector3.new(499.40087890625, 177.16831970214844, -420.6256103515625),
+				Vector3.new(600.6361083984375, 177.1673126220703, -436.89813232421875),
+				Vector3.new(369.31427001953125, 84.816162109375, -237.07652282714844),
+				Vector3.new(175.8548583984375, 69.52711486816406, -223.7711944580078),
+				Vector3.new(191.82347106933594, 68.65254974365234, -163.64181518554688),
+				Vector3.new(142.53514099121094, 69.52711486816406, -217.0493927001953),
+				Vector3.new(-383.7144470214844, 55.4559211730957, 82.08206176757812),
+				Vector3.new(-357.5382080078125, 129.8998565673828, -227.21456909179688),
+				Vector3.new(-232.84506225585938, 184.9242706298828, -249.955322265625),
+				Vector3.new(-468.9040832519531, 100.25933837890625, 173.32984924316406),
+				Vector3.new(-43.689491271972656, 148.99264526367188, -249.78903198242188),
+				Vector3.new(-336.5309143066406, 132.36778259277344, -384.9282531738281),
+				Vector3.new(83.80662536621094, 69.47663879394531, -142.1493377685547),
+				Vector3.new(-122.99150085449219, 67.37088775634766, -218.43646240234375),
+				Vector3.new(-293.51275634765625, 50.17993927001953, 266.9001159667969),
+				Vector3.new(-374.259, 115.58, 51.633),
+				Vector3.new(48.22895050048828, 31.310012817382812, 705.0133666992188),
+				Vector3.new(6.461483955383301, 228.99264526367188, -169.16134643554688),
+				Vector3.new(5.215156078338623, 174.66423034667956, -96.96016693115234),
+				Vector3.new(-138.00503540039062, 161.06289672851562, -322.5448913574219),
+				Vector3.new(87.59656524658203, 310.2191162109375, -294.3338623046875),
+				Vector3.new(3.3575220108032227, 304.2304992675781, -266.304931640625),
+				Vector3.new(41.73595428466797, 151.05587768554688, -531.8909301757812),
+				Vector3.new(-43.275428771972656, 194.35679626464844, -263.0542907714844),
+				Vector3.new(54.619, 136.501, -298.937),
+				Vector3.new(-312.02313232421875, 117.1653823852539, 477.46685791015625),
+				Vector3.new(-412.989501953125, 19.293210983276367, 467.024169921875),
+				Vector3.new(-444.32275390625, 122.51593780517578, 353.5992431640625),
+				Vector3.new(-132.0909423828125, 100.20962524414062, 545.749755859375),
+				Vector3.new(-105.18533325195312, 71.71090698242188, 557.9666748046875),
+				Vector3.new(-115.2096176147461, 71.74689483642578, 558.1861572265625),
+				Vector3.new(-124.22305297851562, 71.74689483642578, 558.220947265625),
+				Vector3.new(263.9461975097656, 57.138309478759766, 108.3685073852539),
+				Vector3.new(-380.6947021484375, 54.6801872253418, 206.6320037841797),
+				Vector3.new(-481.0661315917969, 71.7060546875, -0.2596874237060547),
+				Vector3.new(-436.2663879394531, 94.3154296875, 49.612403869628906),
+				Vector3.new(226.92938232421875, 25252.52734375, -716.011474609375),
+				Vector3.new(301.8563537597656, 25283.02734375, -807.7046508789062),
+				Vector3.new(271.97344970703125, 25294.12890625, -871.0853881835938),
 			}
-			local points, groupOf, slotOf = {}, {}, {}
-			for index, group in ipairs(groups) do
-				for slot, pos in ipairs(group.points) do
-					table.insert(points, pos)
-					groupOf[#points], slotOf[#points] = index, slot
-				end
-			end
-			-- Progress comes from the game cache. Missing values keep a group closed.
-			local function readProgress()
-				local stats = u60(ClientStatCache.Get)
-				if not stats then return end
-				local bees = tonumber(u60(t11.StatTools.CountBees, stats)) or tonumber(u108)
-				local badges = type(stats.Badges) == "table" and stats.Badges or nil
-				local total, ace, goo
-				if badges then
-					total, ace = 0, 0
-					for _, tier in pairs(badges) do
-						if type(tier) == "number" then
-							total += tier
-							if tier >= 3 then ace += 1 end
-						end
-					end
-					goo = tonumber(badges.Goo)
-				end
-				local cooldown = u60(ClientMonsterTools.GetSpawnerCooldown, "CoconutCrab")
-				local killedAt = stats.MonsterTimes and stats.MonsterTimes.CoconutCrab
-				return {
-					stats = stats,
-					bees = bees,
-					badges = badges and total or nil,
-					ace = badges and ace or nil,
-					goo = goo,
-					crab = (cooldown and killedAt) and os.time() - killedAt < cooldown or nil,
-					-- Lair access repeats the Gummy Bear shop gate.
-					lair = bees and bees >= 15 and goo and goo >= 2 or nil,
-				}
-			end
-
-			local function groupOpen(group, progress)
-				if group.bees and not ((progress.bees or -1) >= group.bees) then return false end
-				if group.crab and progress.crab ~= true then return false end
-				if group.ace and not ((progress.ace or -1) >= group.ace) then return false end
-				if group.badges and not ((progress.badges or -1) >= group.badges) then return false end
-				if group.goo and not ((progress.goo or -1) >= group.goo) then return false end
-				if group.lair and progress.lair ~= true then return false end
-				return true
-			end
-
-			local function extraOpen(extra, stats)
-				if not extra then return true end
-				local ok, met = pcall(function()
-					return u60(t11.StatReqs, stats, { { Type = "Discover Bees", Color = extra.Color, Amount = extra.Amount } })
-				end)
-				return ok and met ~= nil and met ~= false
-			end
-
-			local function openPoints()
-				local progress = readProgress()
-				local open = {}
-				if not progress then return open end
-				for id = 1, #points do
-					local group = groups[groupOf[id]]
-					if groupOpen(group, progress) and extraOpen(group.extra and group.extra[slotOf[id]], progress.stats) then
-						open[id] = true
-					end
-				end
-				return open
-			end
-
-			local retry, done = {}, {}
-			local nextScan, nextBlend = 0, 0
-
+			local nextBlend = 0
 			local function findTreasure(pos)
 				for id, point in ipairs(points) do
 					if (pos - point).Magnitude <= 3 then
@@ -54108,192 +53992,92 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 			end
 
-			-- Drops that float above the walk path. A route walks its steps in order; a
-			-- jump step jumps toward the next step. Numbers come from in-game tests:
-			-- the ledges near Dapper Bear and the ledge above 218.618, 35.427, -29.126.
-			local climb = {
-				{ pos = Vector3.new(520.56, 130, -281.13), walk = true },
-				{ pos = Vector3.new(529.31, 147.92, -291.87), jump = true },
-				{ pos = Vector3.new(551.14, 151.66, -301.47), jump = true },
-				{ pos = Vector3.new(572.72, 162.43, -294.72), jump = true },
-				{ pos = Vector3.new(613.6, 174.92, -318.58) },
-				{ pos = Vector3.new(627.7, 178.13, -330.04), jump = true },
-			}
-			local routes = {
-				{ at = Vector3.new(218.618, 35.427, -29.126), steps = {
-					{ pos = Vector3.new(206, 18.422, -30), walk = true },
-				} },
-				{ at = Vector3.new(518.913, 177.168, -291.62), steps = climb },
-				{ at = Vector3.new(535.632, 183.035, -351.066), steps = climb },
-				{ at = Vector3.new(499.401, 177.168, -420.626), steps = climb },
-				{ at = Vector3.new(600.636, 177.167, -436.898), steps = climb },
-			}
-			local routeOf = {}
-			for _, route in ipairs(routes) do
-				for id, point in ipairs(points) do
-					if (point - route.at).Magnitude <= 3 then
-						routeOf[id] = route
-					end
+			do
+				local labels, elapsed, busy = {}, 0, false
+				local function remove(body)
+					labels[body]:Destroy()
+					labels[body] = nil
 				end
-			end
-
-			-- Steers straight at a point. A jump step jumps while the point is above and
-			-- the character is grounded, so every landing starts the next jump.
-			local function jumpToDrop(rise)
-				return rise > 1 and rise <= 10
-			end
-			local function hop(ctx, pos, jump, seconds, body)
-				local deadline = os.clock() + seconds
-				repeat
-					if ctx.cancelled or Humanoid.Health <= 0 or not t12.toys.maploot or not t12.toys.enabled then break end
-					if body and (body.Parent == nil or body.Transparency >= 0.7) then break end
-					local delta = pos - HumanoidRootPart.Position
-					local flat = Vector3.new(delta.X, 0, delta.Z)
-					if body and delta.Y > 10 then break end
-					Humanoid:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
-					local state = Humanoid:GetState()
-					if body and flat.Magnitude > 5 and t12.vars.glider and Humanoid.WalkSpeed <= 70 then
-						glideStep(flat.Magnitude, delta.Y, true)
-					elseif state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping then
-						Humanoid.Jump = false
-					elseif jump and (not body and delta.Y > 1 or body and jumpToDrop(delta.Y)) and os.clock() + 0.3 < deadline then
-						Humanoid.Jump = true
-					end
-					if flat.Magnitude <= 3 and math.abs(delta.Y) <= (jump and 4 or 6) then
-						Humanoid.Jump = false
-						Humanoid:Move(Vector3.zero, false)
-						return true
-					end
-					task.wait(0.08)
-				until os.clock() >= deadline
-				Humanoid.Jump = false
-				Humanoid:Move(Vector3.zero, false)
-				return body ~= nil and (body.Parent == nil or body.Transparency >= 0.7)
-			end
-
-			local function approachAbove(ctx, body, folder, tried)
-				local candidates = {}
-				local params = RaycastParams.new()
-				params.FilterType = Enum.RaycastFilterType.Include
-				params.FilterDescendantsInstances = {workspace.Map, workspace.Gates}
-				for _, point in pairs(u68) do
-					local d = body.Position - point
-					local flat = Vector3.new(d.X, 0, d.Z).Magnitude
-					local drop = -d.Y
-					if tried[point] or flat > 100 or drop > 60 then continue end
-					local reachable = flat <= 6 and d.Y <= 10
-					local flight = t12.vars.glider and Humanoid.WalkSpeed <= 70 and drop >= flat * 24 / 70
-					if reachable or flight then
-						table.insert(candidates, {pos = point, cost = d.Magnitude + (point - HumanoidRootPart.Position).Magnitude * 0.1})
-					end
-				end
-				table.sort(candidates, function(a, b) return a.cost < b.cost end)
-				local attempts = 0
-				for _, candidate in ipairs(candidates) do
-					if ctx.cancelled or Humanoid.Health <= 0 or not t12.toys.maploot or not t12.toys.enabled then return false end
-					if body.Parent ~= folder or body.Transparency >= 0.7 then return true end
-					local point = candidate.pos
-					tried[point] = true
-					if workspace:Raycast(point, body.Position - point, params) then continue end
-					attempts += 1
-					if v133(ctx, point, "Map Loot") and body.Parent == folder then
-						local delta = body.Position - HumanoidRootPart.Position
-						if delta.Y <= 10 and not workspace:Raycast(HumanoidRootPart.Position, delta, params) then
-							return hop(ctx, body.Position, true, 8, body)
-						end
-					end
-					if attempts >= 3 then break end
-				end
-				return false
-			end
-			local function climbTo(ctx, body, folder)
-				local route = routeOf[findTreasure(body.Position)]
-				if not route then return end
-				-- At drop height already: the climb would walk back down to the path.
-				if math.abs(HumanoidRootPart.Position.Y - body.Position.Y) > 8 then
-					for _, step in ipairs(route.steps) do
-						if ctx.cancelled or not t12.toys.maploot or not t12.toys.enabled then return false end
-						if body.Parent ~= folder or body.Transparency >= 0.7 then return true end
-						if step.walk then
-							if not v133(ctx, step.pos, "Map Loot") then return false end
-						elseif not hop(ctx, step.pos, step.jump, 6) then
-							return false
-						end
-					end
-				end
-				return hop(ctx, body.Position, true, 12, body)
-			end
-
-			local function lootMap(ctx)
-				if os.clock() < nextScan then return end
-				nextScan = os.clock() + 3
-				local folder = workspace:FindFirstChild("Collectibles")
-				if not folder then return end
-				local claimed = u60(ClientStatCache.Get, nil, "Treasures") or {}
-				local open = openPoints()
-				local best, nearest, index = math.huge
-				for _, body in ipairs(folder:GetChildren()) do
-					if body:IsA("BasePart") and body.Transparency < 0.7 and body:FindFirstChild("Sparkles") and body:FindFirstChild("FrontDecal") then
-						local id = findTreasure(body.Position)
-						if not id or not open[id] or done[id] or (retry[id] or 0) > os.clock() then continue end
-						local treasure = t18.treasureIds[body.Position]
-						if treasure and table.find(claimed, treasure) then continue end
-						local distance = (body.Position - HumanoidRootPart.Position).Magnitude
-						if distance < best then
-							best, nearest, index = distance, body, id
-						end
-					end
-				end
-				if not nearest then return end
-				local tried = {}
-				for attempt = 1, 2 do
-					if ctx.cancelled or not t12.toys.maploot or not t12.toys.enabled then return true end
-					if nearest.Parent ~= folder or nearest.Transparency >= 0.7 then break end
-					local arrived
-					if routeOf[index] and attempt == 1 then
-						arrived = climbTo(ctx, nearest, folder)
-					elseif nearest.Position.Y - HumanoidRootPart.Position.Y <= 10 then
-						arrived = v133(ctx, nearest.Position, "Map Loot")
-					end
-					if not ctx.cancelled and nearest.Parent == folder and nearest.Transparency < 0.7
-						and nearest.Position.Y - HumanoidRootPart.Position.Y > 10 then
-						arrived = approachAbove(ctx, nearest, folder, tried)
-					end
-					if ctx.cancelled or Humanoid.Health <= 0 then return true end
-					if arrived then
-						local deadline = os.clock() + 3
-						repeat
-							if ctx.cancelled or Humanoid.Health <= 0 or not t12.toys.maploot or not t12.toys.enabled or nearest.Parent ~= folder then break end
-							local delta = nearest.Position - HumanoidRootPart.Position
-							local flat = Vector3.new(delta.X, 0, delta.Z)
-							if jumpToDrop(delta.Y) and flat.Magnitude < 8 then
-								-- A drop above the character: stand under it and jump.
-								Humanoid:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
-								local state = Humanoid:GetState()
-								if state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping then
-									Humanoid.Jump = false
-								else
-									Humanoid.Jump = true
-								end
-							else
-								Humanoid:Move(Vector3.zero)
+				local function scan()
+					local folder = workspace:FindFirstChild("Collectibles")
+					local claimed = u60(ClientStatCache.Get, nil, "Treasures") or {}
+					local visible = {}
+					if folder and t12 and t12.toys.treasureESP then
+						for _, body in ipairs(folder:GetChildren()) do
+							if not body:IsA("BasePart") or body.Transparency >= 0.7 then continue end
+							local id = t18.treasureIds[body.Position]
+							if id and (table.find(claimed, id) or claimed[id] == true) then continue end
+							if not id and not (body:FindFirstChild("Sparkles") and body:FindFirstChild("FrontDecal") and findTreasure(body.Position)) then continue end
+							visible[body] = true
+							if not labels[body] then
+								local tag = instanceNew("BillboardGui")
+								tag.Name, tag.Adornee, tag.AlwaysOnTop = "AtlasTreasure", body, true
+								tag.Size, tag.StudsOffset = UDim2.fromOffset(126, 24), Vector3.new(0, 2, 0)
+								local title = instanceNew("TextLabel")
+								title.Name, title.Size = "Title", UDim2.fromScale(1, 1)
+								title.BackgroundTransparency, title.TextStrokeTransparency = 1, 0.2
+								title.TextColor3, title.Font, title.TextSize = Color3.fromRGB(255, 219, 105), Enum.Font.GothamBold, 13
+								title.Parent, tag.Parent = tag, ScreenGui
+								labels[body] = tag
 							end
-							task.wait(0.1)
-						until nearest.Parent ~= folder or nearest.Transparency >= 0.7 or os.clock() >= deadline
-						Humanoid.Jump = false
-						Humanoid:Move(Vector3.zero)
+							labels[body].Title.Text = "Treasure  " .. math.round((body.Position - HumanoidRootPart.Position).Magnitude)
+						end
 					end
-					if nearest.Parent ~= folder or nearest.Transparency >= 0.7 then break end
-					local id = t18.treasureIds[nearest.Position]
-					if id and table.find(u60(ClientStatCache.Get, nil, "Treasures") or {}, id) then break end
+					for body in pairs(labels) do if not visible[body] then remove(body) end end
 				end
-				local treasure = t18.treasureIds[nearest.Position]
-				if treasure and table.find(u60(ClientStatCache.Get, nil, "Treasures") or {}, treasure) then
-					done[index] = true
-				else
-					retry[index] = os.clock() + 45
+				t10:Add("treasureESP", RunService.Heartbeat:Connect(function(dt)
+					if not t12 or not t12.toys.treasureESP then
+						for body in pairs(labels) do remove(body) end
+						return
+					end
+					elapsed += dt
+					if busy or elapsed < 0.5 then return end
+					busy, elapsed = true, 0
+					local ok, err = pcall(scan)
+					busy = false
+					if not ok then warn(err) end
+				end))
+			end
+			local stickerRetry = setmetatable({}, {__mode = "k"})
+			local nextSticker = 0
+			local function collectSticker(ctx)
+				if os.clock() < nextSticker then return end
+				nextSticker = os.clock() + 1
+				if type(fireclickdetector) ~= "function" then
+					t5.ToggleSwitch(t8.toys.hiddenstickers, false, true)
+					u43("Hidden Stickers", "fireclickdetector unavailable")
+					return
 				end
-				nextScan = 0
+				local folder = workspace:FindFirstChild("HiddenStickers")
+				if not folder then return end
+				local target, click, best
+				for _, part in ipairs(folder:GetChildren()) do
+					local detector = part:IsA("BasePart") and part:FindFirstChildOfClass("ClickDetector")
+					if not detector or detector.MaxActivationDistance <= 0 or os.clock() < (stickerRetry[part] or 0) then continue end
+					local distance = (part.Position - HumanoidRootPart.Position).Magnitude
+					if not best or distance < best then target, click, best = part, detector, distance end
+				end
+				if not target then return end
+				t6.status(nil, "Collecting hidden sticker")
+				stickerRetry[target] = os.clock() + 30
+				if best > math.min(5, click.MaxActivationDistance) then v132(ctx, target.Position, "Hidden Sticker") end
+				local deadline = os.clock() + 3
+				while not ctx.cancelled and Humanoid.Health > 0 and t12.toys.enabled and t12.toys.hiddenstickers
+					and target.Parent == folder and click.Parent == target and click.MaxActivationDistance > 0 and os.clock() < deadline do
+					local delta = target.Position - HumanoidRootPart.Position
+					local flat = Vector3.new(delta.X, 0, delta.Z)
+					if delta.Magnitude <= click.MaxActivationDistance and (delta.Magnitude <= 5 or flat.Magnitude <= 1) then
+						Humanoid:Move(Vector3.zero, false)
+						local ok, err = pcall(fireclickdetector, click, delta.Magnitude)
+						if not ok then u43("Hidden Stickers", tostring(err)) end
+						break
+					end
+					if flat.Magnitude < 0.5 then break end
+					Humanoid:Move(flat.Unit, false)
+					RunService.PreRender:Wait()
+				end
+				Humanoid:Move(Vector3.zero, false)
+				stickerRetry[target] = os.clock() + 30
 				return true
 			end
 
@@ -54608,7 +54392,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 				if t12.toys.enabled and not p420.cancelled then
-					if t12.toys.maploot and lootMap(p420) then return true end
+					if t12.toys.hiddenstickers and collectSticker(p420) then return true end
 				end
 				if u2206 and os.clock() < u2206 then
 					return
@@ -61096,6 +60880,7 @@ do
 				tween.Completed:Wait()
 				ImageLabel2:Destroy()
 			end)
+			return clone
 		end
 		v3818 = function(p528, p529, p530, p531, p532, p533, p534)
 			local t216 = {}
@@ -64367,6 +64152,7 @@ do
 		t8.home = home
 
 		local Home = v3815("Home", "rbxassetid://10723415903", nil, true)
+		home.tab = Home
 		local Home2 = v3816("Home", Home)
 
 		home.uptime = v3814("Uptime: 00:00:00", Home2)
@@ -64418,6 +64204,7 @@ do
 		end)
 		t5.ToggleFolder(server, true)
 		local nextStep = v3816("Next Step", Home)
+		home.nextStep = nextStep
 		if nextStep.Instance then
 			nextStep.Instance.LayoutOrder = 1
 		end
@@ -64444,6 +64231,7 @@ do
 		local nextAcc = 0
 		t10:Add("homeProgress", RunService.Heartbeat:Connect(function(dt)
 			local ap = t3.progress2
+			if not t12 or not t12.progress2.enabled then return end
 			if not ap or not nextStep.Open then
 				return
 			end
@@ -65205,6 +64993,7 @@ do
 		end
 		local elapsed, busy = 1, false
 		t10:Add("goalsRefresh", RunService.Heartbeat:Connect(function(dt)
+			if not t12 or not t12.progress2.enabled then return end
 			if busy or not t12 or not tab.Parent.Parent or not (goals.folder.Open or craft.folder.Open) then return end
 			elapsed += dt
 			if elapsed < 0 then return end
@@ -65302,14 +65091,7 @@ do
 		end
 
 		do
-			local session = t3.tabs and t3.tabs.progress and t3.tabs.progress.right
-			if not session then
-				local second
-				session, second = v3815("Progress", "rbxassetid://10709781824", true)
-				if t3.tabs then
-					t3.tabs.progress = { left = session, right = second or session }
-				end
-			end
+			local session = t8.home.tab
 			local folder = v3816("Session gains", session)
 			if folder.Instance then
 				folder.Instance.LayoutOrder = 5
@@ -65318,53 +65100,30 @@ do
 			local green = Color3.fromRGB(107, 218, 166)
 			summary.TextColor3 = Color3.fromRGB(214, 225, 242)
 			local function columns(box, key)
-				local height = key and 36 or 28
-				local limit = instanceNew("UISizeConstraint")
-				limit.MaxSize = Vector2.new(320, height)
-				limit.Parent = box
-				local item = label(box, key and display(key) or "Item", 42, 0, 0, height)
-				item.Size = UDim2.new(0.52, -46, 0, height)
-				local function amount(title, left, width)
-					local field = label(box, key and "" or title, 0, 0, 0, height)
-					field.Position = UDim2.new(left, 0, 0, 0)
-					field.Size = UDim2.new(width, -4, 0, height)
-					field.TextXAlignment = Enum.TextXAlignment.Center
-					return field
-				end
-				local gain = amount("Gain", 0.52, 0.23)
-				local total = amount("Total", 0.75, 0.25)
-				gain.TextColor3 = green
-				if key then
-					icon(box, key, 6, 4, 28)
-				else
-					for _, field in ipairs({item, gain, total}) do field.Font = Enum.Font.GothamBold end
-				end
-				return {box = box, gain = gain, total = total}
+				icon(box, key, 2, 2, 22)
+				local item = label(box, display(key), 30, 0, 0, 26)
+				item.Size = UDim2.new(0.72, -30, 0, 26)
+				item.TextTruncate = Enum.TextTruncate.AtEnd
+				local gain = label(box, "", 0, 0, 0, 26)
+				gain.Position, gain.Size = UDim2.fromScale(0.72, 0), UDim2.new(0.28, -4, 0, 26)
+				gain.TextColor3, gain.TextXAlignment = green, Enum.TextXAlignment.Right
+				return {box = box, gain = gain}
 			end
-			local header = instanceNew("Frame")
-			header.Size = UDim2.new(1, -13, 0, 28)
-			header.BackgroundColor3 = color35
-			header.BackgroundTransparency = 0.58
-			header.BorderSizePixel = 0
-			instanceNew("UICorner").Parent = header
-			columns(header)
-			header.Parent = folder.Box
 			local view = instanceNew("ScrollingFrame")
-			view.Size = UDim2.new(1, -5, 0, 254)
+			view.Size = UDim2.new(1, -5, 0, 180)
 			view.BackgroundTransparency = 1
 			view.BorderSizePixel = 0
 			view.CanvasSize = UDim2.new()
 			view.ScrollBarThickness = 4
 			view.ScrollingDirection = Enum.ScrollingDirection.Y
 			view.Parent = folder.Box
-			t5.ToggleFolder(folder, true)
 			local previous, gained, cells = nil, {}, {}
 			local elapsed, reading = 1, false
 			local function sample()
 				local data = u60(ClientStatCache.Get)
 				if not data or not data.Eggs then return end
 				previous = trackGains(previous, gained, data)
-				if not session.Parent.Parent or not folder.Open then return end
+				if not session.Parent or not session.Parent.Parent or not folder.Open then return end
 				local names = {}
 				for key in pairs(gained) do table.insert(names, key) end
 				table.sort(names)
@@ -65373,7 +65132,7 @@ do
 					local cell = cells[key]
 					if not cell then
 						local box = instanceNew("Frame")
-						box.Size = UDim2.new(1, -8, 0, 36)
+						box.Size = UDim2.new(1, -8, 0, 26)
 						box.BackgroundColor3 = color35
 						box.BorderSizePixel = 0
 						box.Parent = view
@@ -65381,11 +65140,10 @@ do
 						cells[key] = cell
 					end
 					cell.box.BackgroundTransparency = i % 2 == 0 and 0.86 or 1
-					cell.box.Position = UDim2.fromOffset(0, (i - 1) * 37)
+					cell.box.Position = UDim2.fromOffset(0, (i - 1) * 27)
 					cell.gain.Text = "+" .. tostring(gained[key])
-					cell.total.Text = tostring(data.Eggs[key] or 0)
 				end
-				view.CanvasSize = UDim2.fromOffset(0, #names * 37)
+				view.CanvasSize = UDim2.fromOffset(0, #names * 27)
 			end
 			t10:Add("sessionGains", RunService.Heartbeat:Connect(function(dt)
 				elapsed += dt
@@ -65404,188 +65162,27 @@ do
 
 	t8.farming = farming
 	do
-		-- Standard ability sources when the client omits ability definitions.
-		local standard = {
-			Basic = {}, Bomber = {"Buzz Bomb"}, Brave = {}, Bumble = {"Blue Bomb"},
-			Cool = {"Blue Boost"}, Hasty = {"Haste"}, Looker = {"Focus"},
-			Rad = {"Red Boost"}, Rascal = {"Red Bomb"}, Stubborn = {"Pollen Mark"},
-			Bubble = {"Blue Bomb"}, Bucko = {"Blue Boost"}, Commander = {"Focus", "Buzz Bomb"},
-			Demo = {"Buzz Bomb+"}, Exhausted = {"Buzz Bomb", "Token Link"},
-			Fire = {"Red Bomb+"}, Frosty = {"Blue Boost", "Blue Bomb+"},
-			Honey = {"Honey Gift"}, Rage = {"Rage"}, Riley = {"Red Boost"},
-			Shocked = {"Haste", "Token Link"}, Baby = {"Baby Love"},
-			Carpenter = {"Pollen Mark", "Honey Mark"}, Demon = {"Red Bomb", "Red Bomb+"},
-			Diamond = {"Blue Boost", "Honey Gift+"}, Lion = {"Buzz Bomb+"},
-			Music = {"Melody", "Focus", "Token Link"}, Ninja = {"Haste", "Blue Bomb+"},
-			Shy = {"Red Boost", "Red Bomb"}, Buoyant = {"Inflate Balloon", "Blue Bomb+"},
-			Fuzzy = {"Fuzz Bombs", "Buzz Bomb+"}, Precise = {"Target Practice", "Red Boost"},
-			Spicy = {"Inferno", "Rage"}, Tadpole = {"Summon Frog", "Blue Boost"},
-			Vector = {"Triangulate", "Pollen Mark+"}, Bear = {"Bear Morph"},
-			Cobalt = {"Blue Pulse", "Blue Bomb Sync"}, Crimson = {"Red Pulse", "Red Bomb Sync"},
-			Digital = {"Glitch", "Map Corruption"}, Festive = {"Festive Gift", "Red Bomb+", "Honey Mark"},
-			Gummy = {"Gumdrop Barrage", "Glob"}, Photon = {"Beamstorm", "Haste"},
-			Puppy = {"Fetch", "Puppy Love"}, Tabby = {"Scratch", "Tabby Love"},
-			Vicious = {"Impale", "Blue Bomb+"}, Windy = {"White Boost", "Rain Cloud", "Tornado"},
-		}
-		local giftedOnly = {Tadpole = "Baby Love", Fuzzy = "Pollen Haze", Buoyant = "Surprise Party",
-			Spicy = "Flame Fuel", Vector = "Mark Surge"}
 		local function sorted(map)
 			local keys = {}
 			for key in pairs(map) do table.insert(keys, key) end
 			table.sort(keys)
 			return keys
 		end
-		local function abilities(name, def)
-			local tokens = {}
-			local function add(key, special)
-				if type(key) ~= "string" or key == "" then return end
-				if key == "Frog" then key = "Summon Frog" end
-				local entry = tokens[key] or {}
-				entry.special = special or giftedOnly[name] == key
-				tokens[key] = entry
-			end
-			local function read(list, special)
-				if type(list) ~= "table" then return end
-				for k, v in pairs(list) do
-					if type(v) == "string" then add(v, special)
-					elseif type(v) == "table" and not v.Passive then
-						add(v.Name or v.Type or k, special or v.GiftedOnly or v.RequiresGifted)
-					elseif v == true then add(k, special) end
-				end
-			end
-			read(def.Abilities, false)
-			if not next(tokens) then read(standard[name], false) end
-			add(giftedOnly[name], true)
-			read(def.GiftedAbilities, true)
-			return tokens
-		end
-		local fields = {
-			Movespeed = {"Movespeed", "MoveSpeed"},
-			Attack = {"AttackDamage", "Attack", "AttackPower", "Damage", "Atk"},
-		}
-		local function readStat(source, key, live)
-			if type(source) ~= "table" then return end
-			for _, field in ipairs(fields[key]) do
-				local value = source[field]
-				if live then
-					if type(value) == "number" then return value end
-				else
-					local base = tonumber(source["Base" .. field])
-					if base then return base end
-					local levels = source[field .. "ByLevel"]
-					if type(value) == "table" then
-						levels = value.ByLevel or value
-						value = value.Base
-					end
-					if tonumber(value) then return tonumber(value) end
-					if type(levels) == "table" and tonumber(levels[1]) then return tonumber(levels[1]) end
-				end
-			end
-		end
-		local function baseStat(def, key)
-			return readStat(def.Stats, key) or readStat(def, key)
-		end
-		local function formatStat(value)
-			if not value then return "—" end
-			return tostring(math.round(value * 100) / 100)
-		end
-		local function addModifier(mods, description)
-			if type(description) ~= "string" then return end
-			local amount, unit, label = description:lower():match("^%s*([%+%-]?[%d%.]+)(%%?)%s+([%a ]+)%s*$")
-			amount = tonumber(amount)
-			if not amount then return end
-			if label == "bee attack" or label == "attack" then
-				if unit == "%" then mods.attackPct += amount / 100 else mods.attack += amount end
-			elseif label == "bee movespeed" or label == "movespeed" or label == "move speed" or label == "bee move speed" then
-				if unit == "%" then mods.speedPct += amount / 100 else mods.speed += amount end
-			end
-		end
-		local function hiveModifiers(player)
-			local mods = {speed = 0, attack = 0, speedPct = 0, attackPct = 0}
-			for _, amulet in pairs(player.Amulets or {}) do
-				local ok, description = pcall(u60, t11.Amulets, amulet)
-				if ok and type(description) == "string" then
-					for line in description:gmatch("[^\r\n]+") do addModifier(mods, line) end
-				end
-			end
-			return mods
-		end
-		local function cellModifiers(cell, hive)
-			local mods = table.clone(hive)
-			for key, value in pairs(cell.Mutas or {}) do
-				local ok, desc = pcall(u60, t11.BeeMutations, key, value)
-				if ok then addModifier(mods, desc) end
-			end
-			for _, equip in ipairs(cell.Equips or {}) do
-				local ok, values = pcall(u60, equip.GenerateModifiers, equip)
-				if ok and type(values) == "table" then
-					for _, mod in pairs(values) do
-						local def = t11.BeeStatModsTypes[mod.Stat]
-						if def and def.Desc then
-							local valid, desc = pcall(u60, def.Desc, mod)
-							if valid then addModifier(mods, desc) end
-						end
-					end
-				end
-			end
-			return mods
-		end
-		local function beeSpeed(cell, level, player, mods)
-			local live = readStat(cell.Stats, "Movespeed", true) or readStat(cell, "Movespeed", true)
-			if live then return formatStat(live) end
-			local base = baseStat(t11.BeeTypes[cell.Type], "Movespeed")
-			if not base or level < 1 then return "—" end
-			local bonus = (tonumber(player.GiftedNinjaBonus) or 0) + (tonumber(player.PlaytimeBadgeBonus) or 0)
-			local speed = (base + mods.speed) * (1 + 0.03 * (level - 1))
-			return "~" .. formatStat(speed * (1 + bonus + mods.speedPct + (tonumber(t12.vars.beeSpeedBonus) or 0) / 100))
-		end
-		local function beeAttack(cell, gifted, player, mods)
-			local stats = type(cell.Stats) == "table" and cell.Stats or cell
-			local live = tonumber(stats.FinalAttack) or tonumber(cell.FinalAttack)
-				or readStat(stats, "Attack", true) or readStat(cell, "Attack", true)
-			if live then return formatStat(live) end
-			local base = tonumber(stats.BaseAttackDamage) or tonumber(cell.BaseAttackDamage)
-				or tonumber(stats.BaseAttack) or tonumber(cell.BaseAttack) or baseStat(t11.BeeTypes[cell.Type], "Attack")
-			if not base then return "—" end
-			local buffs = tonumber(stats.AttackBuffs) or tonumber(cell.AttackBuffs) or tonumber(player.AttackBuffs)
-			local multiplier = tonumber(stats.AttackMultiplier) or tonumber(cell.AttackMultiplier) or tonumber(player.AttackMultiplier)
-			local attack = base + (buffs or mods.attack) + (tonumber(t12.vars.beeAttackBonus) or 0)
-			return "~" .. formatStat(attack * (multiplier or 1 + mods.attackPct) * (gifted and 1.5 or 1))
-		end
 		local function summarize(cells)
-			local bees, totals = {}, {}
+			local bees = {}
 			for _, cell in ipairs(cells) do
-				local bee = bees[cell.name] or {count = 0, gifted = 0, rows = {}, levels = {}}
-				local key = string.format("%03d/%d/%s/%s", cell.level, cell.gifted and 1 or 0, cell.speed, cell.attack)
-				local group = bee.levels[key] or {level = cell.level, gifted = cell.gifted, count = 0, speed = cell.speed, attack = cell.attack}
-				group.count += 1
-				bee.levels[key] = group
+				local bee = bees[cell.name] or {count = 0, gifted = 0}
 				bee.count += 1
 				if cell.gifted then bee.gifted += 1 end
 				bees[cell.name] = bee
 			end
-			for name, bee in pairs(bees) do
-				local tokens = abilities(name, t11.BeeTypes[name] or {})
-				for _, key in ipairs(sorted(tokens)) do
-					local info = tokens[key]
-					local n = info.special and bee.gifted or bee.count
-					if n > 0 then
-						totals[key] = (totals[key] or 0) + n
-						table.insert(bee.rows, {name = key, count = n, special = info.special})
-					end
-				end
-			end
-			return bees, totals
+			return bees
 		end
 
 		local tab, right = v3815("Hive", "rbxassetid://10723415903", true)
 		local viewer = v3816("Hive Viewer", tab)
-		local list = v3816("Hive Composition", tab, right)
+		t3.tabs.hive = {left = tab, right = right or tab}
 		local status = v3814("Reading hive...", viewer)
-		local calibration = v3816("Missing hive bonuses", tab)
-		local speedBonus = v3821("Extra bee speed (%)", calibration, nil, 0, 100, t12.vars, "beeSpeedBonus", {Left = true, Decimal = true})
-		local attackBonus = v3821("Extra bee attack", calibration, nil, 0, 20, t12.vars, "beeAttackBonus", {Left = true, Decimal = true})
-		t8.beeSpeedBonus, t8.beeAttackBonus = speedBonus, attackBonus
 		local gold = Color3.fromRGB(238, 199, 102)
 		local muted = Color3.fromRGB(219, 229, 245)
 		local board = instanceNew("Frame")
@@ -65596,15 +65193,15 @@ do
 		board.Parent = viewer.Box
 		status.TextXAlignment = Enum.TextXAlignment.Center
 
-		local function scroll(folder, height)
+		local function scroll(height)
 			local frame = instanceNew("ScrollingFrame")
 			frame.BackgroundTransparency = 1
 			frame.BorderSizePixel = 0
-			frame.Size = UDim2.new(1, -5, 0, height)
+			frame.Size = UDim2.fromOffset(102, height)
 			frame.ScrollBarThickness = 4
 			frame.ScrollBarImageColor3 = muted
 			frame.ScrollingDirection = Enum.ScrollingDirection.Y
-			frame.Parent = folder.Box
+			frame.Parent = board
 			return frame
 		end
 		local function caption(parent, text, x, width, center)
@@ -65630,15 +65227,14 @@ do
 			line.Parent = parent
 			return line
 		end
-		local details = scroll(list, 350)
+		local details = scroll(308)
 		t5.ToggleFolder(viewer, true)
-		t5.ToggleFolder(list, true)
-		local slots, bees, totals = {}, {}, {}
+		local slots, bees = {}, {}
 		local selected
 		local accent = Color3.fromRGB(59, 232, 255)
 		local function badge(button, count, x, gifted)
-			local label = caption(button, "×" .. count, x, 36, true)
-			label.Size = UDim2.fromOffset(36, 21)
+			local label = caption(button, count, x, 26, true)
+			label.Size = UDim2.fromOffset(26, 21)
 			label.Position = UDim2.new(1, x, 0.5, -10)
 			label.BackgroundColor3 = Color3.fromRGB(18, 22, 29)
 			label.BackgroundTransparency = 0.26
@@ -65664,17 +65260,6 @@ do
 				end
 			end
 			local y = 2
-			local function statLine(first, second, third, fourth, heading)
-				local line = row(details, y, 23)
-				line.BackgroundTransparency = heading and 0.78 or 0.94
-				local title = caption(line, first, 10, fourth and -171 or -118)
-				if heading then title.TextColor3 = muted end
-				caption(line, second, fourth and -159 or -106, 53, true)
-				caption(line, third, fourth and -106 or -53, 53, true).TextColor3 = muted
-				if fourth then caption(line, fourth, -53, 53, true).TextColor3 = muted end
-				y += 24
-				return title
-			end
 			local names = sorted(bees)
 			table.sort(names, function(a, b)
 				if bees[a].count == bees[b].count then return a < b end
@@ -65684,58 +65269,25 @@ do
 				local bee = bees[name]
 				local def = t11.BeeTypes[name]
 				bee.top = y
-				local button = row(details, y, 40, true)
+				local button = row(details, y, 30, true)
 				button.BackgroundTransparency = selected == name and 0.35 or 0.82
 				local portrait = instanceNew("ImageLabel")
 				portrait.Image = def.FaceOutline or ""
-				portrait.Size = UDim2.fromOffset(28, 28)
-				portrait.Position = UDim2.fromOffset(7, 6)
+				portrait.Size = UDim2.fromOffset(22, 22)
+				portrait.Position = UDim2.fromOffset(3, 4)
 				portrait.BackgroundColor3 = Color3.fromRGB(19, 22, 28)
 				portrait.BorderSizePixel = 0
 				local corner = instanceNew("UICorner")
 				corner.CornerRadius = UDim.new(1, 0)
 				corner.Parent = portrait
 				portrait.Parent = button
-				local title = caption(button, name .. " Bee", 43, -134)
-				title.TextSize = 13
-				title.Font = Enum.Font.GothamBold
-				local regular = bee.count - bee.gifted
-				if regular > 0 then badge(button, regular, bee.gifted > 0 and -85 or -43, false) end
-				if bee.gifted > 0 then badge(button, bee.gifted, -43, true) end
+				badge(button, bee.count - bee.gifted, -59, false)
+				badge(button, bee.gifted, -29, true)
 				button.Activated:Connect(function()
 					if selected == name then selected = nil else selected = name end
 					drawList()
-					if selected then
-						if not viewer.Open then t5.ToggleFolder(viewer, true) end
-						details.CanvasPosition = Vector2.new(0, bee.top)
-					end
 				end)
-				y += 44
-				if selected == name then
-					statLine("Level", "Bees", "Speed", "Attack", true)
-					local speed, attack = baseStat(def, "Movespeed"), baseStat(def, "Attack")
-					if speed or attack then statLine("Base", "", formatStat(speed), formatStat(attack)) end
-					for _, key in ipairs(sorted(bee.levels)) do
-						local group = bee.levels[key]
-						local level = group.level
-						local text = level > 0 and "Lv. " .. level or "—"
-						local title = statLine((group.gifted and "★ " or "") .. text, "×" .. group.count, group.speed, group.attack)
-						if group.gifted then title.TextColor3 = gold end
-					end
-					y += 4
-					if #bee.rows == 0 then
-						caption(row(details, y, 24), "No listed tokens", 10, -20).TextColor3 = muted
-						y += 24
-					else
-						statLine("Tokens", "Type", "Hive", nil, true)
-						for _, token in ipairs(bee.rows) do
-							local title = statLine((token.special and "★ " or "") .. token.name,
-								"×" .. token.count, "×" .. totals[token.name])
-							if token.special then title.TextColor3 = gold end
-						end
-					end
-					y += 6
-				end
+				y += 32
 			end
 			details.CanvasSize = UDim2.fromOffset(0, y)
 		end
@@ -65763,7 +65315,7 @@ do
 					local tile = instanceNew("Frame")
 					tile.BackgroundTransparency = 1
 					tile.Size = UDim2.fromOffset(30, 26)
-					tile.Position = UDim2.new(0.5, (x - 3) * 24 - 15, 0, 8 + (10 - y) * 28 + (x % 2) * 14)
+					tile.Position = UDim2.new(0.5, (x - 3) * 24 + 36, 0, 8 + (10 - y) * 28 + (x % 2) * 14)
 					local ring = instanceNew("Frame")
 					ring.BackgroundTransparency = 1
 					ring.Size = UDim2.fromScale(1, 1)
@@ -65815,7 +65367,6 @@ do
 				face.Activated:Connect(function()
 					selected = name
 					drawList()
-					if not list.Open then t5.ToggleFolder(list, true) end
 					details.CanvasPosition = Vector2.new(0, bees[name].top)
 				end)
 				slot.face = face
@@ -65830,7 +65381,6 @@ do
 			local hive = player and player.Honeycomb
 			if not hive then return false end
 			local cells, signature, gifted = {}, {}, 0
-			local modifiers = hiveModifiers(player)
 			for x = 1, 5 do
 				local col = hive["x" .. x]
 				for y = 1, 10 do
@@ -65838,19 +65388,14 @@ do
 					if cell and cell.Type and t11.BeeTypes[cell.Type] then
 						local star = table.find(cell.Traits or {}, "Gifted") ~= nil
 						if star then gifted += 1 end
-						local level = tonumber(cell.Lvl or cell.Level) or 0
-						local mods = cellModifiers(cell, modifiers)
-						local speed = beeSpeed(cell, level, player, mods)
-						local attack = beeAttack(cell, star, player, mods)
-						table.insert(cells, {name = cell.Type, gifted = star, x = x, y = y,
-							level = level, speed = speed, attack = attack})
-						table.insert(signature, table.concat({x, y, cell.Type, tostring(star), level, speed, attack}, ":"))
+						table.insert(cells, {name = cell.Type, gifted = star, x = x, y = y})
+						table.insert(signature, table.concat({x, y, cell.Type, tostring(star)}, ":"))
 					end
 				end
 			end
 			local key = table.concat(signature, "|")
 			if key == last then return true end
-			bees, totals = summarize(cells)
+			bees = summarize(cells)
 			if #slots == 0 then buildBoard() end
 			local occupied = {}
 			for _, cell in ipairs(cells) do occupied[(cell.x - 1) * 10 + cell.y] = cell end
@@ -65863,7 +65408,7 @@ do
 		end
 		local elapsed, reading = 2, false
 		t10:Add("hiveViewer", RunService.Heartbeat:Connect(function(dt)
-			if reading or not t12 or not tab.Parent.Parent or not (viewer.Open or list.Open) then return end
+			if reading or not t12 or not tab.Parent.Parent or not viewer.Open then return end
 			elapsed += dt
 			if elapsed < 2 then return end
 			elapsed, reading = 0, true
@@ -65947,7 +65492,7 @@ do
 	end
 
 	do
-		local farmSettings = v3816("Tokens & Boosts", Farming)
+		local farmSettings = v3816("Farm Settings", Farming)
 
 		farming.scorching = v3818("Auto Scorching Star", farmSettings, function(p699)
 			if not (p699 or autofarm.flames) then
@@ -66286,7 +65831,7 @@ do
 		t5.ToggleFolder(sproutSettings, true)
 	end
 
-	local faceSettings = v3816("Face Planters", Farming)
+	local faceSettings = v3816("Face Settings", Farming)
 
 	farming.balloons2 = v3818("Face Balloons During Tidal Surge", faceSettings, function(p718)
 		t10.balloons(p718)
@@ -66432,7 +65977,7 @@ do
 			"Mondo Chick", "Vicious Bee", "Gifted Vicious Bee", "Commando Chick", "Coconut Crab"
 		}
 		combat.mobESP = v3818("Mob Box Filled ESP", esp, nil, combat2, "mobESP", {
-			Tooltip = "Auto highlights Stick Bug silhouettes. Crab Cube follows the shell and tracks claws separately. ~ means estimated time.\nFire Ant trails require Hide Flowers to be off."
+			Tooltip = "One box per model, including the whole crab. Shows up to three nearby attack zones. Timers marked ~ are estimates."
 		})
 		combat.mobTargets = v3820("Show Mobs", esp, targets, nil, nil, combat2, "mobTargets", {
 			Multiple = true, Full = true
@@ -66465,10 +66010,6 @@ do
 				return name and (not filter or filter[name])
 			end
 			local extras = {}
-			local highlights = instanceNew("Folder")
-			highlights.Name = "AtlasMobOutlines"
-			highlights.Parent = workspace
-			ScreenGui.Destroying:Connect(function() highlights:Destroy() end)
 			local function extraMob(item)
 				local name = identify(item.Name)
 				if name and (name:find("Cog") or name:find("Mechsquito") or name == "Stick Bug Totem"
@@ -66554,7 +66095,6 @@ do
 				box.Size = size
 				box.CFrame = offset
 			end
-			-- Screen-space timer and a world-space arrow use separate frames of reference.
 			local function countdown(part, mark, now, server)
 				local source = mark.source
 				local activate = source:GetAttribute("ActivateAt") or source:GetAttribute("SpawnTime")
@@ -66604,35 +66144,6 @@ do
 				timer.Time.Rim.Color = left <= 1 and Color3.fromRGB(255, 85, 65) or Color3.fromRGB(117, 162, 220)
 				timer.Time.Text = string.format("%s%.1fs", prefix, math.ceil(left * 10) / 10)
 			end
-			local function direction(part, mark)
-				local position = part.Position
-				local previous = mark.position
-				mark.position = position
-				if not previous then return end
-				local delta = Vector3.new(position.X - previous.X, 0, position.Z - previous.Z)
-				local box = boxes[part]
-				local moving = delta.Magnitude > 0.015 and delta.Magnitude < 15
-				if not moving and not box:FindFirstChild("Arrow1") then return end
-				local aim = moving and part.CFrame:ToObjectSpace(CFrame.lookAt(position, position + delta))
-				for i = 1, 3 do
-					local id = "Arrow" .. i
-					local bar = box:FindFirstChild(id)
-					if not bar then
-						bar = instanceNew("BoxHandleAdornment")
-						bar.Name, bar.Adornee = id, part
-						bar.AlwaysOnTop, bar.ZIndex = true, 4
-						bar.Size = Vector3.new(0.36, 0.25, i == 1 and 6 or 2.5)
-						bar.Color3 = Color3.fromRGB(255, 229, 121)
-						bar.Parent = box
-					end
-					bar.Visible = moving
-					if moving then
-						local side = i == 2 and 1 or -1
-						bar.CFrame = aim * (i == 1 and CFrame.new(0, 1, -4)
-							or CFrame.new(side * 0.88, 1, -6.12) * CFrame.Angles(0, side * math.pi / 4, 0))
-					end
-				end
-			end
 			local function bodySize(size, cube, bee)
 				if bee then
 					-- A wild bee may only expose a tiny moving root.
@@ -66642,87 +66153,23 @@ do
 				local edge = math.max(size.X, size.Y, size.Z)
 				return Vector3.new(edge, edge, edge)
 			end
-			local function drawClaw(side)
-				local found = false
-				for _, name in ipairs({"Claw1", "Claw2"}) do
-					local jaw = side:FindFirstChild(name)
-					if jaw and jaw:IsA("BasePart") then
-						show(jaw, jaw, jaw.Size, CFrame.identity, true)
-						found = true
-					end
-				end
-				local pivot = side:FindFirstChild("Part1")
-				local point = pivot and pivot:FindFirstChild("DamagePos")
-				if not point or not point:IsA("Attachment") or not pivot:IsA("BasePart") then return found end
-				local dot = boxes[point]
-				if not dot then
-					dot = instanceNew("SphereHandleAdornment")
-					dot.Name, dot.Radius = "AtlasDamagePos", 0.85
-					dot.AlwaysOnTop, dot.ZIndex = true, 3
-					dot.Parent = ScreenGui
-					boxes[point] = dot
-				end
-				drawn[point] = true
-				dot.Adornee, dot.CFrame = pivot, point.CFrame
-				dot.Color3 = attackColor
-				dot.Transparency = ((t12.combat.mobTransparency or 50) / 100) ^ 2
-				return found
-			end
-
 			local function drawCrabRig()
 				if not selected("Coconut Crab") then return end
-				local rig = workspace:FindFirstChild("CrabModel")
-				if not rig then
-					local toys = workspace:FindFirstChild("Toys")
-					rig = toys and toys:FindFirstChild("CrabModel")
-				end
+				local toys = workspace:FindFirstChild("Toys")
+				local rig = workspace:FindFirstChild("CrabModel") or (toys and toys:FindFirstChild("CrabModel"))
 				if not rig or not rig:IsA("Model") then return end
-				local humanoid = rig:FindFirstChildOfClass("Humanoid")
-				if humanoid and humanoid.Health <= 0 then return end
 				local claws = rig:FindFirstChild("Claws")
-				if not claws then return end
-				local left = claws:FindFirstChild("LeftClaw")
-				local right = claws:FindFirstChild("RightClaw")
-				local hasLeft = left and drawClaw(left)
-				local hasRight = right and drawClaw(right)
-				-- Some rigs hold only the animated claws. Keep the monster body in that case.
-				for _, part in ipairs(rig:GetDescendants()) do
-					if part:IsA("BasePart") and part.Transparency < 1 and not part:IsDescendantOf(claws) then
-						return rig, hasLeft and hasRight
-					end
+				for _, part in ipairs(rig:GetChildren()) do
+					if part ~= claws and (part:IsA("BasePart") or part:IsA("Model")) then return rig end
 				end
-				return nil, hasLeft and hasRight
-			end
-			-- Legs and pincers move far outside the shell. Anchor the cube to one solid part.
-			local function crabCube(model, fallback)
-				local claws = model:FindFirstChild("Claws")
-				local body, best
-				for _, part in ipairs(model:GetDescendants()) do
-					if not part:IsA("BasePart") or part.Transparency >= 1 or markers[part]
-						or (claws and part:IsDescendantOf(claws)) then continue end
-					local name = part.Name:lower()
-					if name:find("claw", 1, true) or name:find("leg", 1, true) or name:find("arm", 1, true)
-						or name:find("hitbox", 1, true) or name == "collision" or name == "hurtbox" or name == "humanoidrootpart" then continue end
-					local size = part.Size
-					local thickness = math.min(size.X, size.Y, size.Z)
-					local shell = name == "carapace" or name == "shell" or name == "coconut" or name == "body"
-					local score = thickness * (shell and 2 or 1)
-					if not best or score > best then body, best = part, score end
-				end
-				body = body or fallback
-				local size = body.Size
-				local edge = math.clamp(math.max(size.X, size.Y, size.Z), 1, 14)
-				show(model, body, Vector3.new(edge, edge, edge), CFrame.identity, false)
 			end
 			local function drawMob(mob, cube, rig)
 				local target = mob == rig and "Coconut Crab" or identify(mob.Name)
 				if not selected(target) or (rig and mob ~= rig and target == "Coconut Crab") then return end
-				local silhouette = mob == rig or target:sub(1, 5) == "Stick"
 				local name = mob.Name:lower()
 				local bee = name:find("vicious", 1, true)
 				if mob:IsA("BasePart") then
 					if markers[mob] then return end
-					if cube and target == "Coconut Crab" then return crabCube(mob, mob) end
 					show(mob, mob, bodySize(mob.Size, cube, bee), CFrame.identity, false)
 					return
 				end
@@ -66731,46 +66178,6 @@ do
 				if humanoid and humanoid.Health <= 0 then return end
 				local anchor = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChildWhichIsA("BasePart", true)
 				if not anchor or not anchor:IsA("BasePart") then return end
-				local crab = name:find("crab", 1, true)
-				if not cube and not silhouette then
-					local visible, shapes = {}, {}
-					for _, part in ipairs(mob:GetDescendants()) do
-						if not part:IsA("BasePart") or markers[part] then continue end
-						local key = part.Name:lower()
-						if key:find("hitbox", 1, true) or key == "hurtbox" or key == "collision" then
-							table.insert(shapes, part)
-						elseif part.Transparency < 1 then
-							table.insert(visible, part)
-						end
-					end
-					-- Crab limbs can extend far outside the central collision part.
-					local parts = (#shapes > 0 and not crab) and shapes or visible
-					if #parts > 0 and (not bee or #shapes > 0) then
-						for _, part in ipairs(parts) do
-							show(part, part, part.Size, CFrame.identity, false)
-						end
-						return
-					end
-				end
-				if silhouette and not cube then
-					local outline = boxes[mob]
-					if not outline or not outline:IsA("Highlight") then
-						clear(mob)
-						outline = instanceNew("Highlight")
-						outline.Adornee = mob
-						outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-						outline.Parent = highlights
-						boxes[mob] = outline
-					end
-					drawn[mob] = true
-					outline.FillColor, outline.OutlineColor = mobColor, mobColor
-					outline.FillTransparency = (t12.combat.mobTransparency or 50) / 100
-					outline.OutlineTransparency = outline.FillTransparency ^ 2
-					return
-				elseif boxes[mob] and boxes[mob]:IsA("Highlight") then
-					clear(mob)
-				end
-				if cube and crab then return crabCube(mob, anchor) end
 				local center, size = mob:GetBoundingBox()
 				show(mob, anchor, bodySize(size, cube, bee), anchor.CFrame:ToObjectSpace(center), false)
 			end
@@ -66813,7 +66220,7 @@ do
 				elapsed = 0
 				table.clear(drawn)
 				local cube = t12.combat.mobShape == "Cube"
-				local rig, bothClaws = drawCrabRig()
+				local rig = drawCrabRig()
 				if rig then drawMob(rig, cube, rig) end
 				for _, mob in ipairs(monsters:GetChildren()) do drawMob(mob, cube, rig) end
 				for mob in pairs(extras) do drawMob(mob, cube) end
@@ -66826,9 +66233,20 @@ do
 					end
 				end
 				local now, server = os.clock(), workspace:GetServerTimeNow()
+				local nearest = {}
+				local function consider(part, mark, size)
+					local distance = (part.Position - HumanoidRootPart.Position).Magnitude
+					for i = 1, 3 do
+						if not nearest[i] or distance < nearest[i].distance then
+							table.insert(nearest, i, {part = part, mark = mark, size = size, distance = distance})
+							nearest[4] = nil
+							break
+						end
+					end
+				end
 				for part, mark in pairs(markers) do
 					local owner = mark.owner
-					if bothClaws and owner == "Coconut Crab" and mark.kind == "claw" then continue end
+					if owner == "Coconut Crab" and mark.kind == "claw" and rig then continue end
 					local size = part.Size
 					if part.Name == "WarningDisk" then
 						if part.BrickColor.Name == "Royal purple" or part:FindFirstChild("GuiAttach")
@@ -66837,17 +66255,20 @@ do
 						size = Vector3.new(size.X, math.max(size.Y, 0.5), size.Z)
 					end
 					if not selected(owner) and not (mark.shared and owner == "Vicious Bee" and selected("Gifted Vicious Bee")) then continue end
-					show(part, part, size, CFrame.identity, true)
-					if mark.kind == "spinner" then
-						direction(part, mark)
-					elseif mark.kind ~= "claw" then
-						countdown(part, mark, now, server)
+				consider(part, mark, size)
+				end
+				if selected("Fire Ant") then
+					for effect, tile in pairs(fires) do
+						if tile.Parent and (not effect:IsA("ParticleEmitter") or effect.Enabled) then
+							consider(tile, nil, Vector3.new(tile.Size.X, math.max(tile.Size.Y, 1), tile.Size.Z))
+						end
 					end
 				end
-				for effect, tile in pairs(fires) do
-					if selected("Fire Ant") and (not effect:IsA("ParticleEmitter") or effect.Enabled) then
-						local size = tile.Size
-						show(effect, tile, Vector3.new(size.X, math.max(size.Y, 1), size.Z), CFrame.identity, true)
+				for _, item in ipairs(nearest) do
+					local part, mark = item.part, item.mark
+					show(part, part, item.size, CFrame.identity, true)
+					if mark and mark.kind ~= "spinner" and mark.kind ~= "claw" then
+						countdown(part, mark, now, server)
 					end
 				end
 				for item in pairs(boxes) do
@@ -67298,7 +66719,7 @@ do
 
 	t8.planters = planters
 
-	local Planters, v4618 = v3815("Planters & Nectar", "rbxassetid://10747362748", true)
+	local Planters, v4618 = v3815("Nectars", "rbxassetid://10747362748", true)
 	local planters2 = t12.planters
 	local Planters2 = v3816("Planters", Planters)
 
@@ -67321,6 +66742,9 @@ do
 	end, planters2, "method", {
 		Width = 250
 	})
+	v3817("How Automatic Nectar works", Planters2, function()
+		u43("Automatic Nectar", "Atlas checks nectar levels in priority order. It picks an available planter and field for each unmet target. Zero skips that nectar. Harvest time is set below.")
+	end)
 	t5.ToggleFolder(Planters2, true)
 
 	local planterTimers = v3816("Planter Timers", Planters, v4618)
@@ -67423,8 +66847,7 @@ do
 	local nectarStatusText = v3814("Nectar: reading...", nectarStatus, true)
 	local nectarStatusAcc, nectarStatusBusy = 0, false
 	t10:Add("nectarStatus", RunService.Heartbeat:Connect(function(dt)
-		local ap = t3.progress2
-		if not ap or not nectarStatus.Open or nectarStatusBusy then
+		if not nectarStatus.Open or nectarStatusBusy then
 			return
 		end
 		if not Planters.Parent or not Planters.Parent.Parent then
@@ -67436,10 +66859,10 @@ do
 		end
 		nectarStatusAcc, nectarStatusBusy = 0, true
 		pcall(function()
-			local snap = ap.snapshot()
 			local parts = {}
 			for _, name in ipairs({"Comforting", "Motivating", "Refreshing", "Satisfying", "Invigorating"}) do
-				local pct = snap.nectar and snap.nectar[name]
+				local hours = t20.nectarHours(name)
+				local pct = hours and hours / 24
 				table.insert(parts, name .. " " .. (pct and (tostring(math.floor(pct * 100 + 0.5)) .. "%") or "?"))
 			end
 			nectarStatusText.Text = "Nectar: " .. table.concat(parts, " | ")
@@ -67469,11 +66892,20 @@ do
 		end
 		local presets = panel(28)
 		local list = panel(5 * 28)
-		local phase = v3814("Five nectars: off", Nectar, true)
-		v3814("Color presets use 5 Tickets to store nectar in an empty pot.", Nectar, true)
+		local five, phase, fiveHelp
+		local function helpFive()
+			u43("Five Nectars", "Requires 30 bees, Pesticide, Tacky and both Clay planters. Stores 22 hours for 5 Tickets, builds the other four to 20 hours, then maintains all at 90%. Harvest every 1.5 hours.")
+		end
 		local goals, targets, maximum
 		local function draw()
-			phase.Text = maximum == 100 and nectar2.stage and ("Five nectars: " .. nectar2.stage) or "Five nectars: off"
+			if five then
+				five.Instance.Visible = maximum == 100
+				if fiveHelp then fiveHelp.Visible = maximum == 100 end
+				phase.Visible = maximum == 100 and not not nectar2.stage
+				phase.Text = nectar2.stage and (nectar2.preset .. "  •  " .. nectar2.stage) or ""
+				t5.ToggleSwitch(five, maximum == 100 and not not nectar2.stage, true)
+				if Nectar.Open then t5.RefreshFolder(Nectar) end
+			end
 			for color, button in pairs(buttons) do
 				button.BackgroundTransparency = nectar2.preset == color and 0 or 0.72
 				button.TextColor3 = nectar2.preset == color and Color3.new(1, 1, 1) or Color3.fromRGB(193, 211, 233)
@@ -67505,43 +66937,60 @@ do
 			nectar2.stage = false
 			draw()
 		end
+		local function startFive(color)
+			local stats = u60(ClientStatCache.Get)
+			if not stats or (tonumber(u60(t11.StatTools.CountBees, stats)) or 0) < 30 then
+				u43("Five nectars", "Nectar Pot needs 30 bees")
+				return
+			end
+			local inventory = u60(ClientStatCache.Get, nil, "Eggs") or {}
+			local purchases = u60(ClientStatCache.Get, nil, {"Totals", "Purchases", "Eggs"}) or {}
+			local allowed = {}
+			for _, id in ipairs({"PesticidePlanter", "TackyPlanter", "Blue ClayPlanter", "Red ClayPlanter"}) do
+				local display = t20.planters[id].DisplayName
+				if not purchases[id] and (tonumber(inventory[id]) or 0) <= 0 then
+					u43("Five nectars", "Requires " .. display)
+					return
+				end
+				allowed[display] = true
+			end
+			if nectar2.stage and nectar2.preset == color then return end
+			if nectar2.stage == "Fill four" or nectar2.stage == "Retrieve" then
+				u43("Nectar Pot", "Finish retrieving the stored nectar before changing color")
+				return
+			end
+			nectar2.preset, nectar2.allowedplanters = color, allowed
+			t20.nectarStage(nectar2, "Build")
+			t5.SetDropdown(nectar.allowedplanters, allowed)
+			t5.ToggleSwitch(nectar.harvestatpercentage, false, true)
+			t5.ToggleSwitch(nectar.harvestaftertime, true, true)
+			t5.SetSlider(nectar.timetoharvest, 1.5, true)
+			t5.ToggleSwitch(planters.enabled, true, true)
+				save()
+		end
+		five = v3818("Five Nectars", Nectar, function(on)
+			if on then
+				startFive(t20.nectarPresets[nectar2.preset] and nectar2.preset or "Blue")
+				draw()
+			else
+				nectar2.stage = false
+				for _, name in ipairs(goals.order) do goals[name] = 90 end
+				save()
+			end
+		end, nil, nil, {Tooltip = "Uses 5 Tickets for storage. See the guide below."})
+		fiveHelp = v3817("How Five Nectars works", Nectar, helpFive)
+		phase = v3814("", Nectar, true)
 		for i, color in ipairs({"Blue", "Red", "White"}) do
 			local button = control(presets, color, UDim2.fromScale((i - 1) / 3, 0), UDim2.new(1 / 3, -3, 1, 0))
 			buttons[color] = button
 			button.Activated:Connect(function()
-				if maximum == 24 then
-					nectar2.preset, nectar2.stage = color, false
-					goals.order = table.clone(t20.nectarPresets[color])
-				else
-					local stats = u60(ClientStatCache.Get)
-					if not stats or (tonumber(u60(t11.StatTools.CountBees, stats)) or 0) < 30 then
-						u43("Five nectars", "Nectar Pot needs 30 bees")
-						return
-					end
-					local inventory = u60(ClientStatCache.Get, nil, "Eggs") or {}
-					local purchases = u60(ClientStatCache.Get, nil, {"Totals", "Purchases", "Eggs"}) or {}
-					local allowed = {}
-					for _, id in ipairs({"PesticidePlanter", "TackyPlanter", "Blue ClayPlanter", "Red ClayPlanter"}) do
-						local display = t20.planters[id].DisplayName
-						if not purchases[id] and (tonumber(inventory[id]) or 0) <= 0 then
-							u43("Five nectars", "Requires " .. display)
-							return
-						end
-						allowed[display] = true
-					end
-					if nectar2.stage and nectar2.preset == color then return end
-					if nectar2.stage == "Fill four" or nectar2.stage == "Retrieve" then
-						u43("Nectar Pot", "Finish retrieving the stored nectar before changing color")
-						return
-					end
-					nectar2.preset, nectar2.allowedplanters = color, allowed
-					t20.nectarStage(nectar2, "Build")
-					t5.SetDropdown(nectar.allowedplanters, allowed)
-					t5.ToggleSwitch(nectar.harvestatpercentage, false, true)
-					t5.ToggleSwitch(nectar.harvestaftertime, true, true)
-					t5.SetSlider(nectar.timetoharvest, 1.5, true)
-					t5.ToggleSwitch(planters.enabled, true, true)
+				if nectar2.stage then
+					if maximum == 100 then return startFive(color) end
+					u43("Five Nectars", "Turn off Five Nectars before changing the shared color order.")
+					return
 				end
+				nectar2.preset = color
+				goals.order = table.clone(t20.nectarPresets[color])
 				save()
 			end)
 		end
@@ -67609,10 +67058,6 @@ do
 			draw()
 		end
 		nectar.refresh()
-		v3817("Stop five-nectar preset", Nectar, function()
-			nectar2.stage, nectar2.preset = false, "Custom"
-			save()
-		end)
 		v3814("Drag to rank  •  1 first  •  0 off", Nectar)
 	end
 	nectar.farmfield = v3818("Farm In Field", Nectar, t3.planters, nectar2, "farmfield")
@@ -67762,8 +67207,8 @@ do
 		local function enableToys(on)
 			if on and not toys2.enabled then t5.ToggleSwitch(toys.enabled, true) end
 		end
-		local treasureFolder = v3816("Map Loot", Toys)
-		toys.maploot = v3818("Map treasure loot", treasureFolder, enableToys, toys2, "maploot")
+		toys.treasureESP = v3818("Map Treasure ESP", Toys2, nil, toys2, "treasureESP")
+		toys.hiddenstickers = v3818("Auto Collect Hidden Stickers", Toys2, enableToys, toys2, "hiddenstickers")
 		local folder = v3816("Blender", Toys)
 		local blender = t3.blender
 		local recipe, selected, drag
@@ -68560,9 +68005,9 @@ do
 	end)
 end
 
-local Materials = v3816("Auto Buy Materials", Toys)
+local Materials = v3816("Auto Use Materials", Toys)
 
-toys.materials = v3818("Auto Materials", Materials, function(p742)
+toys.materials = v3818("Auto Use Materials", Materials, function(p742)
 	t1.tasks.materials = p742 or nil
 
 	if p742 and not toys2.enabled then
@@ -68627,14 +68072,12 @@ do
 end
 
 do
-	local progressTabs = t3.tabs and t3.tabs.progress
-	local Progression = v3816("Route", progressTabs and progressTabs.left or Toys)
+	local Progression = v3816("Route", Toys)
 	if Progression.Instance then
 		Progression.Instance.LayoutOrder = 4
 	end
 
-	v3814("Documentation and hive features are not done yet", Progression)
-	v3814("Default route is blue.", Progression)
+	v3814("This route runs separately from the Progress display.", Progression)
 	toys.prog = v3818("Auto Progression", Progression, function(p746)
 		t3.progression()
 
@@ -68702,8 +68145,7 @@ local p2ok, p2err = pcall(function()
 	def("profile", "Blue")
 	def("view", "Flow")
 	if cfg.view == "Spider" then cfg.view = "Flow" end
-	def("flowDisabled", {})
-	if type(cfg.flowDisabled) ~= "table" then cfg.flowDisabled = {} end
+	def("enabled", false)
 	def("showLocked", true)
 	def("showUnknown", true)
 	def("statusFilter", "All")
@@ -68723,7 +68165,6 @@ local p2ok, p2err = pcall(function()
 		MissingMaterials = Color3.fromRGB(240, 150, 70),
 		Locked = Color3.fromRGB(226, 92, 92),
 		Unknown = Color3.fromRGB(150, 156, 168),
-		Disabled = Color3.fromRGB(110, 114, 124),
 	}
 	local STATUS_LIST = {"All", "Completed", "InProgress", "Available", "MissingMaterials", "Locked", "Unknown"}
 	local VIEW_LIST = {"Flow", "Goal", "Tree", "Timeline", "Compact"}
@@ -69046,9 +68487,6 @@ local p2ok, p2err = pcall(function()
 		end
 	end
 
-	local function flowIsOff(id)
-		return type(cfg.flowDisabled) == "table" and cfg.flowDisabled[id] == true
-	end
 
 	function ap.build(snap)
 		local nodes, order, branches = {}, {}, {}
@@ -69394,11 +68832,6 @@ local p2ok, p2err = pcall(function()
 				return 0, 0
 			end
 			seen[node.id] = true
-			if flowIsOff(node.id) then
-				node.status = "Disabled"
-				node.done, node.total, node.progress = 0, 0, nil
-				return 0, 0
-			end
 			if #node.children == 0 then
 				return (node.status == "Completed") and 1 or 0, 1
 			end
@@ -69497,6 +68930,7 @@ local p2ok, p2err = pcall(function()
 	end
 
 	function ap.refresh(force)
+		if not cfg.enabled then return end
 		local now = os.clock()
 		if not force and model and now - lastBuild < 2.5 then
 			return model
@@ -69614,35 +69048,36 @@ local p2ok, p2err = pcall(function()
 	end
 
 	-- Optional FPS cap (executor function, applied only when chosen in Settings).
-	local fpsSet = rawget(_G, "setfpscap")
-	local fpsGet = rawget(_G, "getfpscap")
-	local originalCap = nil
+	local env = type(getgenv) == "function" and getgenv() or _G
+	local fpsSet = setfpscap or env.setfpscap or _G.setfpscap
+	local fpsGet = getfpscap or env.getfpscap or _G.getfpscap
+	local originalCap, fpsNote
 	ap.fpsActive = 0
 	function ap.applyFps()
 		local cap = tonumber(cfg.fpsCap) or 0
-		if type(fpsSet) ~= "function" then
-			ap.fpsActive = 0
-			return false
+		local function note(message, success)
+			if fpsNote then fpsNote.Text = message end
+			return success
 		end
-		if cap <= 0 then
-			pcall(fpsSet, originalCap or 60)
-			ap.fpsActive = 0
-			originalCap = nil
-			return true
-		end
-		if not originalCap and type(fpsGet) == "function" then
-			local ok, value = pcall(fpsGet)
-			if ok and tonumber(value) then
-				originalCap = tonumber(value)
+		if type(fpsSet) ~= "function" then return note("FPS cap unavailable in this executor", false) end
+		if cap == 0 and ap.fpsActive == 0 then return note("FPS cap off", true) end
+		local function read()
+			if type(fpsGet) == "function" then
+				local ok, value = pcall(fpsGet)
+				if ok then return tonumber(value) end
 			end
 		end
-		local ok = pcall(fpsSet, cap)
-		if ok then
-			ap.fpsActive = cap
-		else
-			ap.fpsActive = 0
+		if cap > 0 and ap.fpsActive == 0 then originalCap = read() end
+		local target = cap > 0 and cap or originalCap or 0
+		local ok, result = pcall(fpsSet, target)
+		if not ok or result == false then return note("FPS cap failed: " .. tostring(result), false) end
+		local actual = read()
+		ap.fpsActive = cap
+		if actual and target > 0 and math.abs(actual - target) > 1 then
+			return note("Requested " .. target .. " • reported " .. actual, false)
 		end
-		return ok
+		if cap == 0 then originalCap = nil return note("FPS cap off", true) end
+		return note(actual and ("Reported cap: " .. actual) or ("Requested cap: " .. cap .. " (no readback)"), true)
 	end
 
 	function ap.select(id)
@@ -69698,7 +69133,6 @@ local p2ok, p2err = pcall(function()
 		end
 	end
 
-	model = ap.refresh(true)
 
 	-- Auto Progress lives inside the Progress tab. Fall back to its own tab if Progress is absent.
 	local progressTabs = t3.tabs and t3.tabs.progress
@@ -69714,6 +69148,12 @@ local p2ok, p2err = pcall(function()
 		end
 	end
 	right = right or tab
+	local controls = v3816("Progress", tab)
+	controls.Instance.LayoutOrder = -1
+	local master = v3818("Enable Progress", controls, function()
+		if ap.setVisibility then ap.setVisibility() end
+	end, cfg, "enabled")
+	t5.ToggleFolder(controls, true)
 	local overview = v3816("Overview", tab)
 	local spiderFolder = v3816("Task Flow", right)
 	local historyFolder = v3816("History", right)
@@ -69761,10 +69201,8 @@ local p2ok, p2err = pcall(function()
 	col.zones = v3814("Zones: reading...", collectionFolder, true)
 	col.quests = v3814("Quests: local quest data is unavailable", collectionFolder, true)
 	ap.folders.collection = collectionFolder
-	if v98 then
-		t5.ToggleFolder(overview, true)
-		t5.ToggleFolder(spiderFolder, true)
-	end
+	t5.ToggleFolder(overview, true)
+	t5.ToggleFolder(spiderFolder, true)
 
 	local function makeBar(parent, height, clickable)
 		local holder = clickable and instanceNew("TextButton") or instanceNew("Frame")
@@ -69810,23 +69248,26 @@ local p2ok, p2err = pcall(function()
 	ov.next.RichText = true
 	v3813(overview, 8)
 	ov.branchRows = {}
-	for _, branchNode in ipairs(model and model.branches or {}) do
-		local holder, fill, label = makeBar(overview.Box, 22, true)
-		holder.MouseButton1Click:Connect(function()
-			if not model then
-				return
-			end
-			selected = branchNode.id
-			focus = branchNode.id
-			cfg.view = "Flow"
-			dirty = true
-			if ap.folders and ap.folders.spider then
-				t5.ToggleFolder(ap.folders.spider, true)
-			end
-		end)
-		table.insert(ov.branchRows, { id = branchNode.id, fill = fill, label = label })
+	local function setupBranches()
+		if #ov.branchRows > 0 or not model then return end
+		for _, branchNode in ipairs(model.branches) do
+			local holder, fill, label = makeBar(overview.Box, 22, true)
+			holder.MouseButton1Click:Connect(function()
+				if not model then
+					return
+				end
+				selected = branchNode.id
+				focus = branchNode.id
+				cfg.view = "Flow"
+				dirty = true
+				if ap.folders and ap.folders.spider then
+					t5.ToggleFolder(ap.folders.spider, true)
+				end
+			end)
+			table.insert(ov.branchRows, { id = branchNode.id, fill = fill, label = label })
+		end
+		t5.RefreshFolder(overview)
 	end
-
 	v3813(overview, 8)
 	v3814("Click a branch bar to open it in Task Flow.", overview)
 	t5.RefreshFolder(overview)
@@ -69964,7 +69405,7 @@ local p2ok, p2err = pcall(function()
 			saveConfig()
 			dirty = true
 		end)
-		v3814("Uses the executor setfpscap. Off restores the previous cap.", folder)
+		fpsNote = v3814("", folder, true)
 		if t5.RefreshFolder then
 			t5.RefreshFolder(folder)
 		end
@@ -69972,6 +69413,7 @@ local p2ok, p2err = pcall(function()
 	end
 
 	ap.viewLabel = v3814("View: ?", spiderFolder)
+	ap.currentTask = v3814("Now: Idle", spiderFolder)
 	ap.truncatedLabel = v3814("", spiderFolder)
 	local sfScroll = instanceNew("ScrollingFrame")
 	sfScroll.Size = UDim2.new(1, -6, 0, 340)
@@ -70046,6 +69488,7 @@ local p2ok, p2err = pcall(function()
 		stroke.Parent = card
 		local id = node.id
 		card.MouseButton1Click:Connect(function()
+			if cfg.view == "Flow" or cfg.view == "Spider" then return end
 			ap.select(id)
 			dirty = true
 		end)
@@ -70100,352 +69543,42 @@ local p2ok, p2err = pcall(function()
 	end
 
 	local render
-	local FLOW_GROUPS = {
-		{ id = "farm", title = "Farming: setup", color = Color3.fromRGB(70, 146, 224), branches = { "hive", "nectars", "planters" } },
-		{ id = "primary", title = "Primary algorithms", color = Color3.fromRGB(96, 196, 128), branches = { "gear", "materials", "crafting" } },
-		{ id = "secondary", title = "Secondary", color = Color3.fromRGB(104, 118, 146), branches = { "badges", "amulets", "zones" } },
-		{ id = "collection", title = "Collection", color = Color3.fromRGB(104, 118, 146), branches = { "gifted", "eventbees" } },
-		{ id = "hunt", title = "Collect / defeat", color = Color3.fromRGB(104, 118, 146), branches = { "quests", "endgame" } },
-	}
-	local flowExpanded = {}
-
-	local function flowPct(value)
-		if type(value) ~= "number" then
-			return "?"
-		end
-		return tostring(math.floor(value * 100 + 0.5)) .. "%"
-	end
-
-	local function flowLabel(parent, text, x, y, w, h, textSize, bold, color, align)
-		local label = instanceNew("TextLabel")
-		label.ZIndex = 5
-		label.BackgroundTransparency = 1
-		label.Position = UDim2.fromOffset(x, y)
-		label.Size = UDim2.fromOffset(w, h)
-		label.Text = text
-		label.TextSize = textSize
-		label.Font = bold and Enum.Font.GothamBold or Enum.Font.GothamMedium
-		label.TextColor3 = color or Color3.fromRGB(226, 232, 244)
-		label.TextXAlignment = align or Enum.TextXAlignment.Left
-		label.TextTruncate = Enum.TextTruncate.AtEnd
-		label.RichText = false
-		label.Active = false
-		label.Parent = parent
-		return label
-	end
-
-	local function flowLine(x, y, w, h, color)
-		local seg = instanceNew("Frame")
-		seg.ZIndex = 2
-		seg.Position = UDim2.fromOffset(x, y)
-		seg.Size = UDim2.fromOffset(w, h)
-		seg.BackgroundColor3 = color or Color3.fromRGB(96, 176, 126)
-		seg.BackgroundTransparency = 0.1
-		seg.BorderSizePixel = 0
-		seg.Parent = sfCanvas
-		return seg
-	end
-
-	local function flowArrowHead(x, y, color)
-		local tip = instanceNew("TextLabel")
-		tip.ZIndex = 2
-		tip.BackgroundTransparency = 1
-		tip.Position = UDim2.fromOffset(x, y - 9)
-		tip.Size = UDim2.fromOffset(16, 18)
-		tip.Text = "▶"
-		tip.TextSize = 11
-		tip.Font = Enum.Font.GothamBold
-		tip.TextColor3 = color or Color3.fromRGB(96, 176, 126)
-		tip.Active = false
-		tip.Parent = sfCanvas
-		return tip
-	end
-
-	local function flowCard(x, y, w, h, border, title, subtitle, expanded, onExpand)
-		local card = instanceNew("Frame")
-		card.ZIndex = 3
-		card.Position = UDim2.fromOffset(x, y)
-		card.Size = UDim2.fromOffset(w, h)
-		card.BackgroundColor3 = Color3.fromRGB(20, 25, 38)
-		card.BackgroundTransparency = 0.04
-		card.BorderSizePixel = 0
-		card.Parent = sfCanvas
-		local corner = instanceNew("UICorner")
-		corner.CornerRadius = UDim.new(0, 10)
-		corner.Parent = card
-		local stroke = instanceNew("UIStroke")
-		stroke.Color = border
-		stroke.Thickness = 1.7
-		stroke.Transparency = 0.1
-		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		stroke.Parent = card
-		flowLabel(card, title, 12, 6, w - 46, 18, 13, true, border)
-		if subtitle then
-			flowLabel(card, subtitle, 12, 24, w - 46, 14, 10, false, Color3.fromRGB(150, 162, 184))
-		end
-		if onExpand then
-			local more = instanceNew("TextButton")
-			more.ZIndex = 5
-			more.AutoButtonColor = false
-			more.Text = expanded and "–" or "+"
-			more.TextSize = 16
-			more.Font = Enum.Font.GothamBold
-			more.TextColor3 = border
-			more.BackgroundColor3 = Color3.fromRGB(34, 41, 58)
-			more.BorderSizePixel = 0
-			more.Position = UDim2.new(1, -30, 0, 8)
-			more.Size = UDim2.fromOffset(22, 22)
-			more.Parent = card
-			local moreCorner = instanceNew("UICorner")
-			moreCorner.CornerRadius = UDim.new(0, 6)
-			moreCorner.Parent = more
-			more.Activated:Connect(onExpand)
-		end
-		return card
-	end
-	local function flowRow(card, y, w, index, node, onToggle)
-		local rowH = 62
-		local row = instanceNew("TextButton")
-		row.ZIndex = 4
-		row.AutoButtonColor = false
-		row.Text = ""
-		row.BackgroundColor3 = Color3.fromRGB(31, 37, 54)
-		row.BackgroundTransparency = 0.12
-		row.BorderSizePixel = 0
-		row.Position = UDim2.fromOffset(8, y)
-		row.Size = UDim2.fromOffset(w - 16, rowH)
-		row.Parent = card
-		local rowCorner = instanceNew("UICorner")
-		rowCorner.CornerRadius = UDim.new(0, 8)
-		rowCorner.Parent = row
-		local rowStroke = instanceNew("UIStroke")
-		rowStroke.Color = Color3.fromRGB(56, 66, 88)
-		rowStroke.Thickness = 1
-		rowStroke.Transparency = 0.35
-		rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		rowStroke.Parent = row
-		local dot = instanceNew("Frame")
-		dot.ZIndex = 5
-		dot.Size = UDim2.fromOffset(12, 12)
-		dot.Position = UDim2.fromOffset(10, 13)
-		dot.BackgroundColor3 = STATUS_COLORS[node.status] or STATUS_COLORS.Unknown
-		dot.BorderSizePixel = 0
-		dot.Parent = row
-		local dotCorner = instanceNew("UICorner")
-		dotCorner.CornerRadius = UDim.new(1, 0)
-		dotCorner.Parent = dot
-		flowLabel(row, tostring(index) .. ". " .. tostring(node.title or node.id), 28, 5, w - 16 - 28 - 48, 18, 12, true, Color3.fromRGB(238, 242, 250))
-		local subtitle = tostring(node.status or "Unknown")
-		if node.kind == "branch" then
-			subtitle = subtitle .. "  •  " .. tostring(node.done or 0) .. "/" .. tostring(node.total or 0) .. " done"
-		elseif node.category then
-			subtitle = subtitle .. "  •  " .. tostring(node.category)
-		end
-		flowLabel(row, subtitle, 28, 23, w - 16 - 28 - 48, 14, 10, false, Color3.fromRGB(152, 164, 186))
-		local bottom
-		if node.kind == "branch" then
-			bottom = "Progress " .. flowPct(node.progress)
-			if type(node.progress) == "number" then
-				bottom = bottom .. "  (" .. tostring(node.done or 0) .. "/" .. tostring(node.total or 0) .. ")"
-			end
-		else
-			bottom = tostring(node.desc or node.status or "")
-		end
-		flowLabel(row, bottom, 28, 41, w - 16 - 28 - 12, 14, 9, false, Color3.fromRGB(126, 138, 160))
-		local off = flowIsOff(node.id)
-		local toggle = instanceNew("TextButton")
-		toggle.ZIndex = 6
-		toggle.AutoButtonColor = false
-		toggle.Text = ""
-		toggle.AnchorPoint = Vector2.new(1, 0)
-		toggle.Position = UDim2.new(1, -10, 0, 11)
-		toggle.Size = UDim2.fromOffset(34, 18)
-		toggle.BackgroundColor3 = off and Color3.fromRGB(62, 70, 88) or Color3.fromRGB(94, 196, 122)
-		toggle.BorderSizePixel = 0
-		toggle.Parent = row
-		local toggleCorner = instanceNew("UICorner")
-		toggleCorner.CornerRadius = UDim.new(1, 0)
-		toggleCorner.Parent = toggle
-		local knob = instanceNew("Frame")
-		knob.ZIndex = 7
-		knob.Size = UDim2.fromOffset(14, 14)
-		knob.Position = UDim2.fromOffset(off and 2 or 18, 2)
-		knob.BackgroundColor3 = Color3.fromRGB(240, 244, 252)
-		knob.BorderSizePixel = 0
-		knob.Parent = toggle
-		local knobCorner = instanceNew("UICorner")
-		knobCorner.CornerRadius = UDim.new(1, 0)
-		knobCorner.Parent = knob
-		toggle.Activated:Connect(onToggle)
-		row.Activated:Connect(function()
-			ap.select(node.id)
-			dirty = true
-		end)
-	end
+	local expanded = {}
 	local function renderFlow(mod)
 		clearCanvas()
-		ap.truncatedLabel.Text = ""
-		lastCenterId = selected or "flow"
-		local cardW = 264
-		local colA, colB, colC = 312, 596, 880
-		local groups = {}
-		local truncatedRows = 0
-		for _, def in ipairs(FLOW_GROUPS) do
-			local rows = {}
-			if flowExpanded[def.id] then
-				local all = {}
-				for _, bid in ipairs(def.branches) do
-					local branchNode = mod.nodes["branch:" .. bid]
-					if branchNode then
-						for _, cid in ipairs(branchNode.children) do
-							local childNode = mod.nodes[cid]
-							if childNode and visible(childNode) then
-								table.insert(all, childNode)
-							end
-						end
-					end
-				end
-				if #all == 0 then
-					for _, bid in ipairs(def.branches) do
-						local branchNode = mod.nodes["branch:" .. bid]
-						if branchNode then
-							table.insert(all, branchNode)
-						end
-					end
-				end
-				for index, item in ipairs(all) do
-					if index <= 6 then
-						table.insert(rows, item)
-					else
-						truncatedRows += 1
-					end
-				end
-			else
-				for _, bid in ipairs(def.branches) do
-					local branchNode = mod.nodes["branch:" .. bid]
-					if branchNode then
-						table.insert(rows, branchNode)
-					end
-				end
-			end
-			table.insert(groups, { def = def, rows = rows })
-		end
-		local function heightFor(count)
-			return 48 + math.max(count, 1) * 68 + 6
-		end
-		local farmH = heightFor(#groups[1].rows)
-		local collectionH = heightFor(#groups[4].rows)
-		local pos = {}
-		pos.farm = { x = colA, y = 16 }
-		pos.primary = { x = colB, y = 16 }
-		pos.secondary = { x = colC, y = 16 }
-		pos.collection = { x = colA, y = 16 + farmH + 16 }
-		pos.hunt = { x = colA, y = pos.collection.y + collectionH + 16 }
-		local bottom = 0
-		for _, group in ipairs(groups) do
-			local p = pos[group.def.id] or { x = colA, y = 16 }
-			local h = heightFor(#group.rows)
-			group.x, group.y, group.h = p.x, p.y, h
-			bottom = math.max(bottom, p.y + h)
-		end
-		local canvasW = math.max(W, colC + cardW + 16)
-		local canvasH = math.max(H, bottom + 16)
-		sfCanvas.Size = UDim2.fromOffset(canvasW, canvasH)
-		sfScroll.CanvasSize = UDim2.fromOffset(canvasW, canvasH)
-		local startX, startY, startW, startH = 8, 118, 126, 150
-		local dispX, dispY, dispW, dispH = 146, 140, 142, 106
-		local green = Color3.fromRGB(96, 196, 128)
-		local startCard = flowCard(startX, startY, startW, startH, green, "Start", nil, false, nil)
-		local startBody = flowLabel(startCard, "First enabled algorithm runs first; the rest wait.", 10, 28, startW - 20, 46, 10, false, Color3.fromRGB(158, 170, 192))
-		startBody.TextWrapped = true
-	startBody.TextTruncate = Enum.TextTruncate.None
-		flowLabel(startCard, tostring(mod.done or 0) .. " / " .. tostring(mod.total or 0), 10, 80, startW - 20, 22, 18, true, Color3.fromRGB(240, 244, 252))
-		local startFoot = flowLabel(startCard, "Overall " .. flowPct(mod.overall) .. (mod.stage and ("\n" .. mod.stage.title) or ""), 10, 106, startW - 20, 34, 10, false, Color3.fromRGB(150, 162, 184))
-		startFoot.TextWrapped = true
-	startFoot.TextTruncate = Enum.TextTruncate.None
-		local dispCard = flowCard(dispX, dispY, dispW, dispH, green, "Task dispatcher", "Choose the main algorithm", false, nil)
-		local activeBranches = 0
-		for _, branchNode in ipairs(mod.branches) do
-			if not flowIsOff(branchNode.id) then
-				activeBranches += 1
-			end
-		end
-		flowLabel(dispCard, "Profile " .. tostring(cfg.profile), 10, 46, dispW - 20, 16, 10, false, Color3.fromRGB(200, 210, 226))
-		flowLabel(dispCard, "Stage " .. tostring(mod.stage and mod.stage.title or "?"), 10, 62, dispW - 20, 16, 10, false, Color3.fromRGB(150, 162, 184))
-		flowLabel(dispCard, tostring(activeBranches) .. " / " .. tostring(#mod.branches) .. " algorithms", 10, 80, dispW - 20, 16, 10, true, green)
-		local rowTotal = 0
-		for _, group in ipairs(groups) do
-			local def = group.def
-			local rows = group.rows
-			local enabled = 0
-			for _, node in ipairs(rows) do
-				if not flowIsOff(node.id) then
-					enabled += 1
-				end
-			end
-			rowTotal += #rows
-			local card = flowCard(group.x, group.y, cardW, group.h, def.color, def.title, tostring(enabled) .. " / " .. tostring(#rows) .. " alg.", flowExpanded[def.id] == true, function()
-				flowExpanded[def.id] = not flowExpanded[def.id]
+		local y, count = 6, 0
+		local function draw(node, depth)
+			if not node or depth > 8 then return end
+			local children = node.children or {}
+			local open = expanded[node.id]
+			local x = 8 + depth * 13
+			local card = placeCard(node, x, y, W - x - 10, 44)
+			card.Size = UDim2.new(1, -x - 10, 0, 44)
+			card.TextXAlignment = Enum.TextXAlignment.Left
+			local arrow = #children > 0 and (open and "  ▾  " or "  ▸  ") or "     "
+			local state = node.total and node.total > 0 and (tostring(node.done or 0) .. " / " .. node.total) or tostring(node.status or "")
+			card.Text = arrow .. tostring(node.title or node.id) .. "    " .. state
+			card.Activated:Connect(function()
+				selected = node.id
+				expanded[node.id] = not open
+				t5.ToggleFolder(detailsFolder, true)
 				dirty = true
-				render(model or mod)
 			end)
-			if #rows == 0 then
-				flowLabel(card, "No algorithms", 12, 56, cardW - 24, 16, 10, false, Color3.fromRGB(150, 162, 184))
-			end
-			for index, node in ipairs(rows) do
-				flowRow(card, 48 + (index - 1) * 68, cardW, index, node, function()
-					if ap.toggleFlow then
-						ap.toggleFlow(node.id)
-					else
-						dirty = true
-					end
-				end)
+			y += 50
+			count += 1
+			if open then
+				for _, id in ipairs(children) do
+					local child = mod.nodes[id]
+					if visible(child) then draw(child, depth + 1) end
+				end
 			end
 		end
-		lastItemCount = rowTotal
-		local lineColor = Color3.fromRGB(96, 176, 126)
-		local dy = dispY + dispH / 2
-		flowLine(startX + startW, dy - 1, dispX - (startX + startW) - 2, 2, lineColor)
-		flowArrowHead(dispX - 13, dy, lineColor)
-		local busX = 292
-		flowLine(dispX + dispW, dy - 1, busX - (dispX + dispW) + 1, 2, lineColor)
-		local farmGroup, collectionGroup, huntGroup = groups[1], groups[4], groups[5]
-		local function anchorFor(group)
-			local y = group.y + 26
-			if group == farmGroup then
-				y = math.clamp(dy, group.y + 26, group.y + group.h - 26)
-			end
-			return y
-		end
-		local anchors, minY, maxY = {}, dy, dy
-		for _, group in ipairs({ farmGroup, collectionGroup, huntGroup }) do
-			if group then
-				local y = anchorFor(group)
-				table.insert(anchors, { group = group, y = y })
-				minY = math.min(minY, y)
-				maxY = math.max(maxY, y)
-			end
-		end
-		flowLine(busX, minY, 2, math.max(maxY - minY, 2), lineColor)
-		for _, item in ipairs(anchors) do
-			local targetX = item.group.x
-			flowLine(busX, item.y - 1, targetX - busX, 2, lineColor)
-			flowArrowHead(targetX - 13, item.y, lineColor)
-		end
-		local function chainArrow(from, to)
-			if not from or not to then
-				return
-			end
-			local y = to.y + 26
-			local x1 = from.x + cardW
-			flowLine(x1, y - 1, to.x - x1, 2, lineColor)
-			flowArrowHead(to.x - 13, y, lineColor)
-		end
-		chainArrow(groups[1], groups[2])
-		chainArrow(groups[2], groups[3])
-		if truncatedRows > 0 then
-			ap.truncatedLabel.Text = "Showing first 6 algorithms per expanded card (+" .. tostring(truncatedRows) .. " hidden) - open Tree or Compact view."
-		end
+		if focus then expanded[focus] = true focus = nil end
+		for _, branch in ipairs(mod.branches) do draw(branch, 0) end
+		lastItemCount = count
+		lastCenterId = selected or "flow"
+		sfCanvas.Size = UDim2.new(1, -4, 0, math.max(y, 340))
+		sfScroll.CanvasSize = UDim2.fromOffset(0, math.max(y, 340))
 	end
 
 	local function renderGoal(mod)
@@ -70599,16 +69732,18 @@ local p2ok, p2err = pcall(function()
 		end
 		local view = cfg.view or "Flow"
 		ap.viewLabel.Text = "View: " .. view .. " | Profile: " .. tostring(cfg.profile)
-		local width = 760
+		local width = 300
 		if sfScroll and sfScroll.AbsoluteSize then
 			local absoluteWidth = sfScroll.AbsoluteSize.X
 			if absoluteWidth and absoluteWidth > 0 then
-				width = math.floor(math.max(360, math.min(1200, absoluteWidth)))
+				width = math.max(160, math.floor(absoluteWidth) - 4)
 			end
 		end
 		W, H = width, 340
+		if view ~= "Flow" and view ~= "Spider" then
 		sfCanvas.Size = UDim2.fromOffset(W, H)
 		sfScroll.CanvasSize = UDim2.fromOffset(W, H)
+		end
 		if view == "Flow" or view == "Spider" then
 			renderFlow(mod)
 		elseif view == "Goal" then
@@ -70622,41 +69757,19 @@ local p2ok, p2err = pcall(function()
 		end
 		if renderState.truncated > 0 and view == "Goal" then
 			ap.truncatedLabel.Text = "Showing first 12 nodes (+" .. tostring(renderState.truncated) .. " hidden) - open Tree or Compact view."
-		elseif view ~= "Flow" and view ~= "Spider" then
+		else
 			ap.truncatedLabel.Text = ""
 		end
 	end
 
 	local dt = {}
-	dt.title = v3814("Select an algorithm in Task Flow.", detailsFolder)
+	dt.title = v3814("Select a goal in Task Flow.", detailsFolder)
 	dt.status = v3814("Status: -", detailsFolder)
 	dt.desc = v3814("", detailsFolder)
 	dt.progressBar, dt.progressFill, dt.progressLabel = makeBar(detailsFolder.Box, 20)
 	dt.info = v3814("", detailsFolder)
 	dt.info.TextWrapped = true
 	t5.RefreshFolder(detailsFolder)
-	v3817("Open in Goals", detailsFolder, function()
-		local mod = model
-		local node = mod and selected and mod.nodes[selected]
-		local goal = node and node.goal
-		local panels = t3.goalsPanel
-		if not goal or not panels or not panels[goal.field] then
-			dt.info.Text = "This node has no Goals entry."
-			return
-		end
-		t12.goals[goal.field] = goal.key
-		if goal.field == "recipe" then
-			t12.goals.amount = 1
-		end
-		local ok, data = pcall(u60, ClientStatCache.Get)
-		local panel = panels[goal.field]
-		if panel.update then
-			pcall(panel.update, ok and data or nil)
-		end
-		if panel.folder then
-			t5.ToggleFolder(panel.folder, true)
-		end
-	end)
 	v3817("Open dependency graph", detailsFolder, function()
 		if selected and model and model.nodes[selected] then
 			ap.focusNode(selected)
@@ -70676,6 +69789,7 @@ local p2ok, p2err = pcall(function()
 	end
 
 	local function updateOverview(mod)
+		setupBranches()
 		local snap = mod.snap or {}
 		ov.stage.Text = "Stage: " .. (mod.stage and mod.stage.title or "?") .. " (bees: " .. tostring(snap.bees or "?") .. ")"
 		ov.overallFill.Size = UDim2.new(mod.overall or 0, 0, 1, 0)
@@ -70850,7 +69964,6 @@ local p2ok, p2err = pcall(function()
 	end)
 	rebuildHistory()
 
-	ap.applyFps()
 
 	local lastRender = 0
 	local function updateAll(mod, forceRender)
@@ -70871,22 +69984,25 @@ local p2ok, p2err = pcall(function()
 			dirty = false
 		end
 	end
-	ap.toggleFlow = function(id)
-		if type(cfg.flowDisabled) ~= "table" then
-			cfg.flowDisabled = {}
+	function ap.setVisibility()
+		local on = cfg.enabled == true
+		t5.ToggleSwitch(master, on, true)
+		for _, folder in pairs(ap.folders) do folder.Instance.Visible = on end
+		for _, panel in pairs(t3.goalsPanel or {}) do panel.folder.Instance.Visible = on end
+		if t8.home.nextStep then t8.home.nextStep.Instance.Visible = on end
+		if not on then
+			model, lastSnap = nil, nil
+			clearCanvas()
+			return
 		end
-		cfg.flowDisabled[id] = (not flowIsOff(id)) and true or nil
-		saveConfig()
-		local mod = ap.refresh(true)
-		if mod then
-			updateAll(mod, true)
-		end
+		dirty = true
+		updateAll(ap.refresh(true), true)
 	end
-
-	updateAll(model, true)
+	ap.setVisibility()
 
 	local acc = 0
 	t10:Add("autoProgress", RunService.Heartbeat:Connect(function(dt)
+		if not cfg.enabled then return end
 		if not t12 or not tab or not tab.Parent or not tab.Parent.Parent then
 			return
 		end
@@ -70898,6 +70014,10 @@ local p2ok, p2err = pcall(function()
 			return
 		end
 		acc = 0
+		local main, sub = t1.task1, t1.task2
+		local current = t12.autofarm.enabled and main and main.name or "Idle"
+		local action = sub and sub.name
+		ap.currentTask.Text = "Now: " .. tostring(current) .. (current ~= "Idle" and action and ("  ›  " .. tostring(action)) or "")
 		local ok = pcall(function()
 			local mod = ap.refresh(false)
 			if mod then
@@ -70917,8 +70037,7 @@ local p2ok, p2err = pcall(function()
 	end
 	ap.applyConfig = function()
 		ap.syncControls()
-		ap.applyFps()
-		ap.update()
+		ap.setVisibility()
 	end
 	ap.syncControls()
 end)
@@ -71395,7 +70514,7 @@ do
 end
 
 do
-	local Hive = v3816("Hive Automation", Toys, v4663)
+	local Hive = v3816("Hive Automation", t3.tabs.hive.right)
 
 	v3823("Select Position", "Bee Position", Hive, hive, "bee")
 
@@ -72360,23 +71479,6 @@ do
 	if v98 then
 		t5.ToggleFolder(userInterface, true)
 	end
-end
-
-local Credits = v3816("Credits", Config, v4886)
-if Credits.Instance then
-	Credits.Instance.LayoutOrder = 6
-end
-
-v3814("Script by chris12089", Credits)
-v3814("Dashboard by rosegoldisntgay", Credits)
-v3814("Thanks to everyone who donated!", Credits)
-v3817("Copy Discord", Credits, function()
-	setclipboard("discord.gg/atlasbss")
-	u43("Discord", "Copied the invite! (discord.gg/atlasbss)")
-end)
-
-if v98 then
-	t5.ToggleFolder(Credits, true)
 end
 
 local debug_ = {}
@@ -73488,7 +72590,8 @@ _G.loading = nil
 		t5.ToggleSwitch(toys3.lvlup, hive2.lvlup)
 		t5.ToggleSwitch(toys3.buytreats, hive2.buytreats)
 		t5.SetSlider(toys3.targetlvl, hive2.targetlvl)
-		t5.ToggleSwitch(toys3.maploot, toys4.maploot or false)
+		t5.ToggleSwitch(toys3.treasureESP, toys4.treasureESP == true)
+		t5.ToggleSwitch(toys3.hiddenstickers, toys4.hiddenstickers == true)
 		t5.ToggleSwitch(toys3.autoblender, toys4.autoblender or false)
 		t5.ToggleSwitch(toys3.enabled, enabled2)
 		t5.ToggleSwitch(toys3.interrupt, toys4.interrupt)
@@ -73585,8 +72688,6 @@ _G.loading = nil
 		t5.ToggleSwitch(config.cannon, vars.cannon)
 		t5.ToggleSwitch(config.jumpshortcuts, vars.jumpshortcuts)
 		t5.ToggleSwitch(config.glider, vars.glider)
-		t5.SetSlider(t8.beeSpeedBonus, tonumber(vars.beeSpeedBonus) or 0, true)
-		t5.SetSlider(t8.beeAttackBonus, tonumber(vars.beeAttackBonus) or 0, true)
 		t5.RemoveAllDropdownItems(config.config)
 
 		for _, v in ipairs(listfiles("atlas1")) do
