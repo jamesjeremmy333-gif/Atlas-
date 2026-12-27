@@ -4,13 +4,13 @@ Eleven top-level tabs. Tab order is the creation order in `atlas1.2.lua`.
 Folders inside a column are ordered with `LayoutOrder`.
 The global feature search sits in the blue header, searches tab, folder and
 setting labels, and opens the matching tab and folder from its result list.
+Results are anchored below the input and follow the window scale.
 
 ```
 Atlas
 1. Home
    Home (uptime, server uptime, FPS/ping metrics, session honey, honey/hour,
          Stop Everything)
-   Next Step (NEW: stage, overall %, next gear, "Open Progress" button)
    Server (status, join link, Copy Join Link, Rejoin)
 2. Progress (was Goals; Auto Progress and Session Info merged in)
    left:

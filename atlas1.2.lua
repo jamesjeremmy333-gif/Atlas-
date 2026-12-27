@@ -60962,7 +60962,9 @@ do
 			searchResults.ScrollingDirection = Enum.ScrollingDirection.Y
 			searchResults.Visible = false
 			searchResults.ZIndex = 50
-			searchResults.Parent = ScreenGui
+			searchResults.Position = UDim2.new(0, 0, 1, 6)
+			searchResults.Size = UDim2.new(1, 0, 0, 190)
+			searchResults.Parent = searchBox
 			local resultsCorner = instanceNew("UICorner")
 			resultsCorner.CornerRadius = UDim.new(0, 5)
 			resultsCorner.Parent = searchResults
@@ -60985,13 +60987,6 @@ do
 			local selectedSearchIndex = 1
 			local tabAliases = { Planters = "Nectars", RBC = "Robo Bear", Webhook = "Integrations", Config = "Settings" }
 
-			local function updateSearchPosition()
-				searchResults.Position = UDim2.fromOffset(searchBox.AbsolutePosition.X, searchBox.AbsolutePosition.Y + searchBox.AbsoluteSize.Y + 3)
-				searchResults.Size = UDim2.fromOffset(searchBox.AbsoluteSize.X, 190)
-			end
-			searchBox:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateSearchPosition)
-			searchBox:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateSearchPosition)
-			updateSearchPosition()
 
 			local function updateSearchSelection()
 				for index, button in ipairs(searchButtons) do
@@ -64789,69 +64784,7 @@ do
 			end
 		end)
 		t5.ToggleFolder(server, true)
-		local nextStep = v3816("Next Step", Home)
-		home.nextStep = nextStep
-		if nextStep.Instance then
-			nextStep.Instance.LayoutOrder = 1
-		end
-		local nextStage = v3814("Stage: ?", nextStep)
-		local nextGear = v3814("Next gear: ?", nextStep)
-		v3817("Open Progress", nextStep, function()
-			local ap = t3.progress2
-			if ap and ap.folders and ap.folders.overview then
-				pcall(function()
-					t5.ToggleFolder(ap.folders.overview, true)
-				end)
-			end
-			pcall(function()
-				if ScrollingFrame then
-					for _, button in ipairs(ScrollingFrame:GetChildren()) do
-						if button:IsA("TextButton") and type(button.Text) == "string" and string.find(button.Text, "Progress", 1, true) then
-							firesignal(button.MouseButton1Click)
-							break
-						end
-					end
-				end
-			end)
-		end)
-		local nextAcc = 0
-		t10:Add("homeProgress", RunService.Heartbeat:Connect(function(dt)
-			local ap = t3.progress2
-			if not t12 or not t12.progress2.enabled then return end
-			if not ap or not nextStep.Open then
-				return
-			end
-			if not Home.Parent or not Home.Parent.Parent then
-				return
-			end
-			nextAcc += dt
-			if nextAcc < 1 then
-				return
-			end
-			nextAcc = 0
-			local ok = pcall(function()
-				local mod = ap.refresh(false)
-				if not mod then
-					return
-				end
-				nextStage.Text = "Stage: " .. (mod.stage and mod.stage.title or "?") .. " | Overall: "
-					.. (mod.overall and (tostring(math.floor(mod.overall * 100 + 0.5)) .. "%") or "?")
-				local pick
-				for _, node in ipairs(mod.order) do
-					if node.kind == "goal" and node.category == "gear" and node.status == "Available" then
-						pick = node
-						break
-					end
-				end
-				nextGear.Text = pick and ("Next gear: " .. tostring(pick.title) .. " (" .. tostring(pick.status) .. ")") or "Next gear: -"
-			end)
-			if not ok then
-				nextGear.Text = "Next gear: unavailable"
-			end
-		end))
-		if v98 then
-			t5.ToggleFolder(nextStep, true)
-		end
+
 	end
 
 	do
@@ -71350,7 +71283,6 @@ local p2ok, p2err = pcall(function()
 		t5.ToggleSwitch(master, on, true)
 		for _, folder in pairs(ap.folders) do folder.Instance.Visible = on end
 		for _, panel in pairs(t3.goalsPanel or {}) do panel.folder.Instance.Visible = on end
-		if t8.home.nextStep then t8.home.nextStep.Instance.Visible = on end
 		if not on then
 			flowHovered = false
 			pan.active = false

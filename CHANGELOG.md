@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Anchored feature search results below the input with a six-pixel gap.
+- Removed the Home Next Step panel and its Heartbeat update handler.
+
 - Fixed search state and helper scope across UI builder blocks. The Home tab
   constructor no longer reads a search table outside its local scope.
 
