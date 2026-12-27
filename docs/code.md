@@ -67,6 +67,7 @@ on teleport. Drag the panel to move it. Close it with ×.
 
 ### Glider travel in Atlas 1.2
 
+Auto Farm skips optional Glider launches on fields. Required route steps remain active.
 Settings > Movement > Use Glider keeps normal steering on direct runs and
 ordinary waypoints, including precomputed paths. At WalkSpeed up to 70,
 Atlas launches at 12 studs or more. It sends one more jump when vertical
@@ -74,7 +75,7 @@ speed falls to 2 studs/s or lower with at least 5 studs left. Landing resets
 the latch. Route handlers share the latch.
 The supplied Glider stats are 70 forward and 24 down in studs per second.
 
-Farming > Farm Loop > Farm Fireflies scans NPCBees at night (19:00 to 05:00).
+Farming > Farm Settings > Farm Fireflies scans NPCBees at night (19:00 to 05:00).
 It pursues resting Fireflies in unlocked fields, skips recently visited targets
 for two seconds and uses the normal loot routine between targets.
 
@@ -88,12 +89,11 @@ Server > Copy Join Link fills a text box and tries the clipboard. The link targe
 the current instance and does not grant private server access. Rejoin requests
 that same instance. A manual failure does not trigger the automatic retry.
 
-The full interface queues atlas1.2.lua from atlas-1.2/movement-nectar-combat
-for this branch. Change that URL when releasing. If the executor has no queue,
+The full interface queues atlas1.2.lua from main. If the executor has no queue,
 manual Rejoin proceeds without autoload. A failed request shows the engine
 error. Auto Rejoin retries its own failed teleport at most twice.
 
-Mob ESP checks Heartbeat with a 0.05 s minimum interval.
+Mob ESP updates every Heartbeat while enabled.
 Open Combat > Mob ESP and enable Mob Box Filled ESP. Show Mobs saves
 individual checkmarks for Stick Bug, Robo Bear and Ant families, Mondo Chick,
 Vicious Bee, Commando Chick, Coconut Crab, Zombie and Slime. New presets

@@ -82,7 +82,7 @@ executor
 
 Rejoin and auto rejoin inside 1.2:
   t18.queueAtlas() → queue_on_teleport(
-      loadstring(game:HttpGet(raw…/Atlas-/refs/heads/atlas-1.2/movement-nectar-combat/atlas1.2.lua))()  )
+      loadstring(game:HttpGet(raw…/Atlas-/refs/heads/main/atlas1.2.lua))()  )
 
 main.lua is legacy and not served. reference/* is not part of the chain.
 assets/goals-v1.png is used by atlas1.2.lua.

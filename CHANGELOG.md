@@ -5,12 +5,15 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Consolidated Atlas on main. Rejoin reads main. Moved Farm Fireflies to
+  Farm Settings and disabled optional gliding during field farming.
+  Mob ESP now updates every Heartbeat. Updated the navigation and ESP notes.
+
 - Atlas 1.2 replaces treasure routes with unclaimed token ESP. Auto Toys can
   walk to hidden stickers and click them. Fireflies follow resting targets
   across unlocked fields. Glider input is latched once per flight near the apex.
 - Restored Combat > Mob ESP from 5a33db9, including Auto and Cube,
-  claw markers, all eligible attacks and the spinner arrow. The Heartbeat
-  interval remains 0.05 seconds. Updated the Mob ESP guide.
+  claw markers, all eligible attacks and the spinner arrow. Updated the Mob ESP guide.
 - Progress is opt-in with read-only Task Flow and live task names. Route
   stays in Toys. FPS cap checks executor support and reports readback.
 - Home gets collapsible Session gains. Hive gets regular and gifted counts

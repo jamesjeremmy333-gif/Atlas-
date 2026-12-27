@@ -2109,7 +2109,9 @@ do
 					end
 					t10:Add("gliderLanding", RunService.Heartbeat:Connect(observeFlight))
 					glideStep = function(distance, rise, required)
-						if not required and (not t12.vars.glider or Humanoid.WalkSpeed > 70) or Humanoid.Health <= 0
+						if not required and (not t12.vars.glider or Humanoid.WalkSpeed > 70) then return end
+						if not required and t12.autofarm.enabled and (t1.status == "farm" or v67(HumanoidRootPart.Position)) then return end
+						if Humanoid.Health <= 0
 							or HumanoidRootPart.Position.Y >= 1000 or rise > 10 then return end
 						observeFlight()
 						if Character:FindFirstChild("Glider") then deployed = inAir return end
@@ -40141,7 +40143,7 @@ do
 				elseif t18.atlasQueued then
 					return true
 				end
-				local ok, result = pcall(queue_on_teleport_, [[loadstring(game:HttpGet("https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/refs/heads/atlas-1.2/movement-nectar-combat/atlas1.2.lua"))()]])
+				local ok, result = pcall(queue_on_teleport_, [[loadstring(game:HttpGet("https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/refs/heads/main/atlas1.2.lua"))()]])
 				t18.atlasQueued = ok and result ~= false
 				return t18.atlasQueued
 			end
@@ -49566,7 +49568,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						local delta = target.Position - HumanoidRootPart.Position
 						local flat = Vector3.new(delta.X, 0, delta.Z)
 						if flat.Magnitude <= 5 then break end
-						glideStep(flat.Magnitude, delta.Y)
 						Humanoid:Move(flat.Unit, false)
 						RunService.PreRender:Wait()
 					end
@@ -56738,7 +56739,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 
-				glideStep(math.sqrt(v3154 * v3154 + v3155 * v3155), v3137.Y - HumanoidRootPart.Position.Y)
 				Humanoid:Move(Vector3.new(v3154, 0, v3155).Unit, false)
 
 				local result = RunService.PreRender:Wait()
@@ -57337,7 +57337,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 
-				glideStep(math.sqrt(v3292 * v3292 + v3293 * v3293), v3265.Y - HumanoidRootPart.Position.Y)
 				Humanoid:Move(Vector3.new(v3292, 0, v3293).Unit, false)
 
 				local result = RunService.PreRender:Wait()
@@ -57683,7 +57682,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					return true
 				end
 
-				glideStep(math.sqrt(v3371 * v3371 + v3372 * v3372), v3358.Position.Y - HumanoidRootPart.Position.Y)
 				Humanoid:Move(Vector3.new(v3371, 0, v3372).Unit, false)
 
 				local result = RunService.PreRender:Wait()
@@ -57816,7 +57814,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					local v3404 = v3398 * v3398 + v3399 * v3399
 
 					if not (v3384.ChargeStart or v3404 < 16) then
-						glideStep(math.sqrt(v3398 * v3398 + v3399 * v3399), v3384.Position.Y - HumanoidRootPart.Position.Y)
 						Humanoid:Move(Vector3.new(v3398, 0, v3399).Unit, false)
 						result = RunService.PreRender:Wait()
 
@@ -57947,7 +57944,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						v3399 = v3384.Position.Z - HumanoidRootPart.Position.Z
 
 						if not (v3384.ChargeStart or v3398 * v3398 + v3399 * v3399 < 16) then
-							glideStep(math.sqrt(v3398 * v3398 + v3399 * v3399), v3384.Position.Y - HumanoidRootPart.Position.Y)
 							Humanoid:Move(Vector3.new(v3398, 0, v3399).Unit, false)
 							result = RunService.PreRender:Wait()
 
@@ -58120,7 +58116,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local v3435 = v3421.Position.Z - HumanoidRootPart.Position.Z
 
 				if not (v3421.ChargeStart or v3434 * v3434 + v3435 * v3435 < 16) then
-					glideStep(math.sqrt(v3434 * v3434 + v3435 * v3435), v3421.Position.Y - HumanoidRootPart.Position.Y)
 					Humanoid:Move(Vector3.new(v3434, 0, v3435).Unit, false)
 
 					local result = RunService.PreRender:Wait()
@@ -58249,7 +58244,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 
 
-					glideStep(math.sqrt(v3467 * v3467 + v3468 * v3468), v3440.Y - HumanoidRootPart.Position.Y)
 					Humanoid:Move(Vector3.new(v3467, 0, v3468).Unit, false)
 
 					local result = RunService.PreRender:Wait()
@@ -65447,9 +65441,6 @@ do
 			end
 		end
 
-		farming.fireflies = v3818("Farm Fireflies", Farming2, function(enabled)
-			if not enabled then t1:Cancel("fireflies", false, t1.task1, "cancelled") end
-		end, autofarm, "farmfireflies")
 		farming.field1 = v3820("Field 1", Farming2, t13, true, v4536, autofarm, "field1", {
 			Field = true
 		})
@@ -65494,6 +65485,9 @@ do
 	do
 		local farmSettings = v3816("Farm Settings", Farming)
 
+		farming.fireflies = v3818("Farm Fireflies", farmSettings, function(enabled)
+			if not enabled then t1:Cancel("fireflies", false, t1.task1, "cancelled") end
+		end, autofarm, "farmfireflies")
 		farming.scorching = v3818("Auto Scorching Star", farmSettings, function(p699)
 			if not (p699 or autofarm.flames) then
 				t1.tasks.flames = nil
@@ -65996,7 +65990,7 @@ do
 
 			local monsters, particles = workspace.Monsters, workspace.Particles
 			local boxes, markers, fires, drawn = {}, {}, {}, {}
-			local enabled, elapsed = false, 0
+			local enabled = false
 			local names = {vicious = "Vicious Bee", giftedvicious = "Gifted Vicious Bee",
 				rogueviciousbee = "Vicious Bee", giftedrogueviciousbee = "Gifted Vicious Bee",
 				goldencogmower = "Gold Cogmower", stickbugdefensetotem = "Stick Bug Totem"}
@@ -66334,7 +66328,7 @@ do
 				t10:Add("espFireAdded", flowers.DescendantAdded:Connect(trackFire))
 				t10:Add("espFireRemoved", flowers.DescendantRemoving:Connect(forget))
 			end
-			t10:Add("attackESP", RunService.Heartbeat:Connect(function(dt)
+			t10:Add("attackESP", RunService.Heartbeat:Connect(function()
 				if enabled ~= t12.combat.mobESP then
 					enabled = t12.combat.mobESP
 					if not enabled then
@@ -66350,12 +66344,8 @@ do
 					if flowers and flowers.Parent then
 						for _, effect in ipairs(flowers:GetDescendants()) do trackFire(effect) end
 					end
-					elapsed = 1
 				end
 				if not enabled then return end
-				elapsed += dt
-				if elapsed < 0.05 then return end
-				elapsed = 0
 				table.clear(drawn)
 				local cube = t12.combat.mobShape == "Cube"
 				local rig, bothClaws = drawCrabRig()
@@ -71279,7 +71269,7 @@ do
 		end
 	end, vars, "jumpshortcuts")
 	config.glider = v3818("Use Glider", Movement, nil, vars, "glider", {
-		Tooltip = "Keep running and open the Glider on the move at WalkSpeed 70 or below."
+		Tooltip = "Glide during travel at WalkSpeed 70 or below. Auto Farm stays grounded on fields."
 	})
 	t5.ToggleFolder(Movement, true)
 
