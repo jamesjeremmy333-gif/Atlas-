@@ -4,6 +4,7 @@ if _G.loading then return end
 if not getthreadidentity or getthreadidentity()<8 then return(cloneref and cloneref(game:GetService("StarterGui")) or game:GetService("StarterGui")):SetCore("SendNotification",{Title="Warning",Text="Your executor is not supported.",Duration=10})end
 
 _G.loading = true
+if _G.AtlasNavigationDebug == nil then _G.AtlasNavigationDebug = true end
 
 
 local function geniter(f, s, c)
@@ -60697,16 +60698,7 @@ do
 
 			table.clear(t206)
 		end
-		t6.status = function(p502, ...)
-			local value = select("#", ...)
-			local v3864 = table.create(value)
-
-			for i_ = 1, value do
-				v3864[i_] = tostring(select(i_, ...))
-			end
-
-			local text = table.concat(v3864, " ")
-
+		local function renderStatus(p502, text)
 			if u3855 then
 				if u3853 ~= text then
 					if u3854 then
@@ -60734,6 +60726,30 @@ do
 				if v3867 then
 					ScrollingFrame.CanvasPosition = Vector2.new(0, ScrollingFrame.UIListLayout.AbsoluteContentSize.Y)
 				end
+			end
+		end
+		-- A scheduler thread may lack access to the console. Retry without blocking farm.
+		local retryStatusAt, lastFallback = 0, nil
+		t6.status = function(quiet, ...)
+			local count = select("#", ...)
+			local parts = table.create(count)
+			for i = 1, count do
+				parts[i] = tostring(select(i, ...))
+			end
+			local message = table.concat(parts, " ")
+			local now = os.clock()
+			if now >= retryStatusAt then
+				local ok, reason = pcall(renderStatus, quiet, message)
+				if ok then
+					retryStatusAt, lastFallback = 0, nil
+					return
+				end
+				if retryStatusAt == 0 then warn("[Atlas] GUI status unavailable", reason) end
+				retryStatusAt = now + 5
+			end
+			if message ~= lastFallback and (_G.AtlasNavigationDebug or not quiet) then
+				print("[Atlas] " .. message)
+				lastFallback = message
 			end
 		end
 		t6.print = function(p503, p504, ...)
@@ -60788,10 +60804,10 @@ do
 	end
 
 	t6.log = function(...)
-		t6.print("Info", Color3.fromRGB(255, 255, 255), ...)
+		if not pcall(t6.print, "Info", Color3.fromRGB(255, 255, 255), ...) then print("[Atlas]", ...) end
 	end
 	t6.warn = function(...)
-		t6.print("Warn", Color3.fromRGB(255, 230, 30), ...)
+		if not pcall(t6.print, "Warn", Color3.fromRGB(255, 230, 30), ...) then warn("[Atlas]", ...) end
 	end
 	t6.error = function(...)
 		local ok = pcall(t6.print, "Error", Color3.fromRGB(255, 0, 0), ...)

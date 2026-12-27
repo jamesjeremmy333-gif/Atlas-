@@ -4,6 +4,9 @@ Record every change here. New entries go under Unreleased.
 When releasing, move entries under the version and release date.
 
 ## Unreleased
+
+- Enabled navigation debug by default. GUI console access errors now fall back
+  to Output so field selection can continue into farming.
 - Fixed walk timing, missing route actions, cancellation and stale targets.
   Corrected mob distances, toy fallback, event bee claims, sprinkler tiers,
   shop access checks, conversion coconuts and Progress UI references.

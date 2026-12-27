@@ -332,9 +332,9 @@ Confirm stalls in play before removing any edge.
 
 ### Walk-only checks
 
-Set `_G.AtlasNavigationDebug = true` to log a missing route, an unknown
+Navigation debug is on by default. It logs a missing route, an unknown
 action, stalled movement or a missed arrival radius. Set it to false to
-stop. Warnings go to Output. No file or network logging is added.
+stop navigation diagnostics. If the GUI rejects status updates, Atlas retries after five seconds and sends changed statuses to Output. No file or network logging is added.
 
 - Reset links use ordinary walking with no optional launch. Unknown labels
   stop the route. Mob and toy plans use the graph if a distance is missing.
