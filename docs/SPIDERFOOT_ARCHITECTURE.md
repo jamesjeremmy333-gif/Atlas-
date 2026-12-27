@@ -27,48 +27,14 @@ canvas: card Frames (ZIndex 3), connectors (ZIndex 2), labels/buttons (5-7)
 - A node holds: `id`, `title`, `kind` (`branch`, `track`, `goal`,
   `material`), `category`, `status`, `progress`, `done`, `total`,
   `desc`, `cost`, `deps[]`, `children[]`, `parent`, `goal`.
-- Branch and track progress rolls up from leaves unless disabled: in
-  `finish(node)` a node whose id is in `progress2.flowDisabled` gets
-  `status = "Disabled"`, `done/total = 0`, `progress = nil` and returns
-  `0, 0`, so it is excluded from branch and overall totals.
+- Branch and track totals include every leaf, even under collapsed rows.
 - `cycles` comes from a DFS over `deps` and is shown in Diagnostics.
 
-## Scheme layout (`renderFlow`)
+## Read-only list (`renderFlow`)
 
-Canvas width is `max(frame width, 1160)`, height is `max(340, content + 16)`;
-the canvas lives in the existing `ScrollingFrame`, so it scrolls in both
-axes when the folder is narrow.
-
-Cards are dark rounded Frames with a coloured `UIStroke`, a title, a second
-line and a `+`/`–` TextButton in the header:
-
-| Card | Position | Content |
-| --- | --- | --- |
-| Start | left, centre height | green border; note, `done / total`, overall % and stage |
-| Task dispatcher | next to Start | profile, stage, `active / total algorithms` |
-| Farming: setup | column A, top | group `farm`: `branch:hive`, `branch:nectars`, `branch:planters` |
-| Primary algorithms | column B, top | group `primary`: `branch:gear`, `branch:materials`, `branch:crafting` |
-| Secondary | column C, top | group `secondary`: `branch:badges`, `branch:amulets`, `branch:zones` |
-| Collection | column A, below Farming | group `collection`: `branch:gifted`, `branch:eventbees` |
-| Collect / defeat | column A, below Collection | group `hunt`: `branch:quests`, `branch:endgame` |
-
-Connectors are 2 px green `Frame`s: Start -> dispatcher, dispatcher -> bus at
-`x = 292`, bus -> Farming / Collection / Collect-defeat with `▶` arrowheads,
-and chain arrows Farming -> Primary -> Secondary at header height.
-
-Each row (`flowRow`) is a `TextButton` 62 px tall: status dot
-(`STATUS_COLORS[node.status]`), `N. title`, status line (`status • done/total`
-for branches, `status • category` otherwise), bottom line (`Progress NN%
-(done/total)` for branches, `desc` for children) and a 34x18 green/grey
-toggle on the right. Clicking a row calls `ap.select(id)` for Node Details.
-Clicking the toggle calls `ap.toggleFlow(node.id)` which flips
-`progress2.flowDisabled[node.id]`, saves the preset, rebuilds the model and
-redraws.
-
-The header `+` button expands a card (`flowExpanded[groupId]`) to show up to
-six child algorithms of its branches (filtered by `visible`), toggling each
-child id the same way; remaining children are counted in the note under the
-canvas. Card headers show `enabled / total alg.` for the current rows.
+The scheduler supplies task and subtask names above the scroll area.
+Rows use the column width. Each click selects the node, opens Node Details
+and expands or collapses children. Expansion lives only in memory.
 
 ## Other views
 
@@ -92,8 +58,7 @@ rows and list views; group cards always show their branch rows.
 
 - `t12.progress2.view` default is `Flow` (`Flow`, `Goal`, `Tree`,
   `Timeline`, `Compact`).
-- `t12.progress2.flowDisabled` default `{}`; `v63` merges it by keys (only
-  `true` entries for string ids survive).
+- `t12.progress2.enabled` defaults to false. Old branch switches are ignored.
 - Old saves with `view = "Spider"` are switched to `Flow` at load.
 
 ## Performance
@@ -115,7 +80,6 @@ rows and list views; group cards always show their branch rows.
 | `t3.progress2.refresh(true)` | Force rebuild |
 | `t3.progress2.update()` | Rebuild and redraw |
 | `t3.progress2.select(id)` | Select a node by id |
-| `t3.progress2.toggleFlow(id)` | Flip an algorithm in `flowDisabled` and redraw |
 | `t3.progress2.focusNode(id)` | Select and jump to `Goal` view |
 | `t3.progress2.open(field, key)` | Open a Goals key in the panel |
 | `t3.progress2.applyFps()` | Re-apply the saved FPS cap |

@@ -1,5 +1,11 @@
 # Legit build (safe mode) — Atlas 1.2
 
+Branch update. The removal list and checks below describe the original cut.
+Toys now has optional Hidden Stickers collection using walk navigation and
+fireclickdetector within range. Credits and the invite have been removed.
+See code.md for the current ESP, movement and UI behavior.
+
+
 Scope: `atlas1.2.lua` only. `main.lua` and `loader.lua` were not changed by
 this pass. No commit or push was made for these edits. Follow-up: `loader.lua`
 and Rejoin now serve `atlas1.2.lua` instead of `main.lua` (see CHANGELOG).

@@ -5,6 +5,20 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Atlas 1.2 replaces treasure routes with unclaimed token ESP. Auto Toys can
+  walk to hidden stickers and click them. Fireflies follow resting targets
+  across unlocked fields. Glider input is latched once per flight near the apex.
+- Restored Combat > Mob ESP from 5a33db9, including Auto and Cube,
+  claw markers, all eligible attacks and the spinner arrow. The Heartbeat
+  interval remains 0.05 seconds. Updated the Mob ESP guide.
+- Progress is opt-in with read-only Task Flow and live task names. Route
+  stays in Toys. FPS cap checks executor support and reports readback.
+- Home gets collapsible Session gains. Hive gets regular and gifted counts
+  beside the comb and Hive Automation. Removed bonus estimates, Credits and
+  the invite. Renamed Nectars, Face Settings, Farm Settings and Auto Use
+  Materials. Added nectar guides and a Five Nectars checkbox.
+- Updated the code, build history, project context and Progress guides.
+
 - Atlas 1.2 combines Glider input with running, adds night Fireflies,
   caps direct treasure jumps at 10 studs and searches for launch points.
   Tunnel Bear now uses the two supplied waypoints without a platform.

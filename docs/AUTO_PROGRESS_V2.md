@@ -19,7 +19,7 @@ Auto Progress is not a tab. It lives inside the `Progress` tab (former
 | --- | --- | --- |
 | Overview | Progress left, slot 0 | Stage, overall bar, snapshot line, next gear, one bar per branch |
 | Collection | Progress left, slot 3 | Hive, gifted, event, nectars, badges, amulets, zones, quests note |
-| Task Flow (was Spiderfoot) | Progress right, slot 0 | Scheme canvas: Start, Task dispatcher, algorithm cards with toggles; view label and truncation note |
+| Task Flow | Progress right, slot 0 | Live task and expandable read-only branches |
 | Node Details | Progress right, slot 2 | Selected node: status, kind, progress, cost, needs, Goals link |
 | Progress Settings | Progress right, slot 3 | Profile, view, status filter, history limit, search, custom items |
 | History | Progress right, slot 4 | Newest local history entries, `Clear history` button |
@@ -27,8 +27,7 @@ Auto Progress is not a tab. It lives inside the `Progress` tab (former
 
 The FPS cap moved to `Settings -> Performance` (with the Anti Lag
 toggles). `Home -> Next Step` shows the stage, overall % and next gear
-and links to Progress. `Planters & Nectar -> Nectar Status` shows the
-nectar bars from the same snapshot.
+and links to Progress. `Nectars -> Nectar Status` reads buff timers independently.
 
 Overview branch bars are clickable. A click selects the branch, switches
 the view to `Flow` and expands the Task Flow folder.
@@ -41,7 +40,7 @@ Stored in `t12.progress2` (preset file `atlas1/<preset>.json`):
 | --- | --- | --- | --- |
 | `profile` | `Blue` | `Blue`, `Mixed`, `Red`, `White`, `Custom` | Gear track order |
 | `view` | `Flow` | `Flow`, `Goal`, `Tree`, `Timeline`, `Compact` | Task Flow view; old `Spider` saves are read as `Flow` |
-| `flowDisabled` | `{}` | map `nodeId -> true` | Algorithms switched off in Task Flow; excluded from rollups |
+| `enabled` | false | boolean | Show and update Progress. Route runs separately in Toys. |
 | `showLocked` | `true` | boolean | Hide `Locked` nodes |
 | `showUnknown` | `true` | boolean | Hide `Unknown` nodes |
 | `statusFilter` | `All` | status name | Keep one status only |
@@ -62,24 +61,15 @@ Profile meaning:
 
 FPS cap:
 
-- `Off` restores the previous cap when `getfpscap` exists, else sets 60.
+- `Off` restores the previous cap when `getfpscap` exists, else requests 0. Initial Off leaves the cap alone.
 - Any other value calls `setfpscap(value)` inside `pcall`.
 - When the executor has no `setfpscap`, Diagnostics shows
   `(setfpscap unavailable)`.
 
 ## Views
 
-- `Flow` (default, replaces the old `Spider`): Task Flow scheme. A Start
-  card shows overall progress, the Task dispatcher card shows profile,
-  stage and active algorithms, and arrows lead to five group cards:
-  Farming: setup (Hive, Nectars, Planters), Primary algorithms (Gear,
-  Materials, Crafting), Secondary (Badges, Amulets, Zones), Collection
-  (Gifted, Event bees) and Collect / defeat (Quests, Endgame). Each row is
-  an algorithm with a status dot, status/progress line and a green toggle;
-  the toggle stores the id in `progress2.flowDisabled`, excludes it from
-  done/total and marks it `Disabled`. `+` expands a card to its first six
-  child algorithms (the rest are counted in the note under the canvas).
-  Clicking a row selects it for Node Details.
+- `Flow` shows the current task and subtask. Open a branch to see its
+  children. Click a row for Node Details. Viewing never changes rollups.
 - `Goal`: the selected node in the center, its dependencies (recipe
   ingredients), its children and its parent around it. For a material the
   ring also holds recipes that use it.

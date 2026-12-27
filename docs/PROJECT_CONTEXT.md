@@ -147,13 +147,12 @@ Facts by line number:
 Note: line numbers in the facts below are historical (commit `c7fdc32`);
 the security cleanup (commit `fa1b38b`) removed about 900 lines and the
 legit build removed about 1,100 more. Current facts: `atlas1.2.lua` has
-73,645 lines; `t12.schema = 3`; `u33(t8, true)` is still the last line;
-navigate by symbol name (`v131` no longer exists; navigation is `v132` walk
-and `v133` wrapper). Movement uses glideStep for direct runs and normal waypoints.
-See docs/code.md for fireflies, high map drops, Tunnel Bear, defensive
-contact, the staged nectar presets and Hive estimates. Task Flow: Progress -> `Task Flow` (was Spiderfoot) is
-drawn by `renderFlow`, `progress2.view` defaults to `Flow`, toggles live in
-`progress2.flowDisabled` (merged by `v63`). Nectar harvest timers (manual,
+Use symbols as line numbers drift. Navigation uses v132 and v133. Shared
+glideStep gates deployment until landing. See docs/code.md for fireflies,
+treasure labels, Tunnel Bear, defensive contact, nectar presets and hive counts.
+Progress is opt-in via progress2.enabled. Task Flow is read-only.
+Toys > Route stays independent. Hidden Stickers uses walking and an in-range click.
+Nectar harvest timers (manual,
 Automatic Nectar, Cycles) use 0.25-24 h sliders with 0.25 h steps; slider
 `v3821` reads `Res`/`Decimal` from `Options` at drag time and
 `t20.nectarGoals` keeps hours in 0.25 h steps. Removed earlier: `t25`, the `os.time()` kick, the
@@ -167,8 +166,7 @@ Legit build (see [LEGIT_BUILD.md](LEGIT_BUILD.md)): removed all WalkSpeed
 writes and speed toggles, Tween Speed, Movement dropdown, `v131` tween
 flight (AlignPosition/AlignOrientation), BodyGyro face mode, Crab Tween
 method, `t12.detected` with the Experimental folder (fast shower/coconut/
-combo tween, rare teleport/fast rare), rare-drop task, Hidden Stickers
-(`fireclickdetector`), `Options.Tween`/`Tween = true` requirements, the
+combo tween, rare teleport/fast rare), rare-drop task, `Options.Tween`/`Tween = true` requirements, the
 `Ask` rolldouble auto-confirm hook, Dashboard UI and gumtune log uploads;
 `v63` ignores removed preset keys; Discord webhook stays opt-in with a data
 note. Dashboard helpers remain as unreachable dead code.
@@ -219,9 +217,7 @@ Facts by line number:
 - 44376–44387: `t3.dashboard` loop every 240 s.
 - 44711–45143: dashboard uploads: `macro-stats`, `inventory`, `hive-state`,
   `sticker-index`, `graph`.
-- 53588–53912: Map Treasure point groups (69 farmed points) by unlock requirement,
-  `readProgress`, `groupOpen`, `extraOpen`, `openPoints`, `findTreasure`, `routes`,
-  `hop`, `climbTo`, `lootMap`.
+- Map Treasure ESP uses treasureIds and findTreasure for visible tokens.
 - 54708–54848: Blender comments in code.
 - 610: `u60` clears its `t9.list[n1]` entry when the call returns.
 - 660: `t12.progress2` defaults. `v63` merges `progress2.custom` by value.
@@ -231,7 +227,7 @@ Facts by line number:
 - 65491–65494: `t3.blender.catalog` also exposes `sources`.
 - 65495: `Progress` tab (was Goals); `t3.tabs.progress` holds its columns.
 - 65773–65784: `Spiderfoot graph` button in both Goals panels, `t3.goalsPanel`.
-- 65885–65935: Progress -> Session gains (Session Info tab removed).
+- 65885–65935: Home -> Session gains (Session Info tab removed).
 - 67104–67293: timer/arrow comments and Coconut Crab ESP comments.
 - 67974–68000: Planters & Nectar -> Nectar Status folder.
 - 69188–71065: Auto Progress 2.0 block inside Progress: snapshot, model,
@@ -519,7 +515,7 @@ Not applied. Ideas in priority order:
 7. Add `selene.toml`, `stylua.toml` and a CI step with `selene` and
    `stylua --check`.
 8. Add a mock harness for hand-written parts: `watchMetrics`, `copyJoinLink`,
-   `openHome`, Hive Composition formulas, Craft Chain projection, `mergeTable`.
+   `openHome`, Hive Composition counts, Craft Chain projection, `mergeTable`.
    `docs/code.md` says "Client field names are tested with mock data", but no
    mocks are in the repo.
 9. Fill `docs/libraries.md` with the executor functions the scripts need.
