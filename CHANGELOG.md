@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Updated Task Flow and its guide with curved connectors, short amulet labels,
+  branch focus and centered zoom. Reuse unchanged diagrams.
+
 - Pinned loader.lua to the Task Flow tree release.
 
 - Rebuilt Task Flow as a two-axis profile tree with ordered gear tracks,

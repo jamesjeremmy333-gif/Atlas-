@@ -69540,16 +69540,48 @@ local p2ok, p2err = pcall(function()
 	navigation.BackgroundTransparency = 1
 	navigation.Size = UDim2.new(1, -6, 0, 24)
 	navigation.Parent = spiderFolder.Box
-	for i, name in ipairs({"◀ Left", "Right ▶"}) do
+	local flow = {zoom = 50, step = 264}
+	local function zoomAxis(position, window, size, before, after)
+		local center = window / 2
+		return math.clamp((position + center) * after / before - center, 0, math.max(0, size * after / 100 - window))
+	end
+	function flow.resize(percent)
+		if not flow.scale or not flow.scale.Parent then return end
+		local before = flow.zoom
+		local after = math.clamp(percent, 25, 200)
+		local pos, window = sfScroll.CanvasPosition, sfScroll.AbsoluteWindowSize
+		flow.zoom = after
+		flow.label.Text = after .. "%"
+		flow.scale.Scale = after / 100
+		sfScroll.CanvasSize = UDim2.fromOffset(flow.width * after / 100, flow.height * after / 100)
+		sfScroll.CanvasPosition = Vector2.new(
+			zoomAxis(pos.X, window.X, flow.width, before, after),
+			zoomAxis(pos.Y, window.Y, flow.height, before, after))
+	end
+	for i, name in ipairs({"◀", "−", "50%", "+", "▶", "Focus"}) do
 		local button = t7.button:Clone()
 		button.Text = name
-		button.Size = UDim2.new(0.5, -2, 1, 0)
-		button.Position = UDim2.new(i - 1, i == 1 and 0 or 2, 0, 0)
+		button.Size = UDim2.new(1/6, -3, 1, 0)
+		button.Position = UDim2.fromScale((i - 1)/6, 0)
 		button.Parent = navigation
+		if i == 3 then flow.label = button end
+		if i == 6 then flow.focusButton = button end
 		button.Activated:Connect(function()
-			local pos = sfScroll.CanvasPosition
-			local limit = math.max(0, sfScroll.AbsoluteCanvasSize.X - sfScroll.AbsoluteWindowSize.X)
-			sfScroll.CanvasPosition = Vector2.new(math.clamp(pos.X + (i == 1 and -168 or 168), 0, limit), pos.Y)
+			if i == 1 or i == 5 then
+				local pos = sfScroll.CanvasPosition
+				local limit = math.max(0, sfScroll.AbsoluteCanvasSize.X - sfScroll.AbsoluteWindowSize.X)
+				local step = flow.scale and flow.scale.Parent and flow.step * flow.zoom / 100 or 168
+				sfScroll.CanvasPosition = Vector2.new(math.clamp(pos.X + (i == 1 and -step or step), 0, limit), pos.Y)
+			elseif i == 6 then
+				if not flow.root and not flow.target then
+					u43("Task Flow", "Select a branch first, then press Focus.")
+					return
+				end
+				if flow.root then flow.root = nil else flow.root = flow.target end
+				flow.reset, dirty = true, true
+			else
+				flow.resize(i == 3 and 100 or flow.zoom + (i == 2 and -10 or 10))
+			end
 		end)
 	end
 	sfScroll.CanvasSize = UDim2.fromOffset(760, 340)
@@ -69712,11 +69744,13 @@ local p2ok, p2err = pcall(function()
 			if branch ~= gear and not used[branch.id] then add(nil, branch.id) end
 		end
 
-		local rows, y, width = {}, 38, 0
+		local rows, y, width = {}, 56, 0
+		local short = {["Star Amulet"]="Star", ["Cog Amulet"]="RBC", ["Moon Amulet"]="Moon",
+			["Shell Amulet"]="Shell", ["Ant Amulet"]="Ant", ["Stick Bug Amulet"]="Stick Bug", ["King Beetle Amulet"]="Beetle"}
 		local function visit(node, title, depth)
-			local row = {node = node, title = title, x = 12 + depth * 168, children = {}}
+			local row = {node = node, title = title, x = 16 + depth * flow.step, children = {}}
 			table.insert(rows, row)
-			width = math.max(width, row.x + 144)
+			width = math.max(width, row.x + 224)
 			local children = node.children or {}
 			row.open = depth == 0 or expanded[node.id]
 			if row.open then
@@ -69732,12 +69766,12 @@ local p2ok, p2err = pcall(function()
 				end
 				for _, entry in ipairs(children) do
 					local child, label
-					if depth == 0 then
+					if node == root then
 						child, label = entry.node, entry.title
 					else
 						child = nodes[entry]
 						if not child or (child.kind ~= "track" and child.kind ~= "branch" and not visible(child)) then continue end
-						label = child.title
+						label = short[child.title] or child.title
 						if node.id == "group:Planters" then
 							label = child.kind == "track" and "Equipment" or "Inventory"
 						end
@@ -69748,19 +69782,41 @@ local p2ok, p2err = pcall(function()
 			local kids = row.children
 			if #kids == 0 then
 				row.y = y
-				y += 60
+				y += 92
 			else
 				row.y = math.round((kids[1].y + kids[#kids].y) / 2)
 			end
 			return row
 		end
-		visit(root, root.title, 0)
-		return rows, width, math.max(340, y - 16)
+		local start, title = root, root.title
+		if flow.root then
+			for _, entry in ipairs(root.children) do
+				if entry.node.id == flow.root then start, title = entry.node, entry.title break end
+			end
+			if start == root and nodes[flow.root] then start, title = nodes[flow.root], nodes[flow.root].title end
+			if start == root then flow.root = nil end
+		end
+		visit(start, title, 0)
+		return rows, width, y - 36
+	end
+
+	local function connectFlow(parent, child)
+		local path = instanceNew("Path2D")
+		path.Color3 = Color3.fromRGB(24, 104, 133)
+		path.Thickness, path.ZIndex = 2, 2
+		local zero = UDim2.fromOffset(0, 0)
+		local handle = (child.x - parent.x - 208) * 0.58
+		path:SetControlPoints({
+			Path2DControlPoint.new(UDim2.fromOffset(parent.x + 208, parent.y), zero, UDim2.fromOffset(handle, 0)),
+			Path2DControlPoint.new(UDim2.fromOffset(child.x, child.y), UDim2.fromOffset(-handle, 0), zero),
+		})
+		path.Visible = true
+		path.Parent = sfCanvas
 	end
 
 	local function renderFlow(mod)
-		clearCanvas()
 		if focus then
+			flow.root = nil
 			if focus == "branch:gear" then focus = "track:Hat" end
 			if focus == "branch:planters" then expanded["group:Planters"] = true end
 			expanded[focus] = true
@@ -69768,50 +69824,69 @@ local p2ok, p2err = pcall(function()
 			focus = nil
 		end
 		local rows, width, height = flowLayout(mod)
-		sfCanvas.Size = UDim2.fromOffset(width, height)
-		sfScroll.CanvasSize = sfCanvas.Size
-		local function line(x, y, w, h)
-			local part = instanceNew("Frame")
-			part.BorderSizePixel, part.ZIndex = 0, 2
-			part.BackgroundColor3 = Color3.fromRGB(45, 148, 183)
-			part.Position, part.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h)
-			part.Parent = sfCanvas
+		local signature = {}
+		for i, row in ipairs(rows) do
+			signature[i] = table.concat({row.node.id, row.title, row.x, row.y, tostring(row.open), #(row.node.children or {})}, "|")
 		end
+		local key = table.concat(signature, "\n")
+		if not flowAnchor and not flow.reset and key == flow.key and flow.scale and flow.scale.Parent then return end
+		clearCanvas()
+		flow.key = key
+		flow.focusButton.Text = flow.root and "All" or "Focus"
+		flow.width, flow.height = width, height
+		local scale = flow.zoom / 100
+		sfCanvas.Size = UDim2.fromOffset(width, height)
+		flow.scale = instanceNew("UIScale")
+		flow.scale.Scale = scale
+		flow.scale.Parent = sfCanvas
+		sfScroll.CanvasSize = UDim2.fromOffset(width * scale, height * scale)
 		for _, row in ipairs(rows) do
 			local node, kids = row.node, row.children
 			local x, y = row.x, row.y
-			if #kids > 0 then
-				line(x + 132, y - 1, 18, 2)
-				line(x + 149, kids[1].y - 1, 2, kids[#kids].y - kids[1].y + 2)
-				for _, child in ipairs(kids) do line(x + 150, child.y - 1, 18, 2) end
-			end
-			local card = placeCard(node, x, y - 23, 132, 46)
+			for _, child in ipairs(kids) do connectFlow(row, child) end
+			local parent = #kids > 1 or row == rows[1]
+			local h = parent and 110 or 70
+			local card = instanceNew("TextButton")
+			card.Size = UDim2.fromOffset(208, h)
+			card.Position = UDim2.fromOffset(x, y - h/2)
+			card.ZIndex, card.BorderSizePixel = 3, 0
+			card.BackgroundColor3 = Color3.fromRGB(20, 96, 127)
+			card.TextColor3 = Color3.new(0, 0, 0)
+			card.Font = Enum.Font.GothamBold
+			card.Text = row.title .. (parent and node.id ~= "flow" and ":" or "")
+			card.TextScaled, card.TextWrapped = true, true
+			local limit = instanceNew("UITextSizeConstraint")
+			limit.MaxTextSize, limit.Parent = parent and 36 or 28, card
+			local pad = instanceNew("UIPadding")
+			pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 7), UDim.new(0, 7)
+			pad.Parent = card
+			local corner = instanceNew("UICorner")
+			corner.CornerRadius, corner.Parent = UDim.new(0, parent and 16 or 10), card
+			card.Parent = sfCanvas
 			local branch = node.children and #node.children > 0
-			card.BackgroundColor3 = node.id == "flow" and Color3.fromRGB(11, 101, 135)
-				or branch and Color3.fromRGB(20, 78, 103) or Color3.fromRGB(30, 49, 66)
-			card.TextSize = node.id == "flow" and 16 or 12
-			local state = node.total and node.total > 0 and (tostring(node.done or 0) .. "/" .. node.total)
-				or (not branch and node.status or "")
-			card.Text = row.title .. (branch and node.id ~= "flow" and (row.open and "  −" or "  +") or "")
-				.. (state ~= "" and "\n" .. state or "")
 			card.Activated:Connect(function()
 				if node.id == "flow" then return end
-				if mod.nodes[node.id] then
+				if not node.id:match("^group:") then
 					selected = node.id
 					t5.ToggleFolder(detailsFolder, true)
 				end
 				if branch then
+					flow.target = node.id
+					if flow.root == node.id then
+						flow.root, flow.reset, dirty = nil, true, true
+						return
+					end
 					expanded[node.id] = not row.open
-					flowAnchor = {id = node.id, offset = y - sfScroll.CanvasPosition.Y}
+					flowAnchor = {id = node.id, offset = y * scale - sfScroll.CanvasPosition.Y}
 				end
 				dirty = true
 			end)
-			if (flowAnchor and flowAnchor.id == node.id) or (firstFlow and not flowAnchor and node.id == "flow") then
-				local top = y - (flowAnchor and flowAnchor.offset or 170)
+			if (flowAnchor and flowAnchor.id == node.id) or ((firstFlow or flow.reset) and not flowAnchor and row == rows[1]) then
+				local top = y * scale - (flowAnchor and flowAnchor.offset or 170)
 				sfScroll.CanvasPosition = Vector2.new(flowAnchor and sfScroll.CanvasPosition.X or 0, math.max(0, top))
 			end
 		end
-		firstFlow, flowAnchor = false, nil
+		firstFlow, flowAnchor, flow.reset = false, nil, false
 		lastItemCount, lastCenterId = #rows, selected or "flow"
 	end
 
@@ -69965,6 +70040,11 @@ local p2ok, p2err = pcall(function()
 			return
 		end
 		local view = cfg.view or "Flow"
+		local isFlow = view == "Flow" or view == "Spider"
+		if navigation.Visible ~= isFlow then
+			navigation.Visible = isFlow
+			t5.RefreshFolder(spiderFolder)
+		end
 		ap.viewLabel.Text = "View: " .. view .. " | Profile: " .. tostring(cfg.profile)
 		local width = 300
 		if sfScroll and sfScroll.AbsoluteSize then

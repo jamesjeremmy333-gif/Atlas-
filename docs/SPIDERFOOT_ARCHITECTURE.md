@@ -35,10 +35,14 @@ canvas: card Frames (ZIndex 3), connectors (ZIndex 2), labels/buttons (5-7)
 The scheduler supplies task and subtask names above the scroll area.
 The active profile connects to gear tracks and other progress branches.
 Guards and Planters group related tracks without changing model totals.
-Cards use a 168 pixel column pitch and 60 pixel leaf spacing. Parents sit
-midway between the first and last child. Lines meet the side midpoints.
-Scroll both axes or use Left and Right to move one column. Click a group
-to expand it. Model nodes also open Node Details. Expansion is local.
+Cards are 208 pixels wide with a column pitch of 264 and leaf pitch of 92.
+Each child has a separate Path2D curve between side midpoints. Horizontal
+tangents keep both ends level. Cards show names. Node Details holds status.
+Select a branch and press Focus to isolate it. All restores the full tree.
+Use the arrows to pan by a column. Minus and plus zoom from 25% to 200%.
+The percentage button returns to 100%. The initial scale is 50%.
+Zoom keeps the view center where scroll bounds allow. Layout and zoom are
+local to the session. Unchanged layouts reuse their cards and curves.
 
 ## Other views
 
