@@ -59828,9 +59828,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 
 			t8.fields = {}
-			local featureEntries = {}
-			local featureTabByContainer = {}
-			local mainHeader, setMainHeaderExpanded = nil, nil
+			t8.featureSearch = { Entries = {}, Tabs = {} }
 			v98 = ScreenGui.AbsoluteSize.X >= 850 and ScreenGui.AbsoluteSize.Y >= 500
 			color35 = Color3.fromRGB(41, 74, 122)
 			v98 = _G.desktop or v98
@@ -60870,15 +60868,15 @@ do
 				t5.RefreshFolder(c)
 			end
 		end)
-		mainHeader, setMainHeaderExpanded = v100(ImageLabel, "Atlas v1.2", function(p508)
+		t8.featureSearch.Header, t8.featureSearch.SetExpanded = v100(ImageLabel, "Atlas v1.2", function(p508)
 			Frame4.Visible = p508
 			TweenService:Create(ImageLabel, TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In), {
 				Size = p508 and UDim2.fromOffset(vector22.X, vector22.Y) or UDim2.fromOffset(vector22.X, 25)
 			}):Play()
 		end)
-		local function registerFeature(label, folder, row, isFolder)
+		t8.featureSearch.Register = function(label, folder, row, isFolder)
 			if type_(folder) ~= "table" or type_(folder.Tab) ~= "string" then return end
-			table.insert(featureEntries, {
+			table.insert(t8.featureSearch.Entries, {
 				Text = tostring(label),
 				Tab = folder.Tab,
 				FolderName = folder.FolderName,
@@ -60889,7 +60887,7 @@ do
 				IsFolder = isFolder,
 			})
 		end
-		local function setupFeatureSearch()
+		t8.featureSearch.Setup = function()
 			local searchBox = instanceNew("Frame")
 			searchBox.Name = "GlobalFeatureSearch"
 			searchBox.BackgroundColor3 = Color3.fromRGB(20, 39, 68)
@@ -60898,7 +60896,7 @@ do
 			searchBox.Position = UDim2.new(0.53, 0, 0, 3)
 			searchBox.Size = UDim2.new(0.39, 0, 0, 19)
 			searchBox.ZIndex = 5
-			searchBox.Parent = mainHeader
+			searchBox.Parent = t8.featureSearch.Header
 			local searchCorner = instanceNew("UICorner")
 			searchCorner.CornerRadius = UDim.new(0, 4)
 			searchCorner.Parent = searchBox
@@ -61023,7 +61021,7 @@ do
 			local function selectSearchEntry(entry)
 				closeSearch(true)
 				searchInput:ReleaseFocus()
-				setMainHeaderExpanded(true)
+				t8.featureSearch.SetExpanded(true)
 				if entry.SelectTab then
 					entry.SelectTab()
 				end
@@ -61067,7 +61065,7 @@ do
 					searchResults.Visible = false
 					return
 				end
-				for _, entry in ipairs(featureEntries) do
+				for _, entry in ipairs(t8.featureSearch.Entries) do
 					local label = string.lower(tostring(entry.Text or ""))
 					local route = string.lower(tostring(entry.Tab or "") .. " " .. tostring(entry.FolderName or ""))
 					local aliases = string.lower(tabAliases[entry.Tab] or "")
@@ -61206,7 +61204,7 @@ do
 			end
 
 			clone.Parent = p512.Box
-			registerFeature(p511, p512, clone)
+			t8.featureSearch.Register(p511, p512, clone)
 
 			return clone
 		end
@@ -61291,12 +61289,12 @@ do
 
 			clone.Parent = ScrollingFrame
 			local tabInfo = { Tab = p514, TabScroller = clone2, SelectTab = selectTab }
-			featureTabByContainer[Frame5] = tabInfo
+			t8.featureSearch.Tabs[Frame5] = tabInfo
 			if Frame6 then
 				tabInfo = { Tab = p514, TabScroller = clone3, SelectTab = selectTab }
-				featureTabByContainer[Frame6] = tabInfo
+				t8.featureSearch.Tabs[Frame6] = tabInfo
 			end
-			table.insert(featureEntries, {
+			table.insert(t8.featureSearch.Entries, {
 				Text = p514,
 				Tab = p514,
 				TabScroller = clone2,
@@ -61333,13 +61331,13 @@ do
 			})
 			TextButton.Text = "   " .. p518
 			clone.Parent = v98 and p520 or p519
-			local tabInfo = featureTabByContainer[v98 and p520 or p519] or featureTabByContainer[p519]
+			local tabInfo = t8.featureSearch.Tabs[v98 and p520 or p519] or t8.featureSearch.Tabs[p519]
 			t214.Tab = tabInfo and tabInfo.Tab
 			t214.TabScroller = tabInfo and tabInfo.TabScroller
 			t214.SelectTab = tabInfo and tabInfo.SelectTab
 			t214.FolderName = p518
 			t214.FolderApi = t214
-			registerFeature(p518, t214, clone, true)
+			t8.featureSearch.Register(p518, t214, clone, true)
 			TextButton.MouseButton1Click:Connect(function()
 				t5.ToggleFolder(t214, not t214.Open, true)
 			end)
@@ -61432,7 +61430,7 @@ do
 			clone.Text = p525
 			clone.Size = UDim2.fromOffset(TextService:GetTextSize(p525, 13, Enum.Font.GothamBold, Vector2.new(200, 200)).X + 20, 20)
 			clone.Parent = p526.Box
-			registerFeature(p525, p526, clone)
+			t8.featureSearch.Register(p525, p526, clone)
 			table.insert(t8.uicolor, {
 				clone,
 				clone.BackgroundColor3
@@ -61479,7 +61477,7 @@ do
 
 			TextLabel4.Text = p528
 			clone.Parent = p529.Box
-			registerFeature(p528, p529, clone)
+			t8.featureSearch.Register(p528, p529, clone)
 
 			if p533 and p533.Tooltip then
 				local ImageButton = instanceNew("ImageButton")
@@ -61597,7 +61595,7 @@ do
 
 			TextBox.PlaceholderText = p538
 			clone.Parent = p539.Box
-			registerFeature(p538, p539, clone)
+			t8.featureSearch.Register(p538, p539, clone)
 			TextBox.FocusLost:Connect(function()
 				if p543 and p543.Number then
 					local v3961 = tonumber(TextBox.Text)
@@ -61687,7 +61685,7 @@ do
 
 			TextButton.Text = "   " .. p546
 			clone.Parent = p547.Box
-			registerFeature(p546, p547, clone)
+			t8.featureSearch.Register(p546, p547, clone)
 			TextButton.MouseButton1Click:Connect(function()
 				if t217.ItemCount > 0 then
 					t5.ToggleDropdown(t217, p547, not t217.Open)
@@ -62028,7 +62026,7 @@ do
 		local clone = t7.slider:Clone()
 
 		clone.Parent = p569.Box
-		registerFeature(p568, p569, clone)
+		t8.featureSearch.Register(p568, p569, clone)
 
 		local Frame3 = clone.Frame
 		local Value4 = clone.Value
@@ -62127,7 +62125,7 @@ do
 		clone.Text = p583
 		clone.Size = UDim2.fromOffset(TextService:GetTextSize(p583, 13, Enum.Font.GothamBold, Vector2.new(200, 200)).X + 20, 20)
 		clone.Parent = p584.Box
-		registerFeature(p583, p584, clone)
+		t8.featureSearch.Register(p583, p584, clone)
 		table.insert(t8.uicolor, {
 			clone,
 			clone.BackgroundColor3
@@ -62571,7 +62569,7 @@ do
 		clone.Text = p605
 		clone.Size = UDim2.fromOffset(TextService:GetTextSize(p605, 13, Enum.Font.GothamBold, Vector2.new(200, 200)).X + 20, 20)
 		clone.Parent = p607.Box
-		registerFeature(p605, p607, clone)
+		t8.featureSearch.Register(p605, p607, clone)
 		table.insert(t8.uicolor, {
 			clone,
 			clone.BackgroundColor3
@@ -74117,7 +74115,7 @@ _G.loading = nil
 		u27 = v5074
 	end
 	u33(t8, true)
-	local searchOk, searchError = pcall(setupFeatureSearch)
+	local searchOk, searchError = pcall(t8.featureSearch.Setup)
 	if not searchOk then
 		warn("Atlas feature search failed to initialize: " .. tostring(searchError))
 	end

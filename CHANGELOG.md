@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Fixed search state and helper scope across UI builder blocks. The Home tab
+  constructor no longer reads a search table outside its local scope.
+
 - Added a global feature search bar to the Atlas header. It indexes tabs,
   folders and settings, supports arrow-key navigation, Enter, Escape and clear.
   The search UI initializes after menu construction so its setup cannot stop
