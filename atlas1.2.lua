@@ -69533,7 +69533,25 @@ local p2ok, p2err = pcall(function()
 	sfScroll.Size = UDim2.new(1, -6, 0, 340)
 	sfScroll.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
 	sfScroll.BorderSizePixel = 0
-	sfScroll.ScrollBarThickness = 4
+	sfScroll.ScrollBarThickness = 8
+	sfScroll.ScrollingDirection = Enum.ScrollingDirection.XY
+	sfScroll.Active = true
+	local navigation = instanceNew("Frame")
+	navigation.BackgroundTransparency = 1
+	navigation.Size = UDim2.new(1, -6, 0, 24)
+	navigation.Parent = spiderFolder.Box
+	for i, name in ipairs({"◀ Left", "Right ▶"}) do
+		local button = t7.button:Clone()
+		button.Text = name
+		button.Size = UDim2.new(0.5, -2, 1, 0)
+		button.Position = UDim2.new(i - 1, i == 1 and 0 or 2, 0, 0)
+		button.Parent = navigation
+		button.Activated:Connect(function()
+			local pos = sfScroll.CanvasPosition
+			local limit = math.max(0, sfScroll.AbsoluteCanvasSize.X - sfScroll.AbsoluteWindowSize.X)
+			sfScroll.CanvasPosition = Vector2.new(math.clamp(pos.X + (i == 1 and -168 or 168), 0, limit), pos.Y)
+		end)
+	end
 	sfScroll.CanvasSize = UDim2.fromOffset(760, 340)
 	sfScroll.Parent = spiderFolder.Box
 	local sfCanvas = instanceNew("Frame")
@@ -69658,41 +69676,143 @@ local p2ok, p2err = pcall(function()
 
 	local render
 	local expanded = {}
-	local function renderFlow(mod)
-		clearCanvas()
-		local y, count = 6, 0
-		local function draw(node, depth)
-			if not node or depth > 8 then return end
-			local children = node.children or {}
-			local open = expanded[node.id]
-			local x = 8 + depth * 13
-			local card = placeCard(node, x, y, W - x - 10, 44)
-			card.Size = UDim2.new(1, -x - 10, 0, 44)
-			card.TextXAlignment = Enum.TextXAlignment.Left
-			local arrow = #children > 0 and (open and "  ▾  " or "  ▸  ") or "     "
-			local state = node.total and node.total > 0 and (tostring(node.done or 0) .. " / " .. node.total) or tostring(node.status or "")
-			card.Text = arrow .. tostring(node.title or node.id) .. "    " .. state
-			card.Activated:Connect(function()
-				selected = node.id
-				expanded[node.id] = not open
-				t5.ToggleFolder(detailsFolder, true)
-				dirty = true
-			end)
-			y += 50
-			count += 1
-			if open then
-				for _, id in ipairs(children) do
-					local child = mod.nodes[id]
-					if visible(child) then draw(child, depth + 1) end
+	local flowAnchor, firstFlow = nil, true
+	local function flowLayout(mod)
+		local nodes = mod.nodes
+		local root = {id = "flow", title = cfg.profile, children = {}, status = "InProgress"}
+		local used = {}
+		local function add(title, ...)
+			local ids = {}
+			for _, id in ipairs({...}) do
+				if nodes[id] then
+					table.insert(ids, id)
+					used[id] = true
 				end
 			end
+			if #ids == 0 then return end
+			local node = nodes[ids[1]]
+			if #ids > 1 then
+				node = {id = "group:" .. title, children = ids, status = "InProgress"}
+			end
+			table.insert(root.children, {node = node, title = title or node.title})
 		end
-		if focus then expanded[focus] = true focus = nil end
-		for _, branch in ipairs(mod.branches) do draw(branch, 0) end
-		lastItemCount = count
-		lastCenterId = selected or "flow"
-		sfCanvas.Size = UDim2.new(1, -4, 0, math.max(y, 340))
-		sfScroll.CanvasSize = UDim2.fromOffset(0, math.max(y, 340))
+		add("Masks", "track:Hat")
+		add("Backpacks", "track:Container")
+		add("Guards", "track:Left Shoulder", "track:Right Shoulder")
+		add("Belts", "track:Belt")
+		add("Boots", "track:Boots")
+		add("Tools", "track:tools")
+		add("Planters", "track:planters", "branch:planters")
+		add("Amulets", "branch:amulets")
+		local gear = nodes["branch:gear"]
+		for _, id in ipairs(gear and gear.children or {}) do
+			if not used[id] then add(nil, id) end
+		end
+		for _, branch in ipairs(mod.branches) do
+			if branch ~= gear and not used[branch.id] then add(nil, branch.id) end
+		end
+
+		local rows, y, width = {}, 38, 0
+		local function visit(node, title, depth)
+			local row = {node = node, title = title, x = 12 + depth * 168, children = {}}
+			table.insert(rows, row)
+			width = math.max(width, row.x + 144)
+			local children = node.children or {}
+			row.open = depth == 0 or expanded[node.id]
+			if row.open then
+				if node.id == "branch:amulets" then
+					local order = {"Star Amulet", "Cog Amulet", "Moon Amulet", "Shell Amulet", "Ant Amulet", "Stick Bug Amulet", "King Beetle Amulet"}
+					children = table.clone(children)
+					table.sort(children, function(a, b)
+						local left = table.find(order, nodes[a].title) or 99
+						local right = table.find(order, nodes[b].title) or 99
+						if left == right then return a < b end
+						return left < right
+					end)
+				end
+				for _, entry in ipairs(children) do
+					local child, label
+					if depth == 0 then
+						child, label = entry.node, entry.title
+					else
+						child = nodes[entry]
+						if not child or (child.kind ~= "track" and child.kind ~= "branch" and not visible(child)) then continue end
+						label = child.title
+						if node.id == "group:Planters" then
+							label = child.kind == "track" and "Equipment" or "Inventory"
+						end
+					end
+					table.insert(row.children, visit(child, label, depth + 1))
+				end
+			end
+			local kids = row.children
+			if #kids == 0 then
+				row.y = y
+				y += 60
+			else
+				row.y = math.round((kids[1].y + kids[#kids].y) / 2)
+			end
+			return row
+		end
+		visit(root, root.title, 0)
+		return rows, width, math.max(340, y - 16)
+	end
+
+	local function renderFlow(mod)
+		clearCanvas()
+		if focus then
+			if focus == "branch:gear" then focus = "track:Hat" end
+			if focus == "branch:planters" then expanded["group:Planters"] = true end
+			expanded[focus] = true
+			flowAnchor = {id = focus, offset = 72}
+			focus = nil
+		end
+		local rows, width, height = flowLayout(mod)
+		sfCanvas.Size = UDim2.fromOffset(width, height)
+		sfScroll.CanvasSize = sfCanvas.Size
+		local function line(x, y, w, h)
+			local part = instanceNew("Frame")
+			part.BorderSizePixel, part.ZIndex = 0, 2
+			part.BackgroundColor3 = Color3.fromRGB(45, 148, 183)
+			part.Position, part.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h)
+			part.Parent = sfCanvas
+		end
+		for _, row in ipairs(rows) do
+			local node, kids = row.node, row.children
+			local x, y = row.x, row.y
+			if #kids > 0 then
+				line(x + 132, y - 1, 18, 2)
+				line(x + 149, kids[1].y - 1, 2, kids[#kids].y - kids[1].y + 2)
+				for _, child in ipairs(kids) do line(x + 150, child.y - 1, 18, 2) end
+			end
+			local card = placeCard(node, x, y - 23, 132, 46)
+			local branch = node.children and #node.children > 0
+			card.BackgroundColor3 = node.id == "flow" and Color3.fromRGB(11, 101, 135)
+				or branch and Color3.fromRGB(20, 78, 103) or Color3.fromRGB(30, 49, 66)
+			card.TextSize = node.id == "flow" and 16 or 12
+			local state = node.total and node.total > 0 and (tostring(node.done or 0) .. "/" .. node.total)
+				or (not branch and node.status or "")
+			card.Text = row.title .. (branch and node.id ~= "flow" and (row.open and "  −" or "  +") or "")
+				.. (state ~= "" and "\n" .. state or "")
+			card.Activated:Connect(function()
+				if node.id == "flow" then return end
+				if mod.nodes[node.id] then
+					selected = node.id
+					t5.ToggleFolder(detailsFolder, true)
+				end
+				if branch then
+					expanded[node.id] = not row.open
+					flowAnchor = {id = node.id, offset = y - sfScroll.CanvasPosition.Y}
+				end
+				dirty = true
+			end)
+			if (flowAnchor and flowAnchor.id == node.id) or (firstFlow and not flowAnchor and node.id == "flow") then
+				local top = y - (flowAnchor and flowAnchor.offset or 170)
+				sfScroll.CanvasPosition = Vector2.new(flowAnchor and sfScroll.CanvasPosition.X or 0, math.max(0, top))
+			end
+		end
+		firstFlow, flowAnchor = false, nil
+		lastItemCount, lastCenterId = #rows, selected or "flow"
 	end
 
 	local function renderGoal(mod)

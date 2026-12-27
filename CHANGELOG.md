@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Rebuilt Task Flow as a two-axis profile tree with ordered gear tracks,
+  centered connectors and column navigation. Updated the flow guide.
+
 - Updated loader.lua to pin the merged Atlas script and its SHA-256 digest.
 
 - Consolidated Atlas on main. Rejoin reads main. Moved Farm Fireflies to

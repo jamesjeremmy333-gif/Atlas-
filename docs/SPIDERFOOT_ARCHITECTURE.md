@@ -30,11 +30,15 @@ canvas: card Frames (ZIndex 3), connectors (ZIndex 2), labels/buttons (5-7)
 - Branch and track totals include every leaf, even under collapsed rows.
 - `cycles` comes from a DFS over `deps` and is shown in Diagnostics.
 
-## Read-only list (`renderFlow`)
+## Read-only tree (`renderFlow`)
 
 The scheduler supplies task and subtask names above the scroll area.
-Rows use the column width. Each click selects the node, opens Node Details
-and expands or collapses children. Expansion lives only in memory.
+The active profile connects to gear tracks and other progress branches.
+Guards and Planters group related tracks without changing model totals.
+Cards use a 168 pixel column pitch and 60 pixel leaf spacing. Parents sit
+midway between the first and last child. Lines meet the side midpoints.
+Scroll both axes or use Left and Right to move one column. Click a group
+to expand it. Model nodes also open Node Details. Expansion is local.
 
 ## Other views
 
