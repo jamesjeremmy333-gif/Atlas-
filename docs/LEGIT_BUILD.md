@@ -87,7 +87,7 @@ lines for these controls are gone.
 | Component | Before | After |
 | --- | --- | --- |
 | Navigation `v133` | Tween rename offset + `v131` or `v132` | `v132` walk only (`Humanoid:Move`, jump handling, cancel/death checks, 9 stud arrival check) |
-| Glider travel | none | `v134` on walks over 60 studs: double jump opens the in-game Glider, straight steer, the last 24 studs use the walk path; no speed or physics change |
+| Glider travel | none | glideStep combines jump input with ordinary running at WalkSpeed up to 70, including precomputed routes |
 | Map Loot | `v131` to each treasure | `v133` walk; a drop above the character is collected by jumping under it; five high drops use walk and `Humanoid.Jump` routes; unreachable or shop-blocked targets leave the attempt, back off 45 s and retry on the next scan; no remote interaction |
 | Blender | `v131` to the platform | `v133` walk; `Platform unavailable` / `Travel interrupted` notes, task returns to retry |
 | Coconut Crab | Tween branch (fake platform, `v131` hops) | only the walk branch with avoid points; status, oil, stingers unchanged |
