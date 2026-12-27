@@ -22,9 +22,9 @@ rule compliance is decided by the game and its moderation independently.
   local declaration list. `AlignPosition`, `AlignOrientation`, `BodyGyro`,
   `BodyVelocity`, `BodyPosition` are not created anywhere.
 - Movement dropdown (`Movement = Tween/Walk`). Only the standard walk path
-  remains. Movement folder keeps `Use Red Cannon` and `Use Jump Shortcuts` —
-  both are in-game mechanics (Red Cannon object, normal jumps), no physics
-  override, no speed change.
+  remains. Movement folder keeps `Use Red Cannon`, `Use Jump Shortcuts` and
+  `Use Glider` — all are in-game mechanics (Red Cannon object, normal jumps,
+  jump then jump again to open the Glider), no physics override, no speed change.
 - Tween Speed slider and the `AlignPosition.MaxVelocity` hook; the load-time
   `tweenspeed` clamp; the `tweenspeed` based Memory Match wait (fixed 2 s
   wait, same as the old default walk path).
@@ -86,7 +86,8 @@ lines for these controls are gone.
 | Component | Before | After |
 | --- | --- | --- |
 | Navigation `v133` | Tween rename offset + `v131` or `v132` | `v132` walk only (`Humanoid:Move`, jump handling, cancel/death checks, 9 stud arrival check) |
-| Map Loot | `v131` to each treasure | `v133` walk; unreachable or shop-blocked targets leave the attempt, back off 45 s and retry on the next scan; no remote interaction |
+| Glider travel | none | `v134` on walks over 60 studs: double jump opens the in-game Glider, straight steer, the last 24 studs use the walk path; no speed or physics change |
+| Map Loot | `v131` to each treasure | `v133` walk; a drop above the character is collected by jumping under it; five high drops use walk and `Humanoid.Jump` routes; unreachable or shop-blocked targets leave the attempt, back off 45 s and retry on the next scan; no remote interaction |
 | Blender | `v131` to the platform | `v133` walk; `Platform unavailable` / `Travel interrupted` notes, task returns to retry |
 | Coconut Crab | Tween branch (fake platform, `v131` hops) | only the walk branch with avoid points; status, oil, stingers unchanged |
 | Showers / Coconuts / Combo Coconuts | fast tween branch + walk-speed boost | walk loop only, no `WalkSpeed` writes; tracking, stats and notifications unchanged |

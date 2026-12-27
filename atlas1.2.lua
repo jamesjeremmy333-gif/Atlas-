@@ -670,6 +670,7 @@ do
 					vars = {
 						cannon = false,
 						jumpshortcuts = false,
+						glider = false,
 						title = false,
 						background = false,
 						scale = false,
@@ -2097,6 +2098,74 @@ do
 						end
 					end
 
+					-- Flies toward a far target with the Glider: jump, then jump in the air to
+					-- open it. The last studs stay with the walk path, so a miss only costs time.
+					-- Two failed opens switch the option off and name the missing Glider.
+					local gliderMiss = 0
+
+					v134 = function(p76, p77)
+						if Humanoid.Health == 0 or not t12.vars.glider then return end
+						local root = HumanoidRootPart.Position
+						if root.Y > 1000 or math.abs(p77.Y - root.Y) > 40 then return end
+						local dx, dz = p77.X - root.X, p77.Z - root.Z
+						if dx * dx + dz * dz < 3600 then return end
+						local started = os.clock()
+						local deadline = started + 12
+						local opened = false
+						local last, lastMove = root, started
+						repeat
+							if Humanoid.Health == 0 or p76 and p76.cancelled or not t12.vars.glider then break end
+							root = HumanoidRootPart.Position
+							dx, dz = p77.X - root.X, p77.Z - root.Z
+							if dx * dx + dz * dz < 576 then break end
+							Humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+							if Character:FindFirstChild("Glider") then
+								if not opened then
+									opened, last, lastMove = true, root, os.clock()
+								end
+								Humanoid.Jump = false
+								if (root - last).magnitude > 1.5 then
+									last, lastMove = root, os.clock()
+								elseif os.clock() - lastMove > 0.7 then
+									break
+								end
+								RunService.Heartbeat:Wait()
+							else
+								if not opened and os.clock() - started > 2 then break end
+								Humanoid.Jump = true
+								RunService.Heartbeat:Wait()
+								Humanoid.Jump = false
+								RunService.Heartbeat:Wait()
+							end
+						until os.clock() >= deadline
+						Humanoid.Jump = false
+						if not opened then
+							gliderMiss += 1
+							if gliderMiss >= 2 then
+								gliderMiss = 0
+								t12.vars.glider = false
+								if t8.config and t8.config.glider then
+									t5.ToggleSwitch(t8.config.glider, false)
+								end
+								u43("Use Glider", "The Glider did not open. Equip it or buy it at the Mountain Top Shop")
+							end
+							return
+						end
+						gliderMiss = 0
+						-- One more jump closes the Glider; then wait for the landing.
+						local now3 = os.clock()
+						while Character:FindFirstChild("Glider") and os.clock() - now3 < 1 do
+							Humanoid.Jump = true
+							RunService.Heartbeat:Wait()
+							Humanoid.Jump = false
+							RunService.Heartbeat:Wait()
+						end
+						now3 = os.clock()
+						while os.clock() - now3 < 2 and (Humanoid.Jump or Humanoid:GetState() == Enum.HumanoidStateType.Freefall or Humanoid:GetState() == Enum.HumanoidStateType.Landed) do
+							RunService.Heartbeat:Wait()
+						end
+					end
+
 					v132 = function(p80, p81, p82, p83)
 						local now2 = os.clock()
 
@@ -2116,6 +2185,13 @@ do
 
 						if Humanoid.Health == 0 or p80 and p80.cancelled then
 							return
+						end
+
+						if not p83 and t12.vars.glider then
+							v134(p80, p81)
+							if Humanoid.Health == 0 or p80 and p80.cancelled then
+								return
+							end
 						end
 
 						if not p83 then
@@ -53585,7 +53661,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 			end
-			-- Map treasure points by unlock requirement. Order matches docs/map-treasure.txt.
+			-- Map treasure points by unlock requirement. Order follows docs/map-treasure.txt;
+			-- newer points sit in the group of the nearest farmed point.
 			-- A group opens when its thresholds pass. Missing data keeps the group closed.
 			local groups = {
 				{ bees = 0, points = {
@@ -53604,6 +53681,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					Vector3.new(272.8492431640625, 97.6637954711914, 457.2261657714844),
 					Vector3.new(314.3119201660156, 61.6384162902832, 213.96385192871094),
 					Vector3.new(146.3509063720703, 37.49603271484375, 266.0859375),
+					-- Added from the 73 object Collectibles dump. Group follows the nearest
+					-- farmed point, so check a point in game before moving it.
+					Vector3.new(48.96, 52.594, 400.147),
+					Vector3.new(48.205, 13.869, 374.217),
+					Vector3.new(68.417, 63.185, 419.99),
+					Vector3.new(18.129, 13.869, 390.077),
 				} },
 				{ bees = 5, points = {
 					Vector3.new(218.61819458007812, 35.426795959472656, -29.125577926635742),
@@ -53611,6 +53694,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					Vector3.new(-219.29220581054688, 20.45829200744629, -59.90536880493164),
 					Vector3.new(110.86051177978516, 63.71779251098633, -59.57771682739258),
 					Vector3.new(-54.35238265991211, 19.424358367919922, -62.27788543701172),
+					Vector3.new(189.206, 20.775, 56.373),
+					Vector3.new(154, 22.172, -62),
 				} },
 				{ bees = 10, points = {
 					Vector3.new(338.76171875, 130.92079162597656, -233.84364318847656),
@@ -53635,6 +53720,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					Vector3.new(-122.99150085449219, 67.37088775634766, -218.43646240234375),
 					-- Moved from the 0 bee group: this point needs 15 bees.
 					Vector3.new(-293.51275634765625, 50.17993927001953, 266.9001159667969),
+					Vector3.new(-374.259, 115.58, 51.633),
 				} },
 				{ bees = 20, points = {
 					Vector3.new(48.22895050048828, 31.310012817382812, 705.0133666992188),
@@ -53649,6 +53735,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					Vector3.new(3.3575220108032227, 304.2304992675781, -266.304931640625),
 					Vector3.new(41.73595428466797, 151.05587768554688, -531.8909301757812),
 					Vector3.new(-43.275428771972656, 194.35679626464844, -263.0542907714844),
+					Vector3.new(54.619, 136.501, -298.937),
 				} },
 				{ bees = 35, points = {
 					Vector3.new(-312.02313232421875, 117.1653823852539, 477.46685791015625),
@@ -53759,6 +53846,79 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 			end
 
+			-- Drops that float above the walk path. A route walks its steps in order; a
+			-- jump step jumps toward the next step. Numbers come from in-game tests:
+			-- the ledges near Dapper Bear and the ledge above 218.618, 35.427, -29.126.
+			local climb = {
+				{ pos = Vector3.new(520.56, 130, -281.13), walk = true },
+				{ pos = Vector3.new(529.31, 147.92, -291.87), jump = true },
+				{ pos = Vector3.new(551.14, 151.66, -301.47), jump = true },
+				{ pos = Vector3.new(572.72, 162.43, -294.72), jump = true },
+				{ pos = Vector3.new(613.6, 174.92, -318.58) },
+				{ pos = Vector3.new(627.7, 178.13, -330.04), jump = true },
+			}
+			local routes = {
+				{ at = Vector3.new(218.618, 35.427, -29.126), steps = {
+					{ pos = Vector3.new(206, 18.422, -30), walk = true },
+				} },
+				{ at = Vector3.new(518.913, 177.168, -291.62), steps = climb },
+				{ at = Vector3.new(535.632, 183.035, -351.066), steps = climb },
+				{ at = Vector3.new(499.401, 177.168, -420.626), steps = climb },
+				{ at = Vector3.new(600.636, 177.167, -436.898), steps = climb },
+			}
+			local routeOf = {}
+			for _, route in ipairs(routes) do
+				for id, point in ipairs(points) do
+					if (point - route.at).Magnitude <= 3 then
+						routeOf[id] = route
+					end
+				end
+			end
+
+			-- Steers straight at a point. A jump step jumps while the point is above and
+			-- the character is grounded, so every landing starts the next jump.
+			local function hop(ctx, pos, jump, seconds, body)
+				local deadline = os.clock() + seconds
+				repeat
+					if ctx.cancelled or Humanoid.Health <= 0 or not t12.toys.maploot or not t12.toys.enabled then break end
+					if body and (body.Parent == nil or body.Transparency >= 0.7) then break end
+					local delta = pos - HumanoidRootPart.Position
+					local flat = Vector3.new(delta.X, 0, delta.Z)
+					Humanoid:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
+					local state = Humanoid:GetState()
+					if state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping then
+						Humanoid.Jump = false
+					elseif jump and delta.Y > 1 and os.clock() + 0.3 < deadline then
+						Humanoid.Jump = true
+					end
+					if flat.Magnitude <= 3 and math.abs(delta.Y) <= (jump and 4 or 6) then
+						Humanoid.Jump = false
+						return true
+					end
+					task.wait(0.08)
+				until os.clock() >= deadline
+				Humanoid.Jump = false
+				return body ~= nil and (body.Parent == nil or body.Transparency >= 0.7)
+			end
+
+			local function climbTo(ctx, body, folder)
+				local route = routeOf[findTreasure(body.Position)]
+				if not route then return end
+				-- At drop height already: the climb would walk back down to the path.
+				if math.abs(HumanoidRootPart.Position.Y - body.Position.Y) > 8 then
+					for _, step in ipairs(route.steps) do
+						if ctx.cancelled or not t12.toys.maploot or not t12.toys.enabled then return false end
+						if body.Parent ~= folder or body.Transparency >= 0.7 then return true end
+						if step.walk then
+							if not v133(ctx, step.pos, "Map Loot") then return false end
+						elseif not hop(ctx, step.pos, step.jump, 6) then
+							return false
+						end
+					end
+				end
+				return hop(ctx, body.Position, true, 12, body)
+			end
+
 			local function lootMap(ctx)
 				if os.clock() < nextScan then return end
 				nextScan = os.clock() + 3
@@ -53783,15 +53943,35 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				for attempt = 1, 2 do
 					if ctx.cancelled or not t12.toys.maploot or not t12.toys.enabled then return true end
 					if nearest.Parent ~= folder or nearest.Transparency >= 0.7 then break end
-					local arrived = v133(ctx, nearest.Position, "Map Loot")
+					local arrived
+					if routeOf[index] then
+						arrived = climbTo(ctx, nearest, folder)
+					else
+						arrived = v133(ctx, nearest.Position, "Map Loot")
+					end
 					if ctx.cancelled or Humanoid.Health <= 0 then return true end
 					if arrived then
-						local deadline = os.clock() + 2
+						local deadline = os.clock() + 3
 						repeat
 							if ctx.cancelled or not t12.toys.maploot or not t12.toys.enabled then return true end
-							Humanoid:Move(Vector3.zero)
+							local delta = nearest.Position - HumanoidRootPart.Position
+							local flat = Vector3.new(delta.X, 0, delta.Z)
+							if delta.Y > 1 and flat.Magnitude < 8 then
+								-- A drop above the character: stand under it and jump.
+								Humanoid:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
+								local state = Humanoid:GetState()
+								if state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping then
+									Humanoid.Jump = false
+								else
+									Humanoid.Jump = true
+								end
+							else
+								Humanoid:Move(Vector3.zero)
+							end
 							task.wait(0.1)
 						until nearest.Parent ~= folder or nearest.Transparency >= 0.7 or os.clock() >= deadline
+						Humanoid.Jump = false
+						Humanoid:Move(Vector3.zero)
 					end
 					if nearest.Parent ~= folder or nearest.Transparency >= 0.7 then break end
 					local id = t18.treasureIds[nearest.Position]
@@ -71446,6 +71626,9 @@ do
 			end
 		end
 	end, vars, "jumpshortcuts")
+	config.glider = v3818("Use Glider", Movement, nil, vars, "glider", {
+		Tooltip = "Jump, then jump again in the air to glide on long walks. Needs the Glider equipped."
+	})
 	t5.ToggleFolder(Movement, true)
 
 	local Settings = v3816("Presets", Config, v4886)
@@ -72991,6 +73174,7 @@ _G.loading = nil
 
 		t5.ToggleSwitch(config.cannon, vars.cannon)
 		t5.ToggleSwitch(config.jumpshortcuts, vars.jumpshortcuts)
+		t5.ToggleSwitch(config.glider, vars.glider)
 		t5.RemoveAllDropdownItems(config.config)
 
 		for _, v in ipairs(listfiles("atlas1")) do

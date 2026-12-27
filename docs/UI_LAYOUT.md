@@ -97,7 +97,7 @@ Atlas
    (Dashboard removed in the legit build; see docs/LEGIT_BUILD.md)
 11. Settings (was Config; Debug tab removed)
    left:
-     Movement (Use Red Cannon, Use Jump Shortcuts only)
+     Movement (Use Red Cannon, Use Jump Shortcuts, Use Glider only)
      Interface (was User Interface)
      Advanced (was Debug folder)
      (Experimental removed in the legit build)

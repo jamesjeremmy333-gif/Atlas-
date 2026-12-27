@@ -5,6 +5,75 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Settings > Movement > Use Glider (`t12.vars.glider`): on walks to targets more
+  than 60 studs away on the main map, `v132` first calls `v134`. It jumps, jumps
+  again in the air to open the in-game Glider and steers straight at the target,
+  reopening after each landing. It stops 24 studs before the target, after 12 s
+  or after 0.7 s without movement; one more jump closes the Glider and the walk
+  path finishes the trip. Precomputed paths skip it. Two failed opens switch the
+  option off with a hint. No speed or physics change.
+- `docs/code.md`, `docs/LEGIT_BUILD.md`, `docs/UI_LAYOUT.md`,
+  `docs/PROJECT_CONTEXT.md`: Glider travel, Movement folder, line facts.
+- Map Treasure: 8 farmed points from the 73 object Collectibles dump join the
+  group of the nearest farmed point (0 bees four, 5 bees two, 15 bees one,
+  30 bees one); the three parts at z near -10000 stay out as hidden placement
+  parts; 32.65, 13.40, 405.86 stays not farmed. A drop above the character is
+  collected by standing under it and jumping for up to three seconds. The four
+  177 height points and 218.618, 35.427, -29.126 use routes: `v133` walk steps,
+  straight steer and `Humanoid.Jump` steps up the ledges near Dapper Bear, then
+  a walk to the drop (6 s per step, 12 s for the last walk).
+- `docs/code.md`, `docs/LEGIT_BUILD.md`, `docs/PROJECT_CONTEXT.md`: Map Treasure
+  counts, jump behaviour, routes and the moved line range.
+- `tools/kick_probe.lua`: diagnostic probe for the "This account has been
+  banned for exploiting." kick (Error Code 267). Records outgoing remote calls
+  (`FireServer` / `InvokeServer` with arguments), character position and speed
+  samples, developer console lines and the server kick line into
+  `atlas1/probe-<userId>-<unix>.jsonl`; flushes every second and on a kick
+  line. Stop with `getgenv().kickProbe.stop()`. Not loaded by `loader.lua` or
+  `atlas1.2.lua`; run by hand before the script.
+- `tools/kick_bypass_attempt.lua`: client-side attempts against the server-side
+  "banned for exploiting" kick. Drops client-side `Kick` calls, optionally
+  blocks outgoing remotes for `BLOCK_SECONDS` after join, wipes the developer
+  console on the `Server Kick Message` line (`LogService:ClearOutput` under
+  thread identity 5), and can hop servers (`HOP`) to test whether the ban list
+  is checked per join or cached per server start. Log:
+  `atlas1/bypass-<userId>.jsonl`. Not loaded by `loader.lua` or `atlas1.2.lua`.
+- `tools/kick_probe.lua`, `tools/kick_bypass_attempt.lua`: file writes handle
+  executors whose `appendfile` refuses a missing file ("file does not exist").
+  The first flush creates the log with `writefile`; later flushes append; a
+  failed append rewrites the log from memory. `isfile`/`is_file` checked with
+  `pcall`.
+- `tools/kick_probe.lua`: logs `hook` when the namecall hook is installed,
+  `spawn` on `CharacterAdded`, and `char=yes|no` in the start line, so a
+  loading-screen session is told apart from a kick.
+- `tools/kick_bypass_attempt.lua`: `CONFIG.BLOCK_ONLY` limits the handshake
+  block to named remotes (`["ReplicatedStorage.Events.RuneEvent"] = true`);
+  an empty table keeps blocking everything. Start line gains `only=<n>`.
+- `tools/kick_bypass_attempt.lua`: logs `spawn` on `CharacterAdded`, so a
+  block that works (character spawned, no kick) shows in the log.
+- `tools/kick_bypass_attempt.lua`: hop fires 0.3 s after start (`HOP_DELAY`),
+  public server list cached in `atlas1/bypass-jobs.txt` and warmed at start;
+  console clear repeated 0.3 s after the kick line (`wipe2`).
+- `docs/BAN_DIAGNOSTICS.md`: results of experiments 1 and 2 on the banned
+  account (kick at 1.654 s with `blocked=0`, no `kick_client`); experiment 3
+  (hop) open.
+- `tools/kick_bypass_attempt.lua`: `hopAfterKick` — 0.5 s after a kick message
+  the script requests a teleport to another server (same `HOP` limit), so `HOP`
+  runs as a loop without a manual rejoin.
+- `docs/BAN_DIAGNOSTICS.md`: job `9f089bbb` blocked `RuneEvent` and still
+  kicked at 1.950 s; job `d6026187` did not kick within 4.478 s; console clear
+  is a no-op; script time is injection time (job `365b450c`: kick lines at
+  0.029 s and 0.364 s), client lives 38-200 s after a kick.
+- `tools/kick_bypass_attempt.lua`: `CONFIG.PLACE_ID = 1537690962` — hop target
+  and server-list place, so `atlas1/bypass-jobs.txt` can be warmed from any
+  experience before the account joins BSS.
+- `docs/mechanics/beequips.md`: "Server-side paths to check" — container moves
+  (`Case`/`Storage`/`Inbox`), bee replacement (`ConstructHiveCellFromEgg`),
+  Inbox source, data-save race, `setBeequipFile`; from a developer hint that
+  beequips are server-sided and a lost item can be "recovered".
+- `docs/BAN_DIAGNOSTICS.md`: Error 267 workflow — vanilla RemoteSpy baseline,
+  Atlas diff, Dex++ trap and client-script pass, bypass tests on the banned
+  account. Linked from `docs/index.md`.
 - Task Flow scheme replaces the Spiderfoot graph in Progress -> Task Flow
   (was `Spiderfoot`, `renderSpider` removed, `renderFlow` added in
   `atlas1.2.lua`). Card layout like the reference scheme: Start card ->

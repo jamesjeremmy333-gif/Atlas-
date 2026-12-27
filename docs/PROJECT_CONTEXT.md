@@ -145,9 +145,11 @@ Facts by line number:
 Note: line numbers in the facts below are historical (commit `c7fdc32`);
 the security cleanup (commit `fa1b38b`) removed about 900 lines and the
 legit build removed about 1,100 more. Current facts: `atlas1.2.lua` has
-73,049 lines; `t12.schema = 3`; `u33(t8, true)` is still the last line;
+73,234 lines; `t12.schema = 3`; `u33(t8, true)` is still the last line;
 navigate by symbol name (`v131` no longer exists; navigation is `v132` walk
-and `v133` wrapper). Task Flow: Progress -> `Task Flow` (was Spiderfoot) is
+and `v133` wrapper). Glider travel: `v134` (2101-2167) flies to far targets
+when `t12.vars.glider` is on; `v132` calls it at 2190 before the path; the
+toggle is at 71629. Task Flow: Progress -> `Task Flow` (was Spiderfoot) is
 drawn by `renderFlow`, `progress2.view` defaults to `Flow`, toggles live in
 `progress2.flowDisabled` (merged by `v63`). Nectar harvest timers (manual,
 Automatic Nectar, Cycles) use 0.25-24 h sliders with 0.25 h steps; slider
@@ -215,8 +217,9 @@ Facts by line number:
 - 44376–44387: `t3.dashboard` loop every 240 s.
 - 44711–45143: dashboard uploads: `macro-stats`, `inventory`, `hive-state`,
   `sticker-index`, `graph`.
-- 54432–54652: Map Treasure point groups (61 points) by unlock requirement, `readProgress`,
-  `groupOpen`, `extraOpen`, `openPoints`, `findTreasure`, `lootMap`.
+- 53588–53912: Map Treasure point groups (69 farmed points) by unlock requirement,
+  `readProgress`, `groupOpen`, `extraOpen`, `openPoints`, `findTreasure`, `routes`,
+  `hop`, `climbTo`, `lootMap`.
 - 54708–54848: Blender comments in code.
 - 610: `u60` clears its `t9.list[n1]` entry when the call returns.
 - 660: `t12.progress2` defaults. `v63` merges `progress2.custom` by value.

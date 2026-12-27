@@ -38,3 +38,33 @@ Confidence: Confirmed (client).
 - Wiki facts captured: Reindeer Antlers +3% bond from treats; Honey Per Pollen
   from beequips up to +76%. Confidence: Wiki, /wiki/bond/ and
   /wiki/honey-per-pollen/.
+
+## Server-side paths to check
+
+Lead: a script developer said beequips are "completely server-sided" and that
+he can "recover" a lost beequip on request. Hint, not verified. It points at
+server logic that moves beequips between containers, not at client remotes
+with forged data. Check in this order:
+
+1. Container moves. The client sees `stats.Beequips.Case`, `.Storage`,
+   `.Inbox` (line 30). Capture vanilla `Events.BeequipEvent` verbs with
+   RemoteSpy: equip, unequip, storage move, discard. Look for a handler that
+   hands the item to the destination before removing it from the source
+   (full container, invalid slot, wrong bee).
+2. Bee replacement. `Events.ConstructHiveCellFromEgg(x, y, egg, 1, false)`
+   replaces the bee in a cell (`docs/SECURITY_AUDIT.md:60`). If the beequips
+   on that bee go back to the case while the bee data survives, the item
+   exists twice.
+3. Inbox source. Find what puts an item into `.Inbox`: trade, reward, roll.
+   It is the only incoming slot; a retried or doubled grant lands there.
+4. Data-save race. Trade an item to another account and drop the connection
+   before the next save. If the source account keeps the item after rejoin,
+   the transfer out was never persisted.
+5. `setBeequipFile` (`docs/PROJECT_CONTEXT.md:379`). The game guards this
+   client function with `isfunctionhooked`. Decompile the beequip module in
+   Dex++: what file it builds, which remote carries it to the server, and
+   what the server validates on it.
+
+Record the delivery: when a "recovered" item is sent to an account, have
+RemoteSpy and `tools/kick_probe.lua` running before it arrives. The recorded
+flow names the channel that writes the item and who initiates it.

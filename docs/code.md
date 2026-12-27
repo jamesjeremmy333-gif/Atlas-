@@ -65,6 +65,19 @@ Other places open a compact Home panel with uptime, FPS, ping, a server
 link and Rejoin. The panel does not run Bee Swarm tasks or queue a script
 on teleport. Drag the panel to move it. Close it with ×.
 
+### Glider travel in Atlas 1.2
+
+Settings > Movement > Use Glider uses the in-game Glider on long walks. The toggle
+saves as `t12.vars.glider`. `v132` calls `v134` before it builds the walk path. `v134`
+works on the main map only (root Y under 1000) and starts when the target is more
+than 60 studs away and at most 40 studs above or below. It jumps, jumps again in the
+air to open the Glider, and steers straight at the target. After every landing it
+opens the Glider again. It stops at 24 studs from the target, after 12 s or after
+0.7 s without movement. One more jump then closes the Glider and the walk path
+finishes the trip from the landing spot. A precomputed path skips `v134`. Two failed
+opens turn the toggle off and show "Equip it or buy it at the Mountain Top Shop".
+Only jump input and the in-game Glider are used; no speed or physics change.
+
 ### Home in Atlas 1.2
 
 Home shows rendered frames per second and GetNetworkPing in milliseconds once per second.
@@ -154,12 +167,19 @@ thresholds for new placements and do not guarantee a constant buff.
 ### Toys in Atlas 1.2
 
 Toys > Map Treasure > Map treasure loot enables Auto Toys. It checks visible sparkling drops in
-Workspace.Collectibles within three studs of the 61 farmed positions.
-Points come from docs/map-treasure.txt and keep their requirement groups.
-The point at 32.65, 13.40, 405.86 is not farmed. The point at -293.51, 50.18, 266.90 needs 15 bees.
+Workspace.Collectibles within three studs of the 69 farmed positions.
+The 61 older points come from docs/map-treasure.txt and keep their requirement groups.
+The 73 object Collectibles folder dump adds 8 farmed points: 0 bees four
+(48.96, 52.594, 400.147; 48.205, 13.869, 374.217; 68.417, 63.185, 419.99;
+18.129, 13.869, 390.077), 5 bees two (189.206, 20.775, 56.373; 154, 22.172, -62),
+15 bees one (-374.259, 115.58, 51.633) and 30 bees one (54.619, 136.501, -298.937).
+Each newer point uses the group of the nearest farmed point, so check it in game
+before moving it. Three parts at z near -10000 are hidden placement parts and stay
+out of the list. The point at 32.65, 13.40, 405.86 is still not farmed.
+The point at -293.51, 50.18, 266.90 needs 15 bees.
 A group opens only when its thresholds pass. Bee counts use a minimum, not equality.
 Missing or unknown progress keeps the group closed.
-Groups: 0 bees (15 points), 5 (5), 10 (10), 15 (9), 20 (1), 25 (2), 30 (5), 35 (3),
+Groups: 0 bees (19 points), 5 (7), 10 (10), 15 (10), 20 (1), 25 (2), 30 (6), 35 (3),
 35 bees and a dead Coconut Crab (6), 1 Ace badge (1), 15 badges (1),
 Goo Hotshot with Gummy Bear's Lair access (3).
 Bee count comes from StatTools.CountBees. Badge data comes from ClientStatCache Badges.
@@ -172,7 +192,13 @@ When a spawn supplies TreasureID, it checks the player's Treasures list too.
 Collected points stay skipped for the session. Other failed points retry after 45 seconds.
 Progress is read again on each three-second scan.
 The point numbers only index the route. Each point gets up to two attempts.
-After arrival the player stops for up to two seconds or until the drop disappears.
+After arrival the player stands for up to three seconds. A drop above the character
+makes it stand under the drop and jump until the drop is collected.
+Five high drops use a route: 518.913, 177.168, -291.62; 535.632, 183.035, -351.066;
+499.401, 177.168, -420.626; 600.636, 177.167, -436.898 and 218.618, 35.427, -29.126.
+Walk steps use v133. Jump steps steer straight and jump toward the next ledge, then
+the character walks to the drop. A step has six seconds and the last walk twelve.
+A missed step ends the attempt and the 45 second retry takes over.
 The local place snapshot is stored in local-data/3719762683.rbxl outside Git.
 
 In Toys > Blender, choose Single for one batch or Craft Chain for a recipe
