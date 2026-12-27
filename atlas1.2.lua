@@ -679,6 +679,10 @@ do
 					},
 					autofarm = {
 						farmfireflies = false,
+						anomalysunflower = false,
+						anomalybamboo = false,
+						anomalyrose = false,
+						autorunes = false,
 						field1 = "Dandelion Field",
 						field2 = "None",
 						field3 = "None",
@@ -49760,6 +49764,131 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 		end
 
+		-- Client contracts verified in the supplied Place_1537690962.rbxlx snapshot.
+		do
+			local runeApi, localRunes
+			local nextRuneScan, nextPress, nextCollect = 0, 0, 0
+			local runeTarget
+			local climbed = setmetatable({}, { __mode = "k" })
+			local fields = { "Sunflower Field", "Bamboo Field", "Rose Field" }
+			local function livePart(part)
+				return part and part:IsA("BasePart") and part.Parent
+					and part.Position.Magnitude < 100000
+			end
+			local function nearestField(position)
+				local best, distance
+				for _, field in ipairs(fields) do
+					local zone = workspace.FlowerZones:FindFirstChild(field)
+					if zone and t13[field] then
+						local d = (zone.Position - position).Magnitude
+						if not distance or d < distance then best, distance = field, d end
+					end
+				end
+				return best
+			end
+			local function move(ctx, field, point, collect, jump)
+				if ctx.cancelled or not t12 or Humanoid.Health <= 0 then return end
+				v123(field)
+				if v67(HumanoidRootPart.Position) ~= field then
+					v132(ctx, Position, field)
+				end
+				if ctx.cancelled or Humanoid.Health <= 0 then return true end
+				t6.status(nil, "Anomalies / Runes", field)
+				Humanoid:MoveTo(point)
+				if jump then Humanoid.Jump = true end
+				if collect and os.clock() >= nextCollect then
+					nextCollect = os.clock() + 0.2
+					u60(t11.LocalCollect)
+				end
+				task.wait(0.1)
+				Humanoid:Move(Vector3.zero, false)
+				return true
+			end
+			t1:Add("anomalies", function(ctx)
+				if ctx.cancelled or not t12 or Humanoid.Health <= 0 then return end
+				local cfg = t12.autofarm
+				local happenings = workspace:FindFirstChild("Happenings")
+				if happenings and cfg.anomalysunflower and t13["Sunflower Field"] then
+					local event = happenings:FindFirstChild("SunflowerBeamsAnomaly")
+					local index = event and event:GetAttribute("Good")
+					local beam = type(index) == "number" and event:FindFirstChild("Beam" .. index)
+					local centre = beam and beam:FindFirstChild("Centre")
+					if livePart(centre) then
+						return move(ctx, "Sunflower Field", centre.Position, true)
+					end
+				end
+				if happenings and cfg.anomalyrose and t13["Rose Field"] then
+					local event = happenings:FindFirstChild("BrambleAnomaly")
+					local target, score
+					for _, bramble in ipairs(event and event:GetChildren() or {}) do
+						local top = bramble:FindFirstChild("Top")
+						if bramble:GetAttribute("State") == "Up" and livePart(top) then
+							local d = (top.Position - HumanoidRootPart.Position).Magnitude
+							if bramble:GetAttribute("Tenacious") == true then d = d - 1000 end
+							if not score or d < score then target, score = top, d end
+						end
+					end
+					if target then return move(ctx, "Rose Field", target.Position, true) end
+				end
+				if happenings and cfg.anomalybamboo and t13["Bamboo Field"] then
+					local event = happenings:FindFirstChild("BambooMinigame")
+					local target, score, growing
+					for _, shoot in ipairs(event and event:GetChildren() or {}) do
+						local platform = shoot:FindFirstChild("Platform")
+						if not livePart(platform) or shoot:GetAttribute("Locked") == true then continue end
+						local solid = shoot:GetAttribute("Solid") == true
+						local point = platform.Position + Vector3.new(0, 3, 0)
+						if solid and (HumanoidRootPart.Position - point).Magnitude < 5 then climbed[shoot] = os.clock() end
+						if solid and climbed[shoot] and os.clock() - climbed[shoot] < 8 then continue end
+						local d = (point - HumanoidRootPart.Position).Magnitude
+						if not solid then d = d - 10000 end
+						if not score or d < score then target, score, growing = platform, d, not solid end
+					end
+					if target then
+						local point = target.Position + Vector3.new(0, 3, 0)
+						return move(ctx, "Bamboo Field", point, growing, not growing)
+					end
+				end
+				if not cfg.autorunes then runeTarget = nil return end
+				if not runeApi then
+					local module = ReplicatedStorage:FindFirstChild("Runes")
+					local client = ReplicatedStorage:FindFirstChild("LocalRunes")
+					if not module or not client then return end
+					local ok, api, localApi = pcall(function() return require(module), require(client) end)
+					if not ok then return end
+					runeApi, localRunes = api, localApi
+				end
+				if not runeApi.Enabled then return end
+				if os.clock() >= nextRuneScan then
+					nextRuneScan = os.clock() + 2
+					runeTarget = nil
+					local folder = runeApi.GetFolder()
+					local distance
+					for _, model in ipairs(folder and folder:GetChildren() or {}) do
+						if not model:IsA("Model") or not localRunes.FindCombo(LocalPlayer, model) then continue end
+						local _, _, disabled = localRunes.GetButtonText(LocalPlayer, model)
+						if disabled then continue end
+						local point = runeApi.GetHolePosition(model)
+						local d = (point - HumanoidRootPart.Position).Magnitude
+						if not distance or d < distance then runeTarget, distance = model, d end
+					end
+				end
+				if not runeTarget or not runeTarget.Parent then return end
+				local point = runeApi.GetHolePosition(runeTarget)
+				local field = nearestField(point)
+				if not field then return end
+				if runeApi.IsInReach(point, HumanoidRootPart.Position) then
+					if os.clock() >= nextPress and localRunes.FindRune(LocalPlayer) == runeTarget then
+						nextPress = os.clock() + 5
+						localRunes.Press(LocalPlayer, runeTarget)
+					end
+					task.wait(0.1)
+					return true
+				end
+				return move(ctx, field, point, false)
+			end)
+		end
+
 		do
 			local seen = setmetatable({}, {__mode = "k"})
 			local nextScan, lootUntil, lastField = 0, 0, nil
@@ -66010,6 +66139,16 @@ do
 	do
 		local farmSettings = v3816("Farm Settings", Farming)
 
+		local function cancelAnomaly()
+			t1:Cancel("anomalies", false, t1.task1, "cancelled")
+			if Humanoid and t1.task1 and t1.task1.name == "anomalies" then
+				Humanoid:Move(Vector3.zero, false)
+			end
+		end
+		farming.anomalysunflower = v3818("Auto Sunflower Beams", farmSettings, cancelAnomaly, autofarm, "anomalysunflower")
+		farming.anomalybamboo = v3818("Auto Bamboo Shoots", farmSettings, cancelAnomaly, autofarm, "anomalybamboo")
+		farming.anomalyrose = v3818("Auto Rose Brambles", farmSettings, cancelAnomaly, autofarm, "anomalyrose")
+		farming.autorunes = v3818("Auto Activate Matching Runes", farmSettings, cancelAnomaly, autofarm, "autorunes")
 		farming.fireflies = v3818("Farm Fireflies", farmSettings, function(enabled)
 			if not enabled then t1:Cancel("fireflies", false, t1.task1, "cancelled") end
 		end, autofarm, "farmfireflies")
@@ -73558,6 +73697,11 @@ _G.loading = nil
 		t5.ToggleSwitch(farming.guiding, autofarm.guiding)
 		t5.SetDropdown(farming.guidingfieldsbl, autofarm.guidingfieldsbl)
 		t5.ToggleSwitch(farming.fireflies, autofarm.farmfireflies)
+		t5.ToggleSwitch(farming.anomalysunflower, autofarm.anomalysunflower)
+		t5.ToggleSwitch(farming.anomalybamboo, autofarm.anomalybamboo)
+		t5.ToggleSwitch(farming.anomalyrose, autofarm.anomalyrose)
+		t5.ToggleSwitch(farming.autorunes, autofarm.autorunes)
+
 		t5.ToggleSwitch(farming.sprouts, sprouts.enabled)
 		t5.SetDropdown(farming.fieldsbl2, sprouts.fieldsbl2)
 		t5.SetDropdown(farming.raritybl, sprouts.raritybl)

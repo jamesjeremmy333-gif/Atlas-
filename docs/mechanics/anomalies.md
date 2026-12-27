@@ -190,3 +190,25 @@ about release counts and trading UI have not been independently verified.
 - Omitted rank rows (e.g., Sunflower 6–9, Rose 3–4/6–9, Bamboo 8/14) are not
   yet documented on the wiki.
 - Future anomalies on other fields are planned mid-Beesmas per Onett.
+
+## Atlas automation
+
+Farming > Farm Settings has separate switches for Auto Sunflower Beams, Auto
+Bamboo Shoots, Auto Rose Brambles and Auto Activate Matching Runes. They default
+to off and use the existing task scheduler and field travel. Event tasks collect
+pollen with the existing LocalCollect entry point. Rose prioritizes Tenacious
+brambles. Bamboo grows unlocked shoots, then attempts jumps to solid platforms.
+Rune activation uses an already matching hive combo and the client's cooldown,
+Robo Bear and reach checks. Rune Shards and hive rearrangement are not automated.
+
+Client contracts were inspected in the supplied `Place_1537690962.rbxlx`
+snapshot, without a published game build number. The sources are
+`Runes.GetFolder`, `LocalRunes.FindCombo`, `GetButtonText`, `FindRune`, `Press`,
+`SunflowerBeamsAnomalyListener`, `BrambleAnomalyListener` and
+`BambooMinigameListener`. The observed Happenings folders are
+`SunflowerBeamsAnomaly`, `BrambleAnomaly` and `BambooMinigame`. This snapshot
+inspection does not establish compatibility with a newer live game build.
+
+Sunflower movement follows the replicated good beam Centre. It does not predict
+red beam paths or projectiles. Bamboo jumping and reward pickup need verification
+in Roblox, as does navigation to wall runes. No in-game validation has been run.

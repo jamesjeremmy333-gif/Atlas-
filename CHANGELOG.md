@@ -5,6 +5,10 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Added opt-in Sunflower, Bamboo and Rose anomaly farm tasks and matching-rune
+  activation under Farming > Farm Settings, based on the supplied place snapshot.
+  Documented client contracts and pending in-game movement checks.
+
 - Merged non-duplicate anomaly and rune notes from the supplied wiki/guide
   excerpts into `docs/mechanics/anomalies.md`. Added reward timing,
   Slot-Swapper sources, leaderboard context and explicit source conflicts.
