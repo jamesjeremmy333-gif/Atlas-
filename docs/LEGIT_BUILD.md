@@ -1,7 +1,8 @@
 # Legit build (safe mode) — Atlas 1.2
 
 Scope: `atlas1.2.lua` only. `main.lua` and `loader.lua` were not changed by
-this pass. No commit or push was made for these edits.
+this pass. No commit or push was made for these edits. Follow-up: `loader.lua`
+and Rejoin now serve `atlas1.2.lua` instead of `main.lua` (see CHANGELOG).
 
 Goal: remove artificial movement, physics overrides, cheat/experimental
 toggles and third-party dashboard wiring, while keeping the informational and
@@ -112,8 +113,8 @@ viewer/composition, Bee Collection, Gear, Planters, Nectar, Amulets,
 Progress history, Auto Progress 2.0, Spiderfoot, local presets and
 diagnostics, Discord webhook alerts (opt-in), Hive Automation toggles with
 hive purchase defaults off, Auto Discard Stickers / Auto Delete Beequips
-double-click confirmation, `queueAtlas` pinned to `fa1b38b`, `loader.lua`
-pin and hash.
+double-click confirmation, `queueAtlas` (loads `atlas1.2.lua` from main) and
+the `loader.lua` pin and hash (now on `atlas1.2.lua`).
 
 ## Deprecated settings in old presets
 

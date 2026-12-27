@@ -40175,7 +40175,7 @@ do
 				elseif t18.atlasQueued then
 					return true
 				end
-				local ok, result = pcall(queue_on_teleport_, [[loadstring(game:HttpGet("https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/fa1b38b524529cf06306bf2944b3688f331e2b7d/atlas1.2.lua"))()]])
+				local ok, result = pcall(queue_on_teleport_, [[loadstring(game:HttpGet("https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/main/atlas1.2.lua"))()]])
 				t18.atlasQueued = ok and result ~= false
 				return t18.atlasQueued
 			end

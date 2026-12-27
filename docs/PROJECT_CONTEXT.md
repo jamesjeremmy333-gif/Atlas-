@@ -26,10 +26,11 @@ Ideas and next steps are in [Recommendations](#recommendations).
 
 ```
 Atlas-/                     repository root (git, branch main)
-├── loader.lua              Pinned loader. Fetches main.lua at commit fa1b38b,
-│                           checks sha256 when crypt exists.
-├── main.lua                64,338 lines, about 2.3 MB. Production script.
-├── atlas1.2.lua            73,049 lines, about 1.8 MB. Atlas 1.2 development script.
+├── loader.lua              Pinned loader. Fetches atlas1.2.lua (legit build) at a
+│                           pinned commit, checks sha256 when crypt exists.
+├── main.lua                64,338 lines, about 2.3 MB. Legacy script; no entry
+│                           point serves it (still has tween flight).
+├── atlas1.2.lua            73,234 lines, about 1.8 MB. Atlas 1.2 legit script.
 ├── reference/
 │   ├── Atlas1.0.lua        2.5 MB. Read-only archive of Atlas 1.0.
 │   ├── Atlas1.2.lua        1.7 MB. Read-only archive of Atlas 1.2.
@@ -63,8 +64,8 @@ Atlas-/                     repository root (git, branch main)
 
 ## Where the working code lives
 
-- `atlas1.2.lua` — work on Atlas 1.2 here (`AGENTS.md`).
-- `main.lua` — the file `loader.lua` serves. Change it only for a requested fix.
+- `atlas1.2.lua` — the legit script; `loader.lua` and Rejoin serve it. Work here (`AGENTS.md`).
+- `main.lua` — legacy script; no entry point serves it. Change it only for a requested fix.
 - `loader.lua` — keep loader changes separate (`AGENTS.md`).
 - `reference/*` — comparison only. Never edit.
 - Every change also goes to `CHANGELOG.md` under `Unreleased`, and to `docs/`
@@ -76,14 +77,15 @@ Atlas-/                     repository root (git, branch main)
 
 ```
 executor
-  └─ loader.lua: loadstring(game:HttpGet(raw…/main/main.lua))()
-        └─ main.lua (production)
+  └─ loader.lua: loadstring(game:HttpGet(raw…/Atlas-/<pinned commit>/atlas1.2.lua))()
+        └─ atlas1.2.lua (legit build)
 
-atlas1.2.lua: started by hand, or by Rejoin inside 1.2:
+Rejoin and auto rejoin inside 1.2:
   t18.queueAtlas() → queue_on_teleport(
       loadstring(game:HttpGet(raw…/Atlas-/main/atlas1.2.lua))()  )
 
-reference/* is not part of the chain. assets/goals-v1.png is used by atlas1.2.lua.
+main.lua is legacy and not served. reference/* is not part of the chain.
+assets/goals-v1.png is used by atlas1.2.lua.
 ```
 
 ### main.lua map
@@ -250,8 +252,8 @@ Facts by line number:
   modules on their own.
 - `atlas1.2.lua` came from `reference/Atlas1.2.lua`; `main.lua` follows
   `reference/Atlas1.0.lua`.
-- `loader.lua` serves `main.lua`, not `atlas1.2.lua`. The 1.2 Rejoin path
-  queues `atlas1.2.lua` from the fork repo.
+- `loader.lua` serves `atlas1.2.lua` (legit build) from a pinned commit. The
+  1.2 Rejoin path queues `atlas1.2.lua` from main.
 - `assets/goals-v1.png` is cached as `atlas1/goals-v1.png` through
   `getcustomasset` (`atlas1.2.lua` 65161–65169). Key order in code must match
   the sheet.
@@ -330,8 +332,8 @@ Facts by line number:
   `NPC`, `workspace.FlowerZones`, `Honeycombs`, `ClientStatCache`, `BeeTypes`
   and `Events`. Place ids are not used for this choice.
 - `t18.queueAtlas` (40531–40543) calls `clear_teleport_queue_` and
-  `queue_on_teleport_` with the raw URL of `atlas1.2.lua`. It returns false
-  when the executor lacks these functions.
+  `queue_on_teleport_` with the raw URL of `atlas1.2.lua` from main. It
+  returns false when the executor lacks these functions.
 - `u60` / `secureCall` follow the same idea as `gameApi.SetupSecureCall`
   (587–619).
 - `t1:Add`/`Cancel` (256–292) keep queues sorted by priority. `Cancel` marks
@@ -421,9 +423,9 @@ Security. Facts from the code after the cleanup in commit `fa1b38b`
   `loadstring`, both decoy loops, `Kick`, `LPH_CRASH`, `identifyexecutor`
   in embeds, the `hivehub.lua` and `script.lua` loadstring calls and the
   `http://88.99.190.15` honey and graph relays. `getUrl` serves assets only.
-- `loader.lua` pins `main.lua` to commit `fa1b38b` and checks sha256 when
-  `crypt` exists. `queueAtlas` (`atlas1.2.lua` 40218) loads `atlas1.2.lua`
-  from the same commit.
+- `loader.lua` pins `atlas1.2.lua` (legit build) to the commit named in its
+  PIN_COMMIT and checks sha256 when `crypt` exists. `queueAtlas`
+  (`atlas1.2.lua` 40171–40181) loads `atlas1.2.lua` from main.
 - Still present: `api.gumtune.net` dashboard endpoints (logs, accounts,
   macro-stats, inventory, hive-state, sticker-index, graph) and
   `wss://api.gumtune.net/websocket` behind `webhook.dashboard` + key; the
@@ -459,7 +461,7 @@ Maintainability. Facts:
 - `docs/game.md` summarizes `ddoc.txt`, which is not in the repo.
 - `docs/code.md` says `cfg` loads from `atlas/default.json` and
   `atlas/<config>.json`; in code `atlas/default.json` is only written.
-- `main.lua` is served by `loader.lua`, but new work goes to `atlas1.2.lua`.
+- `main.lua` keeps the old tween flight; `loader.lua` and Rejoin serve `atlas1.2.lua` (legit build).
 - `local-data/3719762683.rbxl` is mentioned by docs and comments and is
   ignored by git.
 

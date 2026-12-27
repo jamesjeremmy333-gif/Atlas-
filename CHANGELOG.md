@@ -5,6 +5,11 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- `t18.queueAtlas` queues `raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/main/atlas1.2.lua`
+  instead of the pre-legit `fa1b38b` snapshot, so Rejoin and auto rejoin load
+  the legit script. `loader.lua` moves to `atlas1.2.lua` in the next commit.
+- `docs/code.md`, `docs/PROJECT_CONTEXT.md`, `docs/LEGIT_BUILD.md`, `AGENTS.md`:
+  entry points serve the legit `atlas1.2.lua`; `main.lua` is legacy.
 - Settings > Movement > Use Glider (`t12.vars.glider`): on walks to targets more
   than 60 studs away on the main map, `v132` first calls `v134`. It jumps, jumps
   again in the air to open the in-game Glider and steers straight at the target,

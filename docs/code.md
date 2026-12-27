@@ -2,7 +2,7 @@
 
 `main.lua` is the Roblox automation script.
 
-`loader.lua` runs `main.lua` from the GitHub raw URL.
+`loader.lua` runs `atlas1.2.lua` (legit build) from the GitHub raw URL, pinned to one commit with a sha256 check.
 
 ## Entry points
 

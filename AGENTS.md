@@ -31,7 +31,7 @@ Lazy = efficient.
 - Target game is Bee Swarm Simulator on Roblox.
 - Read docs/game.md first for game rules, names, and mechanics.
 - Check docs/code.md and main.lua for what the script does.
-- loader.lua fetches main.lua from GitHub. Local edits need separate testing.
+- loader.lua fetches atlas1.2.lua (the legit build) from GitHub. Local edits need separate testing.
 - No test command yet. Report in-game checks only when run.
 
 - Keep both scripts in reference/ unchanged. Read it for comparison only.
