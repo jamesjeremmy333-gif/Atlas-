@@ -1,10 +1,66 @@
+local debugLog
+do
+	local path = "Atlas/Logs/debug.txt"
+	local pending, scheduled, failures = {}, false, 0
+	local size, limit = nil, 512 * 1024
+	local function save(batch)
+		if not size then
+			for _, folder in ipairs({"Atlas", "Atlas/Logs"}) do
+				if not isfolder(folder) then makefolder(folder) end
+			end
+			size = isfile(path) and #readfile(path) or 0
+		end
+		if size + #batch > limit and isfile(path) then
+			writefile("Atlas/Logs/debug.previous.txt", readfile(path))
+			writefile(path, batch)
+			size = #batch
+		elseif size > 0 and isfile(path) and type(appendfile) == "function" then
+			appendfile(path, batch)
+			size += #batch
+		else
+			local old = isfile(path) and readfile(path) or ""
+			writefile(path, old .. batch)
+			size = #old + #batch
+		end
+	end
+	local function flush()
+		local batch = table.concat(pending)
+		table.clear(pending)
+		local ok = pcall(save, batch)
+		_G.AtlasLogWriteFailed = not ok
+		if not ok then
+			size = nil
+			if #pending < 128 then table.insert(pending, 1, batch:sub(-65536)) end
+		end
+		scheduled = false
+		failures = ok and 0 or failures + 1
+		if #pending > 0 and failures < 3 then
+			scheduled = true
+			task.delay(ok and 1 or 10, flush)
+		end
+	end
+	debugLog = function(...)
+		if #pending >= 128 then table.remove(pending, 1) end
+		local parts = {}
+		for i = 1, select("#", ...) do
+			local ok, value = pcall(tostring, select(i, ...))
+			parts[i] = ok and value or "?"
+		end
+		local text = table.concat(parts, " "):gsub("https?://%S+", "[URL]"):gsub("[\r\n]+", " | ")
+		table.insert(pending, os.date("[%Y-%m-%d %H:%M:%S] ") .. text:sub(1, 3000) .. "\n")
+		if not scheduled then
+			scheduled = true
+			task.delay(failures > 0 and 10 or (size and 1 or 0), flush)
+		end
+	end
+end
 
-if _G.loading then warn("[Atlas SF2] load already in progress") return end
+if _G.loading then debugLog("[Atlas SF4] load already in progress") return end
 
 if not getthreadidentity or getthreadidentity()<8 then return(cloneref and cloneref(game:GetService("StarterGui")) or game:GetService("StarterGui")):SetCore("SendNotification",{Title="Warning",Text="Your executor is not supported.",Duration=10})end
 
 _G.loading = true
-print("[Atlas SF2] loading")
+debugLog("[Atlas SF4] loading")
 if _G.AtlasNavigationDebug == nil then _G.AtlasNavigationDebug = true end
 
 
@@ -176,6 +232,85 @@ do
 	local function interrupted(ctx, actor, root)
 		return (ctx and ctx.cancelled) or not actor or not root or actor ~= Humanoid
 			or root ~= HumanoidRootPart or not actor.Parent or not root.Parent or actor.Health <= 0
+	end
+
+	local failedActor, failedGoal, failures, resetActor
+	local function clearFailures()
+		failedActor, failedGoal, failures = nil, nil, 0
+	end
+	local function routeFailure(ctx, actor, root, name, goal, reason, waypoint)
+		if interrupted(ctx, actor, root) or resetActor == actor then return end
+		if failedActor ~= actor or failedGoal ~= goal then
+			failedActor, failedGoal, failures = actor, goal, 0
+		end
+		failures += 1
+		debugLog("[Route]", reason, "from=", root.Position, "goal=", name or "unnamed",
+			"to=", goal or "unavailable", "waypoint=", waypoint or "-", "failures=", failures)
+		if failures >= 4 then
+			resetActor = actor
+			debugLog("[Reset] 4 route failures", "from=", root.Position, "to=", goal)
+			clearFailures()
+			actor.Health = 0
+		end
+	end
+
+	local function tunnelFloor()
+		local decorations = workspace:FindFirstChild("Decorations")
+		local tunnel = decorations and decorations:FindFirstChild("TrapTunnel")
+		return tunnel and tunnel:FindFirstChild("Floor")
+	end
+	local function insideTunnel(floor, position)
+		if not floor then return false end
+		local offset = floor.CFrame:PointToObjectSpace(position)
+		return math.abs(offset.X) <= floor.Size.X / 2 and math.abs(offset.Z) <= floor.Size.Z / 2
+			and offset.Y >= 0 and offset.Y <= 16
+	end
+
+	-- Walk onto the live ring and let the game's toy effect move the character.
+	local function exitTunnel(ctx, actor, root)
+		local toys = workspace:FindFirstChild("Toys")
+		local portal = toys and toys:FindFirstChild("Tunnel Portal")
+		local platform = portal and portal:FindFirstChild("Platform")
+		local circle = platform and (platform:FindFirstChild("Circle") or platform)
+		local destination = portal and portal:FindFirstChild("Destination")
+		local exit = destination and destination.Value
+		if not circle or not exit then return false, "portal unavailable", circle and circle.Position end
+		local target, arrival = circle.Position, exit.Position
+		local best, lastProgress = math.huge, os.clock()
+		local deadline = lastProgress + 45
+		local activated
+		while not interrupted(ctx, actor, root) do
+			local pos = root.Position
+			if (arrival - pos).Magnitude <= 20 then
+				actor:Move(Vector3.zero, false)
+				debugLog("[Tunnel] exited", "from=", target, "to=", pos)
+				return true
+			end
+			local now = os.clock()
+			if activated then
+				if now - activated >= 5 then return false, "portal timeout", target end
+			else
+				local delta = target - pos
+				local flat = Vector3.new(delta.X, 0, delta.Z)
+				local distance = flat.Magnitude
+				if distance < best - 0.1 then best, lastProgress = distance, now end
+				if distance <= 2.5 and math.abs(delta.Y) <= 8 and actor.FloorMaterial ~= Enum.Material.Air then
+					actor:Move(Vector3.zero, false)
+					local text, color = u60(ButtonText, LocalPlayer, portal)
+					if interrupted(ctx, actor, root) then return end
+					if not text or color == "Red" then return false, "portal disabled", target end
+					debugLog("[Tunnel] activate", "from=", pos, "to=", arrival)
+					u60(t11.Toys, LocalPlayer, portal)
+					activated = os.clock()
+				elseif now >= deadline or now - lastProgress > 2 then
+					actor:Move(Vector3.zero, false)
+					return false, "portal approach stalled", target
+				else
+					actor:Move(distance > 1 and flat.Unit or Vector3.zero, false)
+				end
+			end
+			RunService.Heartbeat:Wait()
+		end
 	end
 
 	local function conversionCoconut()
@@ -1402,7 +1537,7 @@ do
 								v63(result)
 							end
 						else
-							warn(result)
+							debugLog(result)
 							writefile("atlas1/" .. v201 .. ".bak", v202)
 						end
 					end
@@ -1420,7 +1555,7 @@ do
 								v63(result)
 							end
 						else
-							warn(result)
+							debugLog(result)
 							writefile("atlas1/Preset 1.json.bak", json)
 						end
 					else
@@ -2268,7 +2403,7 @@ do
 							end
 						end
 					end
-					v132 = function(p80, p81, p82, p83)
+					v132 = function(p80, p81, p82, p83, checkArrival)
 						local now2 = os.clock()
 						local actor, root = Humanoid, HumanoidRootPart
 						local function stopped()
@@ -2296,6 +2431,15 @@ do
 							return
 						end
 
+						local floor = tunnelFloor()
+						if insideTunnel(floor, root.Position) and not insideTunnel(floor, p81) then
+							local ok, reason, point = exitTunnel(p80, actor, root)
+							if not ok then
+								routeFailure(p80, actor, root, p82, p81, reason, point)
+								return
+							end
+							p83 = nil
+						end
 						if not p83 then
 							p83 = u130(p80, HumanoidRootPart.Position, p81, t12.vars.cannon)
 
@@ -2304,8 +2448,7 @@ do
 							end
 
 							if not p83 then
-								if _G.AtlasNavigationDebug then warn("[Atlas] no path", p82, root.Position, p81) end
-								t6.error("No path found", p82 and "(" .. p82 .. ")" or nil)
+								routeFailure(p80, actor, root, p82, p81, "no path")
 
 								wait(0.25)
 
@@ -2323,11 +2466,15 @@ do
 								local cannon = t36[v.Label]
 								local run = if cannon then handlers.Cannon else handlers[v.Label]
 								if not run then
-									if _G.AtlasNavigationDebug then warn("[Atlas] unknown waypoint", v.Label) end
+									routeFailure(p80, actor, root, p82, p81, "unknown " .. tostring(v.Label), v.Position)
 									return
 								end
 								local ok = if cannon then run(p80, v.Position, cannon) else run(p80, v.Position)
-								if not ok or stopped() then return end
+								if stopped() then return end
+								if not ok then
+									routeFailure(p80, actor, root, p82, p81, "failed " .. v.Label, v.Position)
+									return
+								end
 								continue
 							end
 
@@ -2437,14 +2584,13 @@ do
 								end
 
 								if n14 > (hopped and 0.25 or 0.35) then
-									if _G.AtlasNavigationDebug then
-										warn("[Atlas] stalled", p82, i_, root.Position, v.Position, root.CollisionGroup)
-									end
+									routeFailure(p80, actor, root, p82, p81, "stalled", v.Position)
 									return
 								end
 							end
 						end
 
+						if not checkArrival then clearFailures() end
 						return true
 					end
 				end
@@ -2458,7 +2604,7 @@ do
 						end
 
 						if interrupted(p84, actor, root) then return end
-						if not v132(p84, p85, p86, p87) then
+						if not v132(p84, p85, p86, p87, true) then
 							return
 						end
 
@@ -2471,11 +2617,12 @@ do
 						end
 
 						if (HumanoidRootPart.Position - p85).magnitude > 9 then
-							if _G.AtlasNavigationDebug then warn("[Atlas] outside arrival radius", p86, root.Position, p85) end
+							routeFailure(p84, actor, root, p86, p85, "outside arrival radius")
 							return
 						end
 					end
 
+					clearFailures()
 					return true
 				end
 				u110 = function(p90)
@@ -2593,7 +2740,7 @@ do
 							n15 += result
 
 							if n15 > 0.1 then
-								if _G.AtlasNavigationDebug then warn("[Atlas] direct walk stalled", root.Position, target) end
+								if _G.AtlasNavigationDebug then debugLog("[Atlas] direct walk stalled", root.Position, target) end
 								return true
 							end
 
@@ -41410,16 +41557,6 @@ do
 						t18.antfire = {}
 					end
 				end
-				t10:Add("logs", v13("LogService").MessageOut:Connect(function(p199, p200)
-					if p200 == Enum.MessageType.MessageError then
-						if u37 and string.find(p199, "Luraph Script:", 1, true) then
-							u37:Send(HttpService:JSONEncode({
-								type = "error",
-								message = p199,
-							}))
-						end
-					end
-				end))
 				t10.marks = function(p201)
 					local Function2 = getconnections(Events.StationEvent.OnClientEvent)[1].Function
 					local autofarm = t12.autofarm
@@ -45694,17 +45831,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 						if not ok and t6 then
 							t6.error("Task " .. p268 .. "." .. v.name, result)
-
-							if u37 then
-								n1 += 1
-								t9:Add(n1, function()
-									u37:Send(HttpService:JSONEncode({
-										type = "error",
-										message = result,
-										task = p268 .. "." .. v.name,
-									}))
-								end)
-							end
 						end
 					end
 				end
@@ -45771,17 +45897,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 								if not ok and t6 then
 									t6.error("Task " .. v.name, result)
-
-									if u37 then
-										n1 += 1
-										t9:Add(n1, function()
-											u37:Send(HttpService:JSONEncode({
-												type = "error",
-												message = result,
-												task = v.name,
-											}))
-										end)
-									end
 								end
 							end
 
@@ -48247,6 +48362,16 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 			local u1889
 
+			local function leaveTunnel(ctx, actor, root)
+				if interrupted(ctx, actor, root) then return end
+				local ok, reason, point = exitTunnel(ctx, actor, root)
+				if ok then
+					clearFailures()
+				elseif not interrupted(ctx, actor, root) then
+					routeFailure(ctx, actor, root, "Tunnel Portal", point, reason, point)
+				end
+			end
+
 			local function v1890(p310)
 				t6.status(nil, "Killing Tunnel Bear")
 
@@ -48254,13 +48379,15 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					return true
 				end
 
+				local actor, root = Humanoid, HumanoidRootPart
 				local vector32 = Vector3.new(403, 7, -37)
 				local entrance = Vector3.new(282.08, 102.46, -20.10)
 				local shaft = Vector3.new(283.76, 86.82, -43.16)
 				if not v133(p310, entrance, "Tunnel Bear") then return true end
 				local deadline = os.clock() + 6
 				while true do
-					if p310.cancelled or Humanoid.Health <= 0 or os.clock() >= deadline then
+					if interrupted(p310, actor, root) then return true end
+					if os.clock() >= deadline then
 						Humanoid:Move(Vector3.zero, false)
 						return true
 					end
@@ -48277,8 +48404,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local n48
 
 				if not v1893 then
-					if not p310.cancelled then
+					if not interrupted(p310, actor, root) then
 						u1889 = os.clock() + 30
+						leaveTunnel(p310, actor, root)
 					end
 
 					return true
@@ -48289,7 +48417,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						break
 					end
 
-					if p310.cancelled then
+					if interrupted(p310, actor, root) then
 						return true
 					end
 
@@ -48353,7 +48481,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							break
 						end
 
-						if p310.cancelled then
+						if interrupted(p310, actor, root) then
 							return true
 						end
 
@@ -48368,7 +48496,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					n48 += 1
 				end
 
-				if p310.cancelled then
+				if interrupted(p310, actor, root) then
 					return true
 				end
 
@@ -48391,28 +48519,13 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					ignorestatus = true
 				}
 
-				while true do
-					if not (os.clock() - now2 < 10) then
-						return true
-					end
-
-					if not RunService.Heartbeat:Wait() then
-						return true
-					end
-
-					if Humanoid.Health == 0 then
-						p310.cancelled = nil
-
-						continue
-					end
-
-					if p310.cancelled then
-						break
-					end
-
+								while os.clock() - now2 < 10 do
+					RunService.Heartbeat:Wait()
+					if interrupted(p310, actor, root) then return true end
 					v143("tunnelbear", t131)
+					if interrupted(p310, actor, root) then return true end
 				end
-
+				leaveTunnel(p310, actor, root)
 				return true
 			end
 
@@ -54388,7 +54501,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					busy, elapsed = true, 0
 					local ok, err = pcall(scan)
 					busy = false
-					if not ok then warn(err) end
+					if not ok then debugLog(err) end
 				end))
 			end
 			local stickerRetry = setmetatable({}, {__mode = "k"})
@@ -54620,7 +54733,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				blender.busy = false
 				if not ok then
 					blender.note = "Error: " .. tostring(result):sub(-64)
-					warn(result)
+					debugLog(result)
 					return
 				end
 				return result
@@ -57761,7 +57874,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 				if not v3302 then
-					t6.warn("No path to precise found")
+					routeFailure(p473, Humanoid, HumanoidRootPart, "Precise", v3298, "no path")
 					t18.collected[v3297] = true
 
 					return true
@@ -57773,7 +57886,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 
-				local v3305 = t12.convert.precisestand and LocalPlayer.CoreStats.Pollen.Value / LocalPlayer.CoreStats.Capacity.Value * 100 >= t12.convert.precisestandat
+				clearFailures()
+					local v3305 = t12.convert.precisestand and LocalPlayer.CoreStats.Pollen.Value / LocalPlayer.CoreStats.Capacity.Value * 100 >= t12.convert.precisestandat
 
 				t18.collected[v3297] = true
 
@@ -60732,7 +60846,7 @@ do
 		-- Only the UI listener touches status Instances. Keep at most one pending
 		-- quiet update and preserve distinct log entries up to the console limit.
 		local pending, pendingQuiet = {}, {}
-		local retryStatusAt, lastFallback = 0, nil
+		local retryStatusAt, lastStatus = 0, nil
 		t6.status = function(quiet, ...)
 			local count = select("#", ...)
 			local parts = table.create(count)
@@ -60740,6 +60854,10 @@ do
 				parts[i] = tostring(select(i, ...))
 			end
 			local message = table.concat(parts, " ")
+			if message ~= lastStatus then
+				if _G.AtlasNavigationDebug then debugLog("[Status]", message) end
+				lastStatus = message
+			end
 			local n = #pending
 			if pending[n] == message then return end
 			if not pendingQuiet[n] then
@@ -60759,16 +60877,13 @@ do
 				if now >= retryStatusAt then
 					local ok, reason = pcall(renderStatus, quiet, message)
 					if ok then
-						retryStatusAt, lastFallback = 0, nil
+						retryStatusAt = 0
 						continue
 					end
-					if retryStatusAt == 0 then warn("[Atlas SF2] GUI status unavailable", reason) end
+					if retryStatusAt == 0 then debugLog("[Atlas SF4] GUI status unavailable", reason) end
 					retryStatusAt = now + 5
 				end
-				if message ~= lastFallback and (_G.AtlasNavigationDebug or not quiet) then
-					print("[Atlas SF2] " .. message)
-					lastFallback = message
-				end
+
 			end
 			table.clear(pending)
 			table.clear(pendingQuiet)
@@ -60825,16 +60940,13 @@ do
 	end
 
 	t6.log = function(...)
-		if not pcall(t6.print, "Info", Color3.fromRGB(255, 255, 255), ...) then print("[Atlas]", ...) end
+		if not pcall(t6.print, "Info", Color3.fromRGB(255, 255, 255), ...) then debugLog("[Atlas]", ...) end
 	end
 	t6.warn = function(...)
-		if not pcall(t6.print, "Warn", Color3.fromRGB(255, 230, 30), ...) then warn("[Atlas]", ...) end
+		if not pcall(t6.print, "Warn", Color3.fromRGB(255, 230, 30), ...) then debugLog("[Atlas]", ...) end
 	end
 	t6.error = function(...)
-		local ok = pcall(t6.print, "Error", Color3.fromRGB(255, 0, 0), ...)
-		if not ok then
-			warn("Atlas task error (GUI console unavailable)", ...)
-		end
+		debugLog("[Error]", ...)
 	end
 
 	do
@@ -61035,7 +61147,7 @@ do
 				t5.RefreshFolder(c)
 			end
 		end)
-		t8.featureSearch.Header, t8.featureSearch.SetExpanded = v100(ImageLabel, "Atlas v1.2 SF2", function(p508)
+		t8.featureSearch.Header, t8.featureSearch.SetExpanded = v100(ImageLabel, "Atlas v1.2 SF4", function(p508)
 			Frame4.Visible = p508
 			TweenService:Create(ImageLabel, TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In), {
 				Size = p508 and UDim2.fromOffset(vector22.X, vector22.Y) or UDim2.fromOffset(vector22.X, 25)
@@ -65404,7 +65516,7 @@ do
 				local ok = pcall(function()
 					writefile("atlas1/" .. u62 .. ".json", HttpService:JSONEncode(t12))
 				end)
-				if not ok then warn("Goals: preset save failed") end
+				if not ok then debugLog("Goals: preset save failed") end
 			end
 			local dirty = true
 			if calculator then
@@ -65690,7 +65802,7 @@ do
 					local success, err = pcall(view.update, ok and data or nil)
 					if not success then
 						elapsed = -1
-						warn(err)
+						debugLog(err)
 					end
 				end
 			end
@@ -66105,7 +66217,7 @@ do
 				for _, slot in ipairs(slots) do slot.ring.Visible = false slot.scale.Scale = 1 end
 				details:ClearAllChildren()
 				status.Text = "Hive unavailable"
-				if not ok then warn(err) end
+				if not ok then debugLog(err) end
 			end
 		end))
 	end
@@ -68888,7 +69000,7 @@ do
 			local ok, result = pcall(HttpService.JSONDecode, HttpService, p748)
 
 			if not ok then
-				warn(result)
+				debugLog(result)
 				u43("Auto Progression Error", "Failed to import route")
 
 				return
@@ -71518,8 +71630,8 @@ local p2ok, p2err = pcall(function()
 	end
 	ap.syncControls()
 end)
-if not p2ok and warn then
-	warn("Auto Progress: " .. tostring(p2err))
+if not p2ok then
+	debugLog("Auto Progress: " .. tostring(p2err))
 end
 
 do
@@ -72805,7 +72917,7 @@ do
 			local ok, result = pcall(HttpService.JSONDecode, HttpService, p792)
 
 			if not ok then
-				warn(result)
+				debugLog(result)
 				u43("Config Error", "Failed to import config")
 
 				return
@@ -74184,7 +74296,7 @@ _G.loading = nil
 		t5.SetTextBox(config.title, vars.title)
 
 		if not vars.title or vars.title == "" then
-			config.title.Callback("Atlas v1.2 SF2")
+			config.title.Callback("Atlas v1.2 SF4")
 		end
 
 		t5.SetTextBox(config.background, vars.background)
@@ -74227,6 +74339,6 @@ _G.loading = nil
 	u33(t8, true)
 	local searchOk, searchError = pcall(t8.featureSearch.Setup)
 	if not searchOk then
-		warn("Atlas feature search failed to initialize: " .. tostring(searchError))
+		debugLog("Atlas feature search failed to initialize: " .. tostring(searchError))
 	end
 

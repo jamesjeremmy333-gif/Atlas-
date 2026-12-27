@@ -90,7 +90,17 @@ It pursues resting Fireflies in unlocked fields, skips recently visited targets
 for two seconds and uses the normal loot routine between targets.
 
 Tunnel Bear uses (282.08, 102.46, -20.10), walks to (283.76, 86.82, -43.16)
-and then takes the existing cave route. It creates no collision platform.
+and then takes the existing cave route. After loot or a missing bear, Atlas
+walks to Tunnel Portal / Platform / Circle, checks the toy button and uses
+the normal game action. It waits up to five seconds for the character to
+reach the portal destination. A route out of the tunnel also tries the
+portal first and discards any path computed before teleporting.
+
+SF4 logs route failures with the current position, target name and position,
+failed waypoint when available, and attempt count. Four consecutive route
+failures at the same target position trigger a character reset. A successful
+route, a new goal or a new character starts a fresh count. Cancellation,
+candidate path scoring and unrelated task errors do not count.
 
 ### Home in Atlas 1.2
 
@@ -334,7 +344,7 @@ Confirm stalls in play before removing any edge.
 
 Navigation debug is on by default. It logs a missing route, an unknown
 action, stalled movement or a missed arrival radius. Set it to false to
-stop navigation diagnostics. If the GUI rejects status updates, Atlas retries after five seconds and sends changed statuses to Output. No file or network logging is added.
+stop navigation diagnostics. If the GUI rejects status updates, Atlas retries after five seconds and records the failure locally.
 
 - Reset links use ordinary walking with no optional launch. Unknown labels
   stop the route. Mob and toy plans use the graph if a distance is missing.
@@ -353,4 +363,10 @@ stop navigation diagnostics. If the GUI rejects status updates, Atlas retries af
 Registration checks cover task order. They cannot establish that live game
 objects, movement, server responses and other players behave as expected.
 
-SF2 prints `[Atlas SF2] loading` on startup. Tasks queue status text for the UI Heartbeat listener. The queue holds up to 30 updates and merges consecutive quiet statuses.
+SF4 writes startup, changed statuses, navigation diagnostics and task errors
+to `Atlas/Logs/debug.txt` in the executor workspace. The log is local.
+It batches writes for about one second and keeps one previous file at
+`Atlas/Logs/debug.previous.txt` when a batch would exceed 512 KiB.
+File access requires the executor folder and file APIs. Check
+`_G.AtlasLogWriteFailed` for write failures. Pending logs are bounded and
+can be lost on shutdown or prolonged failure. URLs are masked. Tasks queue status text for the UI Heartbeat listener. The queue holds up to 30 updates and merges consecutive quiet statuses.

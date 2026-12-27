@@ -5,6 +5,12 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- SF4 logs route endpoints, resets the character after four consecutive
+  failures at one goal and uses Tunnel Portal after Tunnel Bear.
+
+- SF3 writes diagnostics to Atlas/Logs/debug.txt with one rotating backup.
+  Removed console and WebSocket forwarding of debug errors.
+
 - SF2 queues status text for a UI Heartbeat listener so setfield can run without GUI access.
 
 - Enabled navigation debug by default. GUI console access errors now fall back
