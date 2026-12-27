@@ -5,8 +5,10 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
-- Removed the experimental global feature search after it caused the Atlas
-  interface to open without its tabs and content.
+- Added a global feature search bar to the Atlas header. It indexes tabs,
+  folders and settings, supports arrow-key navigation, Enter, Escape and clear.
+  The search UI initializes after menu construction so its setup cannot stop
+  the tabs and settings from being built.
 
 - Multi-site non-duplicate mechanics & meta update (`docs/mechanics/*`, fetched
   2026-12-27 from `bssmeta.org`, `bssoptimizer.github.io`,

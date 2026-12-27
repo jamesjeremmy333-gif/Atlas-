@@ -2,6 +2,8 @@
 
 Eleven top-level tabs. Tab order is the creation order in `atlas1.2.lua`.
 Folders inside a column are ordered with `LayoutOrder`.
+The global feature search sits in the blue header, searches tab, folder and
+setting labels, and opens the matching tab and folder from its result list.
 
 ```
 Atlas
