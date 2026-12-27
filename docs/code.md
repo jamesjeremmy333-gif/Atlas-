@@ -308,3 +308,24 @@ bright cyan and dim other faces. Select it again to close. Gold inner edges stil
 
 The list sits left of the comb. Hive Automation uses the right column.
 The viewer no longer estimates stats or asks for missing bonuses.
+
+### Route geometry snapshot (6699.rbxm)
+
+The Studio export contains 21,389 parts, including 3,983 with CanCollide
+enabled. Testing straight segments from the base graph at cac781c against
+their oriented boxes gives 6,401 candidate edges out of 22,153 directed
+edges. Count each ordered pair once even if several boxes overlap it.
+
+The saved Workspace CollisionGroups masks in Place_1537690962.rbxlx
+exclude BoostBallBarrier for both Players and Default. This group alone
+accounts for 1,995 candidates. Filtering all hits by the saved masks gives:
+
+| Moving group | Mask | Candidate edges |
+| --- | ---: | ---: |
+| Players | -8095 | 4,404 |
+| Default | -661 | 4,406 |
+
+For Players, only Default, GlobalBarriers and PlayerBarriers contribute.
+Check the live root group and collision rules before changing a route.
+Boxes include slopes and floors. Special moves can follow curved paths.
+Confirm stalls in play before removing any edge.

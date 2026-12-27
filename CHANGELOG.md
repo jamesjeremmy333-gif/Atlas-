@@ -4,6 +4,7 @@ Record every change here. New entries go under Unreleased.
 When releasing, move entries under the version and release date.
 
 ## Unreleased
+- Added Studio geometry findings and route counts by collision group to docs/code.md.
 
 - Reuse the last route goal, build paths in linear time after search,
   and check cancellation after movement waits. Try one side step after
