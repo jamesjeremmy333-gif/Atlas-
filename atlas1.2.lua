@@ -59828,6 +59828,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 
 			t8.fields = {}
+			local featureEntries = {}
+			local featureTabByContainer = {}
+			local mainHeader, setMainHeaderExpanded = nil, nil
 			v98 = ScreenGui.AbsoluteSize.X >= 850 and ScreenGui.AbsoluteSize.Y >= 500
 			color35 = Color3.fromRGB(41, 74, 122)
 			v98 = _G.desktop or v98
@@ -59862,8 +59865,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 					p495.Position = UDim2.fromOffset(Position2.X.Offset + Z.X, Position2.Y.Offset + Z.Y)
 				end)
-				ImageButton.MouseButton1Click:Connect(function()
-					visible = not visible
+				local function setExpanded(expanded)
+					if visible == expanded then return end
+					visible = expanded
 					Frame4.Visible = visible
 					TweenService:Create(ImageButton, TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In), {
 						Rotation = visible and 90 or 180
@@ -59872,7 +59876,11 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					if p497 then
 						p497(visible)
 					end
+				end
+				ImageButton.MouseButton1Click:Connect(function()
+					setExpanded(not visible)
 				end)
+				return clone, setExpanded
 			end
 
 			local Frame4 = instanceNew("Frame")
@@ -60862,12 +60870,307 @@ do
 				t5.RefreshFolder(c)
 			end
 		end)
-		v100(ImageLabel, "Atlas v1.2", function(p508)
+		mainHeader, setMainHeaderExpanded = v100(ImageLabel, "Atlas v1.2", function(p508)
 			Frame4.Visible = p508
 			TweenService:Create(ImageLabel, TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In), {
 				Size = p508 and UDim2.fromOffset(vector22.X, vector22.Y) or UDim2.fromOffset(vector22.X, 25)
 			}):Play()
 		end)
+		local searchBox = instanceNew("Frame")
+		searchBox.Name = "GlobalFeatureSearch"
+		searchBox.BackgroundColor3 = Color3.fromRGB(20, 39, 68)
+		searchBox.BackgroundTransparency = 0.08
+		searchBox.BorderSizePixel = 0
+		searchBox.Position = UDim2.new(0.53, 0, 0, 3)
+		searchBox.Size = UDim2.new(0.39, 0, 0, 19)
+		searchBox.ZIndex = 5
+		searchBox.Parent = mainHeader
+		local searchCorner = instanceNew("UICorner")
+		searchCorner.CornerRadius = UDim.new(0, 4)
+		searchCorner.Parent = searchBox
+		local searchStroke = instanceNew("UIStroke")
+		searchStroke.Color = Color3.fromRGB(82, 112, 153)
+		searchStroke.Transparency = 0.35
+		searchStroke.Parent = searchBox
+		local searchIcon = instanceNew("ImageLabel")
+		searchIcon.BackgroundTransparency = 1
+		searchIcon.Image = "rbxassetid://10734943674"
+		searchIcon.ImageColor3 = Color3.fromRGB(156, 177, 207)
+		searchIcon.Position = UDim2.new(0, 6, 0.5, -6)
+		searchIcon.Size = UDim2.fromOffset(12, 12)
+		searchIcon.ZIndex = 6
+		searchIcon.Parent = searchBox
+		local searchInput = instanceNew("TextBox")
+		searchInput.BackgroundTransparency = 1
+		searchInput.ClearTextOnFocus = false
+		searchInput.Font = Enum.Font.GothamBold
+		searchInput.PlaceholderText = "Search features..."
+		searchInput.PlaceholderColor3 = Color3.fromRGB(151, 170, 198)
+		searchInput.Text = ""
+		searchInput.TextColor3 = Color3.fromRGB(237, 237, 237)
+		searchInput.TextSize = 11
+		searchInput.TextXAlignment = Enum.TextXAlignment.Left
+		searchInput.Position = UDim2.fromOffset(23, 0)
+		searchInput.Size = UDim2.new(1, -48, 1, 0)
+		searchInput.ZIndex = 6
+		searchInput.Parent = searchBox
+		local clearSearch = instanceNew("TextButton")
+		clearSearch.Name = "ClearSearch"
+		clearSearch.AutoButtonColor = false
+		clearSearch.BackgroundTransparency = 1
+		clearSearch.Font = Enum.Font.GothamBold
+		clearSearch.Text = "×"
+		clearSearch.TextColor3 = Color3.fromRGB(176, 194, 219)
+		clearSearch.TextSize = 17
+		clearSearch.Position = UDim2.new(1, -23, 0, 0)
+		clearSearch.Size = UDim2.fromOffset(20, 19)
+		clearSearch.Visible = false
+		clearSearch.ZIndex = 6
+		clearSearch.Parent = searchBox
+
+		local searchResults = instanceNew("ScrollingFrame")
+		searchResults.Name = "GlobalFeatureResults"
+		searchResults.BackgroundColor3 = Color3.fromRGB(19, 31, 50)
+		searchResults.BorderSizePixel = 0
+		searchResults.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		searchResults.CanvasSize = UDim2.new()
+		searchResults.ScrollBarThickness = 4
+		searchResults.ScrollBarImageColor3 = Color3.fromRGB(95, 127, 171)
+		searchResults.ScrollingDirection = Enum.ScrollingDirection.Y
+		searchResults.Visible = false
+		searchResults.ZIndex = 50
+		searchResults.Parent = ScreenGui
+		local resultsCorner = instanceNew("UICorner")
+		resultsCorner.CornerRadius = UDim.new(0, 5)
+		resultsCorner.Parent = searchResults
+		local resultsStroke = instanceNew("UIStroke")
+		resultsStroke.Color = Color3.fromRGB(71, 99, 139)
+		resultsStroke.Transparency = 0.15
+		resultsStroke.Parent = searchResults
+		local resultsPadding = instanceNew("UIPadding")
+		resultsPadding.PaddingTop = UDim.new(0, 4)
+		resultsPadding.PaddingBottom = UDim.new(0, 4)
+		resultsPadding.PaddingLeft = UDim.new(0, 4)
+		resultsPadding.PaddingRight = UDim.new(0, 4)
+		resultsPadding.Parent = searchResults
+		local resultsLayout = instanceNew("UIListLayout")
+		resultsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		resultsLayout.Padding = UDim.new(0, 2)
+		resultsLayout.Parent = searchResults
+		local searchMatches = {}
+		local searchButtons = {}
+		local selectedSearchIndex = 1
+		local tabAliases = { Planters = "Nectars", RBC = "Robo Bear", Webhook = "Integrations", Config = "Settings" }
+
+		local function updateSearchPosition()
+			searchResults.Position = UDim2.fromOffset(searchBox.AbsolutePosition.X, searchBox.AbsolutePosition.Y + searchBox.AbsoluteSize.Y + 3)
+			searchResults.Size = UDim2.fromOffset(searchBox.AbsoluteSize.X, 190)
+		end
+		searchBox:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateSearchPosition)
+		searchBox:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateSearchPosition)
+		updateSearchPosition()
+
+		local function updateSearchSelection()
+			for index, button in ipairs(searchButtons) do
+				button.BackgroundTransparency = index == selectedSearchIndex and 0.18 or 1
+			end
+			local button = searchButtons[selectedSearchIndex]
+			if button then
+				task.defer(function()
+					local top = button.AbsolutePosition.Y - searchResults.AbsolutePosition.Y + searchResults.CanvasPosition.Y
+					local bottom = top + button.AbsoluteSize.Y
+					if top < searchResults.CanvasPosition.Y then
+						searchResults.CanvasPosition = Vector2.new(0, top)
+					elseif bottom > searchResults.CanvasPosition.Y + searchResults.AbsoluteWindowSize.Y then
+						searchResults.CanvasPosition = Vector2.new(0, bottom - searchResults.AbsoluteWindowSize.Y)
+					end
+				end)
+			end
+		end
+
+		local function closeSearch(clearText)
+			searchResults.Visible = false
+			if clearText then
+				searchInput.Text = ""
+			end
+		end
+
+		local function selectSearchEntry(entry)
+			closeSearch(true)
+			searchInput:ReleaseFocus()
+			setMainHeaderExpanded(true)
+			if entry.SelectTab then
+				entry.SelectTab()
+			end
+			if entry.FolderApi then
+				t5.ToggleFolder(entry.FolderApi, true, true)
+			end
+			if entry.Row and entry.TabScroller then
+				task.spawn(function()
+					task.wait(0.16)
+					if not entry.Row.Parent or not entry.TabScroller.Parent then
+						return
+					end
+					local top = entry.Row.AbsolutePosition.Y - entry.TabScroller.AbsolutePosition.Y + entry.TabScroller.CanvasPosition.Y - 18
+					local maxTop = math.max(0, entry.TabScroller.AbsoluteCanvasSize.Y - entry.TabScroller.AbsoluteWindowSize.Y)
+					entry.TabScroller.CanvasPosition = Vector2.new(0, math.clamp(top, 0, maxTop))
+					local old = entry.Row:FindFirstChild("GlobalSearchHighlight")
+					if old then old:Destroy() end
+					local highlight = instanceNew("UIStroke")
+					highlight.Name = "GlobalSearchHighlight"
+					highlight.Color = Color3.fromRGB(113, 174, 255)
+					highlight.Thickness = 1.5
+					highlight.Parent = entry.Row
+					task.delay(1.6, function()
+						if highlight.Parent == entry.Row then highlight:Destroy() end
+					end)
+				end)
+			end
+		end
+
+		local function refreshSearch()
+			local query = string.lower(string.match(searchInput.Text, "^%s*(.-)%s*$") or "")
+			clearSearch.Visible = query ~= ""
+			for _, child in ipairs(searchResults:GetChildren()) do
+				if child.Name == "SearchResult" or child.Name == "NoResults" then child:Destroy() end
+			end
+			table.clear(searchMatches)
+			table.clear(searchButtons)
+			selectedSearchIndex = 1
+			searchResults.CanvasPosition = Vector2.new(0, 0)
+			if query == "" then
+				searchResults.Visible = false
+				return
+			end
+			for _, entry in ipairs(featureEntries) do
+				local label = string.lower(tostring(entry.Text or ""))
+				local route = string.lower(tostring(entry.Tab or "") .. " " .. tostring(entry.FolderName or ""))
+				local aliases = string.lower(tabAliases[entry.Tab] or "")
+				local labelAt = string.find(label, query, 1, true)
+				local routeAt = string.find(route, query, 1, true)
+				local aliasAt = string.find(aliases, query, 1, true)
+				local score
+				if labelAt == 1 then
+					score = 1
+				elseif routeAt == 1 or aliasAt == 1 then
+					score = 2
+				elseif labelAt then
+					score = 3
+				elseif routeAt then
+					score = 4
+				elseif aliasAt then
+					score = 5
+				end
+				if score then
+					entry.SearchScore = score
+					table.insert(searchMatches, entry)
+				end
+			end
+			table.sort(searchMatches, function(left, right)
+				if left.SearchScore ~= right.SearchScore then return left.SearchScore < right.SearchScore end
+				if left.Text ~= right.Text then return left.Text < right.Text end
+				return (left.Tab .. tostring(left.FolderName or "")) < (right.Tab .. tostring(right.FolderName or ""))
+			end)
+			if #searchMatches == 0 then
+				local empty = instanceNew("TextLabel")
+				empty.Name = "NoResults"
+				empty.BackgroundTransparency = 1
+				empty.Font = Enum.Font.Gotham
+				empty.Text = "No matching features"
+				empty.TextColor3 = Color3.fromRGB(167, 181, 201)
+				empty.TextSize = 11
+				empty.TextXAlignment = Enum.TextXAlignment.Left
+				empty.Size = UDim2.new(1, -4, 0, 28)
+				empty.ZIndex = 51
+				empty.Parent = searchResults
+			else
+				for index, entry in ipairs(searchMatches) do
+					if index > 30 then break end
+					local route = entry.IsTab and "Section" or entry.Tab .. "  ›  " .. tostring(entry.FolderName or "")
+					local button = instanceNew("TextButton")
+					button.Name = "SearchResult"
+					button.AutoButtonColor = false
+					button.BackgroundColor3 = Color3.fromRGB(44, 78, 124)
+					button.BackgroundTransparency = 1
+					button.BorderSizePixel = 0
+					button.Size = UDim2.new(1, -2, 0, 29)
+					button.Text = ""
+					button.LayoutOrder = index
+					button.ZIndex = 51
+					button.Parent = searchResults
+					local corner = instanceNew("UICorner")
+					corner.CornerRadius = UDim.new(0, 3)
+					corner.Parent = button
+					local title = instanceNew("TextLabel")
+					title.BackgroundTransparency = 1
+					title.Font = Enum.Font.GothamSemibold
+					title.Text = tostring(entry.Text)
+					title.TextColor3 = Color3.fromRGB(238, 243, 250)
+					title.TextSize = 11
+					title.TextXAlignment = Enum.TextXAlignment.Left
+					title.TextTruncate = Enum.TextTruncate.AtEnd
+					title.Position = UDim2.fromOffset(7, 1)
+					title.Size = UDim2.new(1, -14, 0, 14)
+					title.ZIndex = 52
+					title.Parent = button
+					local routeLabel = instanceNew("TextLabel")
+					routeLabel.BackgroundTransparency = 1
+					routeLabel.Font = Enum.Font.Gotham
+					routeLabel.Text = route
+					routeLabel.TextColor3 = Color3.fromRGB(152, 174, 204)
+					routeLabel.TextSize = 9
+					routeLabel.TextXAlignment = Enum.TextXAlignment.Left
+					routeLabel.TextTruncate = Enum.TextTruncate.AtEnd
+					routeLabel.Position = UDim2.fromOffset(7, 14)
+					routeLabel.Size = UDim2.new(1, -14, 0, 12)
+					routeLabel.ZIndex = 52
+					routeLabel.Parent = button
+					table.insert(searchButtons, button)
+					button.MouseEnter:Connect(function()
+						selectedSearchIndex = index
+						updateSearchSelection()
+					end)
+					button.MouseButton1Click:Connect(function() selectSearchEntry(entry) end)
+				end
+			end
+			searchResults.Visible = true
+			updateSearchSelection()
+		end
+
+		searchInput:GetPropertyChangedSignal("Text"):Connect(refreshSearch)
+		clearSearch.MouseButton1Click:Connect(function()
+			searchInput.Text = ""
+			searchInput:CaptureFocus()
+		end)
+		t10:Add("globalFeatureSearchKeys", UserInputService.InputBegan:Connect(function(input)
+			if UserInputService:GetFocusedTextBox() ~= searchInput then return end
+			if input.KeyCode == Enum.KeyCode.Escape then
+				closeSearch(true)
+				searchInput:ReleaseFocus()
+			elseif input.KeyCode == Enum.KeyCode.Down and #searchButtons > 0 then
+				selectedSearchIndex = selectedSearchIndex % #searchButtons + 1
+				updateSearchSelection()
+			elseif input.KeyCode == Enum.KeyCode.Up and #searchButtons > 0 then
+				selectedSearchIndex = (selectedSearchIndex - 2) % #searchButtons + 1
+				updateSearchSelection()
+			elseif input.KeyCode == Enum.KeyCode.Return and searchMatches[selectedSearchIndex] then
+				selectSearchEntry(searchMatches[selectedSearchIndex])
+			end
+		end))
+
+		local function registerFeature(label, folder, row, isFolder)
+			if not folder or not folder.Tab then return end
+			table.insert(featureEntries, {
+				Text = tostring(label),
+				Tab = folder.Tab,
+				FolderName = folder.FolderName,
+				FolderApi = folder.FolderApi,
+				Row = row,
+				TabScroller = folder.TabScroller,
+				SelectTab = folder.SelectTab,
+				IsFolder = isFolder,
+			})
+		end
 		v3813 = function(p509, p510)
 			local clone = t7.ha:Clone()
 
@@ -60891,6 +61194,7 @@ do
 			end
 
 			clone.Parent = p512.Box
+			registerFeature(p511, p512, clone)
 
 			return clone
 		end
@@ -60929,7 +61233,7 @@ do
 					}):Play()
 				end
 			end)
-			clone.MouseButton1Click:Connect(function()
+			local function selectTab()
 				if u91 ~= clone then
 					u89.Parent = nil
 
@@ -60954,7 +61258,8 @@ do
 						u90 = nil
 					end
 				end
-			end)
+			end
+			clone.MouseButton1Click:Connect(selectTab)
 
 			if p517 then
 				TweenService:Create(clone, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), {
@@ -60973,6 +61278,19 @@ do
 			end
 
 			clone.Parent = ScrollingFrame
+			local tabInfo = { Tab = p514, TabScroller = clone2, SelectTab = selectTab }
+			featureTabByContainer[Frame5] = tabInfo
+			if Frame6 then
+				tabInfo = { Tab = p514, TabScroller = clone3, SelectTab = selectTab }
+				featureTabByContainer[Frame6] = tabInfo
+			end
+			table.insert(featureEntries, {
+				Text = p514,
+				Tab = p514,
+				TabScroller = clone2,
+				SelectTab = selectTab,
+				IsTab = true,
+			})
 
 			return Frame5, Frame6
 		end
@@ -61003,6 +61321,13 @@ do
 			})
 			TextButton.Text = "   " .. p518
 			clone.Parent = v98 and p520 or p519
+			local tabInfo = featureTabByContainer[v98 and p520 or p519] or featureTabByContainer[p519]
+			t214.Tab = tabInfo and tabInfo.Tab
+			t214.TabScroller = tabInfo and tabInfo.TabScroller
+			t214.SelectTab = tabInfo and tabInfo.SelectTab
+			t214.FolderName = p518
+			t214.FolderApi = t214
+			registerFeature(p518, t214, clone, true)
 			TextButton.MouseButton1Click:Connect(function()
 				t5.ToggleFolder(t214, not t214.Open, true)
 			end)
@@ -61095,6 +61420,7 @@ do
 			clone.Text = p525
 			clone.Size = UDim2.fromOffset(TextService:GetTextSize(p525, 13, Enum.Font.GothamBold, Vector2.new(200, 200)).X + 20, 20)
 			clone.Parent = p526.Box
+			registerFeature(p525, p526, clone)
 			table.insert(t8.uicolor, {
 				clone,
 				clone.BackgroundColor3
@@ -61141,6 +61467,7 @@ do
 
 			TextLabel4.Text = p528
 			clone.Parent = p529.Box
+			registerFeature(p528, p529, clone)
 
 			if p533 and p533.Tooltip then
 				local ImageButton = instanceNew("ImageButton")
@@ -61258,6 +61585,7 @@ do
 
 			TextBox.PlaceholderText = p538
 			clone.Parent = p539.Box
+			registerFeature(p538, p539, clone)
 			TextBox.FocusLost:Connect(function()
 				if p543 and p543.Number then
 					local v3961 = tonumber(TextBox.Text)
@@ -61347,6 +61675,7 @@ do
 
 			TextButton.Text = "   " .. p546
 			clone.Parent = p547.Box
+			registerFeature(p546, p547, clone)
 			TextButton.MouseButton1Click:Connect(function()
 				if t217.ItemCount > 0 then
 					t5.ToggleDropdown(t217, p547, not t217.Open)
@@ -61687,6 +62016,7 @@ do
 		local clone = t7.slider:Clone()
 
 		clone.Parent = p569.Box
+		registerFeature(p568, p569, clone)
 
 		local Frame3 = clone.Frame
 		local Value4 = clone.Value
@@ -61785,6 +62115,7 @@ do
 		clone.Text = p583
 		clone.Size = UDim2.fromOffset(TextService:GetTextSize(p583, 13, Enum.Font.GothamBold, Vector2.new(200, 200)).X + 20, 20)
 		clone.Parent = p584.Box
+		registerFeature(p583, p584, clone)
 		table.insert(t8.uicolor, {
 			clone,
 			clone.BackgroundColor3
@@ -62228,6 +62559,7 @@ do
 		clone.Text = p605
 		clone.Size = UDim2.fromOffset(TextService:GetTextSize(p605, 13, Enum.Font.GothamBold, Vector2.new(200, 200)).X + 20, 20)
 		clone.Parent = p607.Box
+		registerFeature(p605, p607, clone)
 		table.insert(t8.uicolor, {
 			clone,
 			clone.BackgroundColor3
