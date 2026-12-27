@@ -1,9 +1,9 @@
 
 if _G.loading then return end
 
-_G.loading = true
-
 if not getthreadidentity or getthreadidentity()<8 then return(cloneref and cloneref(game:GetService("StarterGui")) or game:GetService("StarterGui")):SetCore("SendNotification",{Title="Warning",Text="Your executor is not supported.",Duration=10})end
+
+_G.loading = true
 
 
 local function geniter(f, s, c)
@@ -30,12 +30,10 @@ local function geniter(f, s, c)
 	end
 end
 
-local data_ = data
 local type_ = type
 local CFrame_ = CFrame
-local mutation_ = mutation
 local task_ = task
-local name_ = name
+local BuffTile, u108, removelinks
 local wait, instanceNew, spawn, v13, ReplicatedStorage, UserInputService, TweenService, HttpService, TextService, RunService
 local Lighting, Players, LocalPlayer, t1, t2, t3, t4, u27, now, Value
 local Value2, u31, u32, u33, u34, u35, n1, u37, ScreenGui, t5
@@ -169,10 +167,21 @@ do
 	local cancel = task_ and task_.cancel
 	local fromMatrix = CFrame_ and CFrame_.fromMatrix
 	local cFrameNew = CFrame_ and CFrame_.new
-	local t24, u108, u109, u110, u111, u112, u113, u114, u115, u116
-	local BuffTile, name_2, vector3, t26, v122, v123, v124, v125, u126
+	local t24, u109, u110, u111, u112, u113, u114, u115, u116
+	local name_2, vector3, t26, v122, v123, v124, v125, u126
 	local handlers, t27, u129, u130, v132, v133, u134, t28, t29
 	local glideStep
+	local function interrupted(ctx, actor, root)
+		return (ctx and ctx.cancelled) or not actor or not root or actor ~= Humanoid
+			or root ~= HumanoidRootPart or not actor.Parent or not root.Parent or actor.Health <= 0
+	end
+
+	local function conversionCoconut()
+		if not t12.convert.coconut then return false end
+		local stats = LocalPlayer.CoreStats
+		local capacity = stats.Capacity.Value
+		return capacity > 0 and stats.Pollen.Value / capacity * 100 >= t12.convert.coconutat
+	end
 	local v137, u138, t30, u140, v141, v142, v143, u144
 
 	do
@@ -273,9 +282,7 @@ do
 						priority = lastpriority,
 						fn = p6
 					})
-					table.sort(p4[v153], function(p10, p11)
-						return p10.priority < p11.priority
-					end)
+					-- Registration assigns strictly increasing priorities to both queues.
 				end,
 				Cancel = function(p12, p13, p14, p15, p16, p17)
 					if p17 then
@@ -2295,6 +2302,7 @@ do
 							end
 
 							if not p83 then
+								if _G.AtlasNavigationDebug then warn("[Atlas] no path", p82, root.Position, p81) end
 								t6.error("No path found", p82 and "(" .. p82 .. ")" or nil)
 
 								wait(0.25)
@@ -2308,16 +2316,17 @@ do
 								return
 							end
 
-							if v.Label ~= "" then
-								if v.Label ~= "Jump" and v.Label ~= "Jump1" then
-									local v414 = t36[v.Label]
-
-									if v414 and not handlers.Cannon(p80, v.Position, v414) or not (v414 or handlers[v.Label](p80, v.Position)) then
-										return
-									end
-
-									continue
+							-- Reset edges have no action handler. Walk the short link without gliding.
+							if v.Label ~= "" and v.Label ~= "Jump" and v.Label ~= "Jump1" and v.Label ~= "Reset" then
+								local cannon = t36[v.Label]
+								local run = if cannon then handlers.Cannon else handlers[v.Label]
+								if not run then
+									if _G.AtlasNavigationDebug then warn("[Atlas] unknown waypoint", v.Label) end
+									return
 								end
+								local ok = if cannon then run(p80, v.Position, cannon) else run(p80, v.Position)
+								if not ok or stopped() then return end
+								continue
 							end
 
 							local Y = HumanoidRootPart.Position.Y
@@ -2426,6 +2435,9 @@ do
 								end
 
 								if n14 > (hopped and 0.25 or 0.35) then
+									if _G.AtlasNavigationDebug then
+										warn("[Atlas] stalled", p82, i_, root.Position, v.Position, root.CollisionGroup)
+									end
 									return
 								end
 							end
@@ -2436,22 +2448,28 @@ do
 				end
 
 				v133 = function(p84, p85, p86, p87, p88, p89)
+					local actor, root = Humanoid, HumanoidRootPart
+					if interrupted(p84, actor, root) then return end
 					if (HumanoidRootPart.Position - p85).magnitude > 9 then
 						if not (p88 or not ((HumanoidRootPart.Position - t27.GummyBearShop).magnitude < 500) or u110(p84)) then
 							return
 						end
 
+						if interrupted(p84, actor, root) then return end
 						if not v132(p84, p85, p86, p87) then
 							return
 						end
 
+						if interrupted(p84, actor, root) then return end
 						local now2 = os.clock()
 
 						while HumanoidRootPart.AssemblyLinearVelocity.magnitude > 0.1 and os.clock() - now2 < 2 do
 							RunService.Heartbeat:Wait()
+							if interrupted(p84, actor, root) then return end
 						end
 
 						if (HumanoidRootPart.Position - p85).magnitude > 9 then
+							if _G.AtlasNavigationDebug then warn("[Atlas] outside arrival radius", p86, root.Position, p85) end
 							return
 						end
 					end
@@ -2459,6 +2477,8 @@ do
 					return true
 				end
 				u110 = function(p90)
+					local actor, root = Humanoid, HumanoidRootPart
+					if interrupted(p90, actor, root) then return end
 					if v169(u60(ClientStatCache.Get, nil, "Accessories"), "Gummy Mask") then
 						local gummyBear = workspace.NPCs["Gummy Bear"]
 
@@ -2474,13 +2494,16 @@ do
 
 						while not Dialog.Visible and os.clock() - now2 < 2 do
 							RunService.Heartbeat:Wait()
+							if interrupted(p90, actor, root) then return end
 						end
 
 						if not Dialog.Visible then
 							return
 						end
 
+						local deadline = os.clock() + 15
 						while Dialog.Visible do
+							if os.clock() >= deadline or interrupted(p90, actor, root) then return end
 							if OptionFrame.Visible then
 								u60(firesignal, (OptionFrame.Option3.Visible and OptionFrame.Option3 or OptionFrame.Option2.Visible and OptionFrame.Option2 or OptionFrame.Option1).MouseButton1Click)
 								RunService.Heartbeat:Wait()
@@ -2496,27 +2519,35 @@ do
 
 						while (HumanoidRootPart.Position - gummyBear.Platform.Position).magnitude < 500 and os.clock() - now3 < 2 do
 							RunService.Heartbeat:Wait()
+							if interrupted(p90, actor, root) then return end
 						end
 					else
 						return
 					end
 
-					return not p90.cancelled
+					return not interrupted(p90, actor, root)
 				end
 				u134 = function(p91, p92, p93, p94, p95, p96, p97, p98, p99, p100)
+					local actor, root = Humanoid, HumanoidRootPart
+					if interrupted(p92, actor, root) then return true end
 					local now2 = os.clock()
 					local Position2 = HumanoidRootPart.Position
 					local v443 = p94 * p94
 					local n15 = 0
+					local cloudDeadline
 					local v445
 
 					while true do
-						if p92 and (p92.cancelled or p92.cancelled2) or p95 and not p95[p96] then
+						if interrupted(p92, actor, root) then return true end
+						if p92 and p92.cancelled2 or p95 and not p95[p96] then
 							return true
 						end
 
-						local v446 = (p99 and p93.Position.X or p93.X) - HumanoidRootPart.Position.X
-						local v447 = (p99 and p93.Position.Z or p93.Z) - HumanoidRootPart.Position.Z
+						if p99 and not p93.Parent then return true end
+						if cloudDeadline and os.clock() >= cloudDeadline then return true end
+						local target = p99 and p93.Position or p93
+						local v446 = target.X - HumanoidRootPart.Position.X
+						local v447 = target.Z - HumanoidRootPart.Position.Z
 						local v448 = v446 * v446 + v447 * v447
 
 						if v448 < v443 then
@@ -2524,6 +2555,7 @@ do
 								break
 							end
 
+							cloudDeadline = cloudDeadline or os.clock() + 6
 							for _, v in ipairs({
 								"Cloud Boost",
 								"Cloud Boost+"
@@ -2532,6 +2564,7 @@ do
 
 								if v451 and os.time() - v451 < 1 then
 									p100 = nil
+									cloudDeadline = nil
 
 									break
 								end
@@ -2547,17 +2580,18 @@ do
 
 						v445 = true
 						if not p100 and p94 < 12 and (not t1.task1 or t1.task1.name ~= "tunnelbear") then
-							local target = p99 and p93.Position or p93
 							glideStep(math.sqrt(v448), target.Y - HumanoidRootPart.Position.Y, false, target)
 						end
 						Humanoid:Move(Vector3.new(v446, 0, v447).Unit, false)
 
 						local result = RunService.PreRender:Wait()
+						if interrupted(p92, actor, root) then return true end
 
-						if os.clock() - now2 > 0.2 and (HumanoidRootPart.Position - Position2).magnitude < 0.1 then
+						if os.clock() - now2 > 0.2 and (root.Position - Position2).magnitude < 0.1 then
 							n15 += result
 
 							if n15 > 0.1 then
+								if _G.AtlasNavigationDebug then warn("[Atlas] direct walk stalled", root.Position, target) end
 								return true
 							end
 
@@ -40776,7 +40810,7 @@ do
 												t1.context.cancelled2 = true
 											end
 										end
-									elseif p165.Radius == 13 and p165.Friendly and autofarm.coconuts then
+									elseif p165.Radius == 13 and p165.Friendly and (autofarm.coconuts or conversionCoconut()) then
 										t18.coconut[p165.Pos] = {
 											Start = os.clock(),
 											End = os.clock() + p165.Dur
@@ -42196,6 +42230,8 @@ do
 			end
 
 			handlers["Glue Dispenser"] = function(p229, p230)
+				local actor, root = Humanoid, HumanoidRootPart
+				if interrupted(p229, actor, root) then return end
 				if (HumanoidRootPart.Position - p230).magnitude > 500 then
 					if not v133(p229, workspace.Toys["Gummy Bee Claimer"].Platform.Position + Vector3.new(-2, 0, 8), "Gummy Bee Claimer", nil, true) then
 						return
@@ -42207,14 +42243,14 @@ do
 							"Gumdrops"
 						})
 
-						while not p229.cancelled and v976 and os.time() - v976 < 2 do
+						while not interrupted(p229, actor, root) and v976 and os.time() - v976 < 2 do
 							RunService.Heartbeat:Wait()
 						end
 
 						wait(0.2)
 						v124(p229)
 
-						if p229.cancelled then
+						if interrupted(p229, actor, root) then
 							return
 						end
 
@@ -42222,11 +42258,11 @@ do
 
 						local now2 = os.clock()
 
-						while not p229.cancelled and os.clock() - now2 < 1 and (not t18.gummybee or os.clock() - t18.gummybee > 2) do
+						while not interrupted(p229, actor, root) and os.clock() - now2 < 1 and (not t18.gummybee or os.clock() - t18.gummybee > 2) do
 							RunService.Heartbeat:Wait()
 						end
 
-						if p229.cancelled then
+						if interrupted(p229, actor, root) then
 							return
 						end
 					end
@@ -42237,7 +42273,7 @@ do
 
 					local now2 = os.clock()
 
-					while not p229.cancelled do
+					while not interrupted(p229, actor, root) do
 						if os.clock() - now2 < 4 and (HumanoidRootPart.Position - p230).magnitude > 500 then
 							RunService.Heartbeat:Wait()
 
@@ -42247,13 +42283,13 @@ do
 						break
 					end
 
-					if p229.cancelled or (HumanoidRootPart.Position - p230).magnitude > 500 then
+					if interrupted(p229, actor, root) or (HumanoidRootPart.Position - p230).magnitude > 500 then
 						return
 					end
 
 					v124(p229)
 
-					if p229.cancelled then
+					if interrupted(p229, actor, root) then
 						return
 					end
 				end
@@ -42263,7 +42299,7 @@ do
 				local n30 = 0
 
 				while true do
-					if p229.cancelled then
+					if interrupted(p229, actor, root) then
 						return
 					end
 
@@ -42271,10 +42307,17 @@ do
 						break
 					end
 
-					glideStep((p230 - HumanoidRootPart.Position).Magnitude, p230.Y - HumanoidRootPart.Position.Y, false, p230)
-					Humanoid:Move(Vector3.new(p230.X - HumanoidRootPart.Position.X, 0, p230.Z - HumanoidRootPart.Position.Z).Unit, false)
+					local delta = p230 - HumanoidRootPart.Position
+					local flat = Vector3.new(delta.X, 0, delta.Z)
+					if flat.Magnitude < 0.01 then
+						Humanoid:Move(Vector3.zero, false)
+					else
+						glideStep(flat.Magnitude, delta.Y, false, p230)
+						Humanoid:Move(flat.Unit, false)
+					end
 
 					local result = RunService.PreRender:Wait()
+					if interrupted(p229, actor, root) then return end
 
 					if not (os.clock() - now2 > 0.2) or not ((HumanoidRootPart.Position - Position2).magnitude < 0.1) then
 						Position2 = HumanoidRootPart.Position
@@ -48460,10 +48503,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							u1910 = os.clock() + 30
 						end
 
-						if part then
-							part:Destroy()
-						end
-
 						return true
 					end
 
@@ -50735,9 +50774,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						local v2221
 						local Position2 = v.Position
 
-						if p348 then
-							magnitude = p347[p348][name_]
-						else
+						local distances = p348 and p347 and p347[p348]
+						magnitude = distances and distances[k]
+						if not magnitude then
 							v2221 = u130(p344, p345, Position2, t12.vars.cannon)
 
 							if p344.cancelled then
@@ -50753,7 +50792,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							end
 						end
 
-						if not v2216 or v.Mobs.WerewolfCave and (Mobs.ForestMantis1 or Mobs.ForestMantis2) or magnitude and magnitude < v2216 then
+						if not v2216 or magnitude and (magnitude < v2216 or v.Mobs.WerewolfCave and (Mobs.ForestMantis1 or Mobs.ForestMantis2)) then
 							v2216 = magnitude
 							v2213 = k
 							v2215 = Position2
@@ -52529,6 +52568,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					}
 				}
 			}
+			local nextwake
 			t3.progression = function()
 				nextwake = nil
 				t1:Cancel("progression", t12.toys.prog, t1.task1, "cancelled", true)
@@ -52586,11 +52626,11 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 				if p388 == "BadgeBearersGuild" then
-					return u108 >= 15 and not t2.gates.BadgeGuild
+					return u108 >= 15 and t2.gates.BadgeGuild
 				end
 
 				if p388 == "MasterRoomShop" then
-					return u108 >= 15 and not t2.gates.AceRoom
+					return u108 >= 15 and t2.gates.AceRoom
 				end
 			end
 
@@ -52660,192 +52700,40 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 							if not p392.Totals.Purchases.Eggs[v .. "Bee"] then
 								if not p392.Totals.EggsReceived[v .. "Bee"] and t21.event[v] then
-									local Stinger, v2602, v2603, v2604, v2605, v2606, v2607, v2608, v2609, exitTo2, v2611, v2612
-
-									if v == "Gummy" then
-										if (p392.Eggs.Gumdrops or 0) >= 2500 then
-											v2602 = v .. " Bee Claimer"
-											v2603 = workspace.Toys[v2602]
-											v2604, v2605 = u60(t11.ToysText, LocalPlayer, v2603)
-
-											if not v2604 or v2605 == "Red" then
-												exitTo = 2
-
-												break
-											end
-
-											t6.status(nil, "Claiming", v, "Bee")
-
-											if not v133(p390, v2603.Platform.Position, v2602) then
-												exitTo = 3
-
-												break
-											end
-
-											v2606, v2607 = u60(t11.ToysText, LocalPlayer, v2603)
-											v2608 = v2606
-											v2609 = v2607
-
-											if not v2608 or v2609 == "Red" then
-												exitTo = 4
-
-												break
-											end
-
-											u60(remotes.Toys, LocalPlayer, v2603)
-											os.clock()
-											exitTo2 = nil
-
-											while v2608 and v2609 ~= "Red" do
-												if p390.cancelled then
-													exitTo2 = 1
-
-													break
-												end
-
-												v2611, v2612 = u60(ButtonText, LocalPlayer, v2603)
-												v2608 = v2611
-												v2609 = v2612
-												RunService.Heartbeat:Wait()
-											end
-
-											if exitTo2 == 1 then
-												exitTo = 5
-
-												break
-											end
-										elseif v == "Vicious" then
-											Stinger = p392.Eggs.Stinger or 0
-
-											if Stinger >= 250 then
-												v2602 = v .. " Bee Claimer"
-												v2603 = workspace.Toys[v2602]
-												v2604, v2605 = u60(t11.ToysText, LocalPlayer, v2603)
-
-												if not v2604 or v2605 == "Red" then
-													exitTo = 2
-
-													break
-												end
-
-												t6.status(nil, "Claiming", v, "Bee")
-
-												if not v133(p390, v2603.Platform.Position, v2602) then
-													exitTo = 3
-
-													break
-												end
-
-												v2606, v2607 = u60(t11.ToysText, LocalPlayer, v2603)
-												v2608 = v2606
-												v2609 = v2607
-
-												if not v2608 or v2609 == "Red" then
-													exitTo = 4
-
-													break
-												end
-
-												u60(remotes.Toys, LocalPlayer, v2603)
-												os.clock()
-												exitTo2 = nil
-
-												while v2608 and v2609 ~= "Red" do
-													if p390.cancelled then
-														exitTo2 = 1
-
-														break
-													end
-
-													v2611, v2612 = u60(ButtonText, LocalPlayer, v2603)
-													v2608 = v2611
-													v2609 = v2612
-													RunService.Heartbeat:Wait()
-												end
-
-												if exitTo2 == 1 then
-													exitTo = 5
-
-													break
-												end
-											elseif v ~= "Gummy" and v ~= "Vicious" then
-												v2598 = v
-												exitTo = 6
-
-												break
-											end
-										elseif v ~= "Gummy" and v ~= "Vicious" then
-											v2598 = v
-											exitTo = 6
-
-											break
-										end
-									elseif v == "Vicious" then
-										Stinger = p392.Eggs.Stinger or 0
-
-										if Stinger >= 250 then
-											v2602 = v .. " Bee Claimer"
-											v2603 = workspace.Toys[v2602]
-											v2604, v2605 = u60(t11.ToysText, LocalPlayer, v2603)
-
-											if not v2604 or v2605 == "Red" then
-												exitTo = 2
-
-												break
-											end
-
-											t6.status(nil, "Claiming", v, "Bee")
-
-											if not v133(p390, v2603.Platform.Position, v2602) then
-												exitTo = 3
-
-												break
-											end
-
-											v2606, v2607 = u60(t11.ToysText, LocalPlayer, v2603)
-											v2608 = v2606
-											v2609 = v2607
-
-											if not v2608 or v2609 == "Red" then
-												exitTo = 4
-
-												break
-											end
-
-											u60(remotes.Toys, LocalPlayer, v2603)
-											os.clock()
-											exitTo2 = nil
-
-											while v2608 and v2609 ~= "Red" do
-												if p390.cancelled then
-													exitTo2 = 1
-
-													break
-												end
-
-												v2611, v2612 = u60(ButtonText, LocalPlayer, v2603)
-												v2608 = v2611
-												v2609 = v2612
-												RunService.Heartbeat:Wait()
-											end
-
-											if exitTo2 == 1 then
-												exitTo = 5
-
-												break
-											end
-										elseif v ~= "Gummy" and v ~= "Vicious" then
-											v2598 = v
-											exitTo = 6
-
-											break
-										end
-									elseif v ~= "Gummy" and v ~= "Vicious" then
+									if v ~= "Gummy" and v ~= "Vicious" then
 										v2598 = v
 										exitTo = 6
-
 										break
 									end
+
+									local item = v == "Gummy" and "Gumdrops" or "Stinger"
+									local cost = v == "Gummy" and 2500 or 250
+									if (p392.Eggs[item] or 0) < cost then continue end
+
+									local name = v .. " Bee Claimer"
+									local toy = workspace.Toys:FindFirstChild(name)
+									local platform = toy and toy:FindFirstChild("Platform")
+									if not platform then
+										exitTo = 2
+										break
+									end
+									local text, color = u60(ButtonText, LocalPlayer, toy)
+									if not text or color == "Red" then
+										exitTo = 2
+										break
+									end
+									t6.status(nil, "Claiming", v, "Bee")
+									if not v133(p390, platform.Position, name) then return "restart" end
+									text, color = u60(ButtonText, LocalPlayer, toy)
+									if p390.cancelled or not text or color == "Red" then return "restart" end
+									u60(t11.Toys, LocalPlayer, toy)
+									local deadline = os.clock() + 5
+									repeat
+										RunService.Heartbeat:Wait()
+										if p390.cancelled or not toy.Parent then return "restart" end
+										text, color = u60(ButtonText, LocalPlayer, toy)
+										if os.clock() >= deadline then return true end
+									until not text or color == "Red"
 								end
 							end
 						end
@@ -52859,18 +52747,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								return true
 							end
 						else
-							if exitTo == 3 then
-								return "restart"
-							end
-
-							if exitTo == 4 then
-								return "restart"
-							end
-
-							if exitTo == 5 then
-								return "restart"
-							end
-
 							if exitTo == 6 then
 								local t164 = {
 									Category = "Eggs",
@@ -52885,8 +52761,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 										return "restart"
 									end
 
+									local actor, root = Humanoid, HumanoidRootPart
 									wait(0.25)
-
+									if interrupted(p390, actor, root) then return true end
 									if Events.ItemPackageEvent:InvokeServer("Purchase", t164) then
 										wait(0.25)
 										u60(ClientStatCache.Update)
@@ -52907,22 +52784,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					elseif not p391.present and p391.purchase then
 						if next(p394) then
 							return
-						end
-
-						if u108 >= 15 and p392.Badges then
-							local Goo = p392.Badges.Goo or 0
-						end
-
-						if u108 >= 15 then
-						end
-
-						if u108 >= 15 then
-						end
-
-						if u108 >= 10 then
-						end
-
-						if u108 >= 15 then
 						end
 
 						local ipairs_ = ipairs
@@ -52996,7 +52857,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 												end
 											end
 										else
-											local v2643, v2644, v2645 = ipairs(p392[s10 == "Accessory" and "Accessories" or s10 .. "s"])
+											local v2643, v2644, v2645 = ipairs(p392[s10 == "Accessory" and "Accessories" or s10 .. "s"] or {})
 
 											for _, v2 in v2643, v2644, v2645 do
 												local v2648 = table.find(v2626, v2)
@@ -53019,6 +52880,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 											end
 
 											local v2649 = u60(t11.ItemPackages.GetCost, t165, p392)
+											if type(v2649) ~= "table" then return true end
 											local Value4 = LocalPlayer.CoreStats.Honey.Value
 											local v2651 = true
 
@@ -53053,10 +52915,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 											end
 
 											if v2651 and s10 == "Sprinkler" then
-												v2651 = not u60(t11.StatReqs, p392, {
+												v2651 = u60(t11.StatReqs, p392, {
 													Type = "Earn Badges",
 													Amount = 10,
-													Tier = buy
+													Tier = v2627
 												})
 											end
 
@@ -53196,12 +53058,19 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 						t6.status(nil, "Buying", v2685.Type, "from", k)
 
-						if not v133(p397, t27[k], k, nil, true) then
+						local arrived
+						if k == "GummyBearShop" then
+							arrived = handlers["Glue Dispenser"](p397, t27[k])
+						elseif t27[k] then
+							arrived = v133(p397, t27[k], k, nil, true)
+						end
+						if not arrived then
 							return true
 						end
 
+						local actor, root = Humanoid, HumanoidRootPart
 						wait(0.25)
-
+						if interrupted(p397, actor, root) then return true end
 						if Events.ItemPackageEvent:InvokeServer("Purchase", v2685) then
 							wait(0.25)
 							u60(ClientStatCache.Update)
@@ -53264,8 +53133,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							end
 
 							t171.Category = category
+							local actor, root = Humanoid, HumanoidRootPart
 							wait(0.25)
-
+							if interrupted(p397, actor, root) then return true end
 							if Events.ItemPackageEvent:InvokeServer("Equip", t171) then
 								wait(0.25)
 								u60(ClientStatCache.Update)
@@ -53881,9 +53751,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local magnitude
 				local v2793
 
-				if p412 then
-					magnitude = p411[p412][k]
-				else
+				local distances = p412 and p411 and p411[p412]
+				magnitude = distances and distances[k]
+				if not magnitude then
 					v2793 = u130(p408, p409, Position2, t12.vars.cannon)
 
 					if p408.cancelled then
@@ -55655,7 +55525,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 
 			if not v2969 then
-				if not found then
+				if not next(combococonut) then
 					t1.tasks.combococonutfield = nil
 				end
 
@@ -57140,6 +57010,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		end
 	end, true, "graphstatus2", { "ignorestatus" })
 	t1:Add("combococonut", function(p460, p461)
+		local actor, root = Humanoid, HumanoidRootPart
+		if interrupted(p460, actor, root) then return true end
 		if t12.autofarm.comboamount < 100 then
 			local coconutCombo, v3134 = u60(BuffTile.GetBuffInfo, "Coconut Combo")
 
@@ -57153,7 +57025,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		local v3137
 
 			for k, v in pairs(combococonut) do
-				if p460.cancelled or p460.cancelled2 then
+				if interrupted(p460, actor, root) or p460.cancelled2 then
 					return true
 				end
 
@@ -57175,7 +57047,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					local v3144 = v3142 * v3142 + v3143 * v3143
 					local walkspeed2 = Humanoid.WalkSpeed
 
-					if v.End - (os.clock() + v3144 / (walkspeed2 * walkspeed2)) > 1 then
+					if walkspeed2 <= 0 then continue end
+					if v.End - (os.clock() + math.sqrt(v3144) / walkspeed2) > 1 then
 						continue
 					end
 				end
@@ -57203,7 +57076,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			local exitTo
 
 			while true do
-				if p460.cancelled or p460.cancelled2 or not combococonut[v3137] then
+				if interrupted(p460, actor, root) or p460.cancelled2 or not combococonut[v3137] or os.clock() >= combococonut[v3137].End then
 					exitTo = 1
 
 					break
@@ -57222,6 +57095,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				Humanoid:Move(Vector3.new(v3154, 0, v3155).Unit, false)
 
 				local result = RunService.PreRender:Wait()
+				if interrupted(p460, actor, root) then return true end
 
 				if not (os.clock() - now2 > 0.2) or not ((HumanoidRootPart.Position - Position2).magnitude < 0.1) then
 					Position2 = HumanoidRootPart.Position
@@ -57246,12 +57120,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 
 		if p461 then
-			while not (p460.cancelled or p460.cancelled2 or not combococonut[v3137]) do
+			while not (interrupted(p460, actor, root) or p460.cancelled2 or not combococonut[v3137] or os.clock() >= combococonut[v3137].End) do
 				Humanoid:Move(Vector3.zero, false)
 				RunService.PreRender:Wait()
 			end
 		else
-			while not (p460.cancelled or p460.cancelled2 or not combococonut[v3137]) do
+			while not (interrupted(p460, actor, root) or p460.cancelled2 or not combococonut[v3137] or os.clock() >= combococonut[v3137].End) do
 				RunService.Heartbeat:Wait()
 			end
 		end
@@ -57727,6 +57601,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		end
 	end, true, "precise", { "loot" })
 	t1:Add("showers", function(p471, p472)
+		local actor, root = Humanoid, HumanoidRootPart
+		if interrupted(p471, actor, root) then return true end
 		local shower = t18.shower
 		local v3264
 		local v3265
@@ -57734,7 +57610,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		local Start
 
 			for k, v in pairs(shower) do
-				if p471.cancelled then
+				if interrupted(p471, actor, root) then
 					return true
 				end
 
@@ -57760,7 +57636,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					local v3276 = v3274 * v3274 + v3275 * v3275
 					local Start2 = v.Start
 					local walkspeed2 = Humanoid.WalkSpeed
-					local v3279 = v3276 / (walkspeed2 * walkspeed2)
+					if walkspeed2 <= 0 then continue end
+					local v3279 = math.sqrt(v3276) / walkspeed2
 					local v3280 = os.clock() + v3279
 
 					if (not p472 or not (v.End - v3280 > 1)) and v3280 < Start2 + 1.75 then
@@ -57801,7 +57678,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			local exitTo
 
 			while true do
-				if p471.cancelled or p471.cancelled2 or not shower[v3265] then
+				if interrupted(p471, actor, root) or p471.cancelled2 or not shower[v3265] or os.clock() >= shower[v3265].End then
 					exitTo = 1
 
 					break
@@ -57820,6 +57697,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				Humanoid:Move(Vector3.new(v3292, 0, v3293).Unit, false)
 
 				local result = RunService.PreRender:Wait()
+				if interrupted(p471, actor, root) then return true end
 
 				if not (os.clock() - now2 > 0.2) or not ((HumanoidRootPart.Position - Position2).magnitude < 0.1) then
 					Position2 = HumanoidRootPart.Position
@@ -57844,8 +57722,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 
 		if p472 then
-			while not p471.cancelled do
-				if p471.cancelled2 or not shower[v3265] then
+			while not interrupted(p471, actor, root) do
+				if p471.cancelled2 or not shower[v3265] or os.clock() >= shower[v3265].End then
 					break
 				end
 
@@ -57853,7 +57731,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				RunService.PreRender:Wait()
 			end
 		else
-			while not (p471.cancelled or p471.cancelled2 or not shower[v3265]) do
+			while not (interrupted(p471, actor, root) or p471.cancelled2 or not shower[v3265] or os.clock() >= shower[v3265].End) do
 				RunService.Heartbeat:Wait()
 			end
 		end
@@ -57989,6 +57867,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 	do
 		t1:Add("dupedsmiley", function(p474)
+			local actor, root = Humanoid, HumanoidRootPart
+			if interrupted(p474, actor, root) then return true end
 			if not (t12.autofarm.dupedtokens or not not t12.autoquest.enabled and t30.tasks.dupedtokens) then
 				return
 			end
@@ -58092,7 +57972,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			local v3359
 
 			for k, v in pairs(dupedsmiley) do
-				if p474.cancelled or p474.cancelled2 then
+				if interrupted(p474, actor, root) or p474.cancelled2 then
 					return true
 				end
 
@@ -58147,7 +58027,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			local n86 = 0
 
 			while true do
-				if p474.cancelled or p474.cancelled2 or not dupedsmiley[v3357] then
+				if interrupted(p474, actor, root) or p474.cancelled2 or not dupedsmiley[v3357] then
 					return true
 				end
 
@@ -58155,7 +58035,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local v3372 = v3358.Position.Z - HumanoidRootPart.Position.Z
 
 				if v3358.ChargeStart or v3371 * v3371 + v3372 * v3372 < 16 then
-					while not p474.cancelled and not p474.cancelled2 and v3358.ChargeStart and os.clock() - v3358.ChargeStart < 1 do
+					while not interrupted(p474, actor, root) and not p474.cancelled2 and v3358.ChargeStart and os.clock() - v3358.ChargeStart < 1 do
 						RunService.Heartbeat:Wait()
 					end
 
@@ -58165,6 +58045,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				Humanoid:Move(Vector3.new(v3371, 0, v3372).Unit, false)
 
 				local result = RunService.PreRender:Wait()
+				if interrupted(p474, actor, root) then return true end
 
 				if not (os.clock() - now2 > 0.2) or not ((HumanoidRootPart.Position - Position2).magnitude < 0.1) then
 					Position2 = HumanoidRootPart.Position
@@ -58510,6 +58391,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 		end, true, "petals", { "loot" })
 		t1:Add("dupedtokens", function(p477)
+			local actor, root = Humanoid, HumanoidRootPart
+			if interrupted(p477, actor, root) then return true end
 			if not t12.autofarm.dupedtokens then
 				if not t12.autoquest.enabled or not t30.tasks.dupedtokens then
 					return
@@ -58523,7 +58406,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			local v3422
 
 			for k, dupedtoken in pairs(dupedtokens) do
-				if p477.cancelled or p477.cancelled2 then
+				if interrupted(p477, actor, root) or p477.cancelled2 then
 					return true
 				end
 
@@ -58584,7 +58467,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			local n88 = 0
 
 			while true do
-				if p477.cancelled then
+				if interrupted(p477, actor, root) then
 					return true
 				end
 
@@ -58599,6 +58482,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					Humanoid:Move(Vector3.new(v3434, 0, v3435).Unit, false)
 
 					local result = RunService.PreRender:Wait()
+					if interrupted(p477, actor, root) then return true end
 
 					if not (os.clock() - now2 > 0.2) or not ((HumanoidRootPart.Position - Position2).magnitude < 0.1) then
 						Position2 = HumanoidRootPart.Position
@@ -58614,7 +58498,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 
-				while not (p477.cancelled or p477.cancelled2) do
+				while not (interrupted(p477, actor, root) or p477.cancelled2) do
 					if v3421.ChargeStart and os.clock() - v3421.ChargeStart < 1 then
 						RunService.Heartbeat:Wait()
 
@@ -58630,9 +58514,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			return true
 		end, true, "dupedtokens", { "loot" })
 		t1:Add("coconuts", function(p478)
-			local v3437 = t12.convert.coconut and LocalPlayer.CoreStats.Pollen.Value / LocalPlayer.CoreStats.Capacity.Value * 100 >= t12.convert.coconutat
+			local actor, root = Humanoid, HumanoidRootPart
+			if interrupted(p478, actor, root) then return true end
+			local v3437 = conversionCoconut()
 
 			if not (v3437 or t12.autofarm.coconuts) then
+				t1.tasks.coconuts = nil
 				return
 			end
 
@@ -58643,7 +58530,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			local Start
 
 				for k, v in pairs(coconut) do
-					if p478.cancelled or p478.cancelled2 then
+					if interrupted(p478, actor, root) or p478.cancelled2 then
 						return true
 					end
 
@@ -58665,7 +58552,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						local v3451 = v3449 * v3449 + v3450 * v3450
 						local Start2 = v.Start
 						local walkspeed2 = Humanoid.WalkSpeed
-						local v3454 = v3451 / (walkspeed2 * walkspeed2)
+						if walkspeed2 <= 0 then continue end
+						local v3454 = math.sqrt(v3451) / walkspeed2
 						local v3455 = os.clock() + v3454
 
 						if v3455 < Start2 + 2.5 then
@@ -58708,7 +58596,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local exitTo
 
 				while true do
-					if p478.cancelled or p478.cancelled2 or not coconut[v3440] then
+					if interrupted(p478, actor, root) or p478.cancelled2 or not coconut[v3440] or os.clock() >= coconut[v3440].End then
 						exitTo = 1
 
 						break
@@ -58727,6 +58615,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					Humanoid:Move(Vector3.new(v3467, 0, v3468).Unit, false)
 
 					local result = RunService.PreRender:Wait()
+					if interrupted(p478, actor, root) then return true end
 
 					if not (os.clock() - now2 > 0.2) then
 						Position2 = HumanoidRootPart.Position
@@ -58757,7 +58646,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					return true
 				end
 
-			while not (p478.cancelled or p478.cancelled2 or not coconut[v3440]) do
+			while not (interrupted(p478, actor, root) or p478.cancelled2 or not coconut[v3440] or os.clock() >= coconut[v3440].End) do
 				RunService.Heartbeat:Wait()
 			end
 
@@ -58946,6 +58835,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				v3517 = true
 
 				if v.Field == u65 then
+					if not v.Plane or not v.Plane.Parent then
+						cloud[k] = nil
+						continue
+					end
 					local Position2 = v.Plane.Position
 					local v3524 = Position2.X - HumanoidRootPart.Position.X
 					local v3525 = Position2.Z - HumanoidRootPart.Position.Z
@@ -59052,6 +58945,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				v3541 = true
 
 				if v.Field == u65 then
+					if not v.Plane or not v.Plane.Parent then
+						fuzzbomb[k] = nil
+						continue
+					end
 					local Position2 = v.Plane.Position
 					local v3548 = Position2.X - HumanoidRootPart.Position.X
 					local v3549 = Position2.Z - HumanoidRootPart.Position.Z
@@ -62895,7 +62792,7 @@ do
 				v4164 = {
 					false,
 					false,
-					not passive and p614 or nil
+					not string.find(p613, "Passive", 1, true) and p614 or nil
 				}
 				p612[p613] = v4164
 			end
@@ -63389,7 +63286,7 @@ do
 
 			v4105(t235, p636)
 
-			for _, v in ipairs(t234) do
+			for i, v in ipairs(t234) do
 				local t237 = {}
 
 				table.insert(t237, v)
@@ -63552,7 +63449,7 @@ do
 				end
 			end
 
-			for _, v in ipairs(t238) do
+			for i, v in ipairs(t238) do
 				local t242 = {}
 
 				table.insert(t242, v)
@@ -63737,8 +63634,7 @@ do
 
 			for k in pairs(t11.BeeMutationTypes) do
 				table.insert(t248, {
-					Name = k,
-					Mutation = mutation_
+					Name = k
 				})
 			end
 
@@ -65575,7 +65471,7 @@ do
 						table.insert(visible, node)
 						local open = node.children and expanded[node.id]
 						if open then
-							if node.have >= node.need then table.insert(visible, {title = "Recipe for 1 (already stocked)", guides = guides}) end
+							if node.have >= node.need then table.insert(visible, {title = "Recipe for 1 (already stocked)", guides = nextPath}) end
 							visit(node.children, nextPath)
 						end
 					end
@@ -70133,16 +70029,13 @@ local p2ok, p2err = pcall(function()
 						t5.ToggleFolder(ap.folders.spider, true)
 					end)
 				end
-				pcall(function()
-					if ScrollingFrame then
-						for _, button in ipairs(ScrollingFrame:GetChildren()) do
-							if button:IsA("TextButton") and type(button.Text) == "string" and string.find(button.Text, "Progress", 1, true) then
-								firesignal(button.MouseButton1Click)
-								break
-							end
-						end
+				for _, entry in ipairs(t8.featureSearch.Entries) do
+					if entry.IsTab and entry.Tab == "Progress" then
+						t8.featureSearch.SetExpanded(true)
+						entry.SelectTab()
+						break
 					end
-				end)
+				end
 			end
 		end
 	end

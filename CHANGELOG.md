@@ -4,6 +4,10 @@ Record every change here. New entries go under Unreleased.
 When releasing, move entries under the version and release date.
 
 ## Unreleased
+- Fixed walk timing, missing route actions, cancellation and stale targets.
+  Corrected mob distances, toy fallback, event bee claims, sprinkler tiers,
+  shop access checks, conversion coconuts and Progress UI references.
+  Added optional movement warnings and a walk verification checklist.
 - Added Studio geometry findings and route counts by collision group to docs/code.md.
 
 - Reuse the last route goal, build paths in linear time after search,

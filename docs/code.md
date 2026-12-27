@@ -329,3 +329,26 @@ For Players, only Default, GlobalBarriers and PlayerBarriers contribute.
 Check the live root group and collision rules before changing a route.
 Boxes include slopes and floors. Special moves can follow curved paths.
 Confirm stalls in play before removing any edge.
+
+### Walk-only checks
+
+Set `_G.AtlasNavigationDebug = true` to log a missing route, an unknown
+action, stalled movement or a missed arrival radius. Set it to false to
+stop. Warnings go to Output. No file or network logging is added.
+
+- Reset links use ordinary walking with no optional launch. Unknown labels
+  stop the route. Mob and toy plans use the graph if a distance is missing.
+- Timed field tasks estimate seconds as horizontal distance / WalkSpeed.
+  Check Showers and both coconut modes at different speeds. Try conversion
+  with Farm Coconuts off. Check that a removed cloud or fuzz bomb releases
+  the walk. A cloud boost wait is limited to six seconds after first entry.
+- Check cancellation during shop travel and just before purchase. Test
+  Badge Guild, Ace Room and each sprinkler tier with locked and unlocked stats.
+  The event bee claim confirmation wait is limited to five seconds.
+- In Studio or a live test, check the Gummy Bear shop, King Beetle, cannons,
+  portal exits, Blender, Memory Match, Map Loot, mob routes and field changes.
+  Verify the Progress tab opens and nectar values update. Confirm normal
+  farming resumes after a rune, anomaly, death or interrupted task.
+
+Registration checks cover task order. They cannot establish that live game
+objects, movement, server responses and other players behave as expected.
