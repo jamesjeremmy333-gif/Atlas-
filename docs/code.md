@@ -352,3 +352,5 @@ stop navigation diagnostics. If the GUI rejects status updates, Atlas retries af
 
 Registration checks cover task order. They cannot establish that live game
 objects, movement, server responses and other players behave as expected.
+
+SF2 prints `[Atlas SF2] loading` on startup. Tasks queue status text for the UI Heartbeat listener. The queue holds up to 30 updates and merges consecutive quiet statuses.

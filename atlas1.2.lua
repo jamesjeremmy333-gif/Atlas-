@@ -1,9 +1,10 @@
 
-if _G.loading then return end
+if _G.loading then warn("[Atlas SF2] load already in progress") return end
 
 if not getthreadidentity or getthreadidentity()<8 then return(cloneref and cloneref(game:GetService("StarterGui")) or game:GetService("StarterGui")):SetCore("SendNotification",{Title="Warning",Text="Your executor is not supported.",Duration=10})end
 
 _G.loading = true
+print("[Atlas SF2] loading")
 if _G.AtlasNavigationDebug == nil then _G.AtlasNavigationDebug = true end
 
 
@@ -60728,7 +60729,9 @@ do
 				end
 			end
 		end
-		-- A scheduler thread may lack access to the console. Retry without blocking farm.
+		-- Only the UI listener touches status Instances. Keep at most one pending
+		-- quiet update and preserve distinct log entries up to the console limit.
+		local pending, pendingQuiet = {}, {}
 		local retryStatusAt, lastFallback = 0, nil
 		t6.status = function(quiet, ...)
 			local count = select("#", ...)
@@ -60737,21 +60740,39 @@ do
 				parts[i] = tostring(select(i, ...))
 			end
 			local message = table.concat(parts, " ")
-			local now = os.clock()
-			if now >= retryStatusAt then
-				local ok, reason = pcall(renderStatus, quiet, message)
-				if ok then
-					retryStatusAt, lastFallback = 0, nil
-					return
+			local n = #pending
+			if pending[n] == message then return end
+			if not pendingQuiet[n] then
+				if n == 30 then
+					table.remove(pending, 1)
+					table.remove(pendingQuiet, 1)
 				end
-				if retryStatusAt == 0 then warn("[Atlas] GUI status unavailable", reason) end
-				retryStatusAt = now + 5
+				n = #pending + 1
 			end
-			if message ~= lastFallback and (_G.AtlasNavigationDebug or not quiet) then
-				print("[Atlas] " .. message)
-				lastFallback = message
-			end
+			pending[n], pendingQuiet[n] = message, not not quiet
 		end
+		t10:Add("consoleStatus", RunService.Heartbeat:Connect(function()
+			if #pending == 0 then return end
+			local now = os.clock()
+			for i, message in ipairs(pending) do
+				local quiet = pendingQuiet[i]
+				if now >= retryStatusAt then
+					local ok, reason = pcall(renderStatus, quiet, message)
+					if ok then
+						retryStatusAt, lastFallback = 0, nil
+						continue
+					end
+					if retryStatusAt == 0 then warn("[Atlas SF2] GUI status unavailable", reason) end
+					retryStatusAt = now + 5
+				end
+				if message ~= lastFallback and (_G.AtlasNavigationDebug or not quiet) then
+					print("[Atlas SF2] " .. message)
+					lastFallback = message
+				end
+			end
+			table.clear(pending)
+			table.clear(pendingQuiet)
+		end))
 		t6.print = function(p503, p504, ...)
 			local value = select("#", ...)
 			local v3870 = table.create(value)
@@ -61014,7 +61035,7 @@ do
 				t5.RefreshFolder(c)
 			end
 		end)
-		t8.featureSearch.Header, t8.featureSearch.SetExpanded = v100(ImageLabel, "Atlas v1.2", function(p508)
+		t8.featureSearch.Header, t8.featureSearch.SetExpanded = v100(ImageLabel, "Atlas v1.2 SF2", function(p508)
 			Frame4.Visible = p508
 			TweenService:Create(ImageLabel, TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In), {
 				Size = p508 and UDim2.fromOffset(vector22.X, vector22.Y) or UDim2.fromOffset(vector22.X, 25)
@@ -74163,7 +74184,7 @@ _G.loading = nil
 		t5.SetTextBox(config.title, vars.title)
 
 		if not vars.title or vars.title == "" then
-			config.title.Callback("Atlas v1.2")
+			config.title.Callback("Atlas v1.2 SF2")
 		end
 
 		t5.SetTextBox(config.background, vars.background)

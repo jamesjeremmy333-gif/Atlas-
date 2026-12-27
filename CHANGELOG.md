@@ -5,6 +5,8 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- SF2 queues status text for a UI Heartbeat listener so setfield can run without GUI access.
+
 - Enabled navigation debug by default. GUI console access errors now fall back
   to Output so field selection can continue into farming.
 - Fixed walk timing, missing route actions, cancellation and stale targets.
