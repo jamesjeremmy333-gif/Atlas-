@@ -93,19 +93,27 @@ for this branch. Change that URL when releasing. If the executor has no queue,
 manual Rejoin proceeds without autoload. A failed request shows the engine
 error. Auto Rejoin retries its own failed teleport at most twice.
 
+Mob ESP checks Heartbeat with a 0.05 s minimum interval.
 Open Combat > Mob ESP and enable Mob Box Filled ESP. Show Mobs saves
 individual checkmarks for Stick Bug, Robo Bear and Ant families, Mondo Chick,
 Vicious Bee, Commando Chick, Coconut Crab, Zombie and Slime. New presets
 start with all types checked. Existing selections stay unchanged.
 Uncheck every type to hide everything. Unlisted mobs such as Windy are excluded.
 
-Auto draws one model bounds box per selected mob. Cube uses its longest
-side for all axes. Coconut Crab uses the whole CrabModel when it has a body
-outside Claws, otherwise the monster model. Only the three closest eligible
-attack markers are drawn across all mobs. Distant attacks may be hidden.
+Auto highlights the whole Stick Bug model and its relatives. Other mobs use
+named hitboxes, visible parts or model bounds. Cube uses the longest side
+for all three axes. Coconut Crab uses one shell or solid body part, with
+an edge limit of 14 studs. Leg and claw motion does not resize the cube.
 Mob Color and Attack Color reset to orange and red.
 Transparency ranges from 0 (solid) to 100 (invisible) and defaults to 50.
 
+For Coconut Crab, ESP looks for CrabModel in Workspace or Toys. Auto
+highlights the rig when it has a visible body outside Claws. Otherwise
+the regular monster supplies the body. Both modes track Claw1 and Claw2
+on each side. The dot follows Part1.DamagePos. It marks an attachment,
+not a confirmed damage radius.
+
+A gold arrow follows Spinner movement along the ground. It hides at rest.
 Spinners have no timer. Other countdowns use a high-contrast 19 px label.
 IN counts down to activation, HIT to a warning disk ending and END to expiry.
 Atlas reads server timestamps or durations where available. Otherwise it

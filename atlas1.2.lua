@@ -65977,7 +65977,7 @@ do
 			"Mondo Chick", "Vicious Bee", "Gifted Vicious Bee", "Commando Chick", "Coconut Crab"
 		}
 		combat.mobESP = v3818("Mob Box Filled ESP", esp, nil, combat2, "mobESP", {
-			Tooltip = "One box per model, including the whole crab. Shows up to three nearby attack zones. Timers marked ~ are estimates."
+			Tooltip = "Auto highlights Stick Bug silhouettes. Crab Cube follows the shell and tracks claws separately. ~ means estimated time.\nFire Ant trails require Hide Flowers to be off."
 		})
 		combat.mobTargets = v3820("Show Mobs", esp, targets, nil, nil, combat2, "mobTargets", {
 			Multiple = true, Full = true
@@ -66010,6 +66010,10 @@ do
 				return name and (not filter or filter[name])
 			end
 			local extras = {}
+			local highlights = instanceNew("Folder")
+			highlights.Name = "AtlasMobOutlines"
+			highlights.Parent = workspace
+			ScreenGui.Destroying:Connect(function() highlights:Destroy() end)
 			local function extraMob(item)
 				local name = identify(item.Name)
 				if name and (name:find("Cog") or name:find("Mechsquito") or name == "Stick Bug Totem"
@@ -66095,6 +66099,7 @@ do
 				box.Size = size
 				box.CFrame = offset
 			end
+			-- Screen-space timer and a world-space arrow use separate frames of reference.
 			local function countdown(part, mark, now, server)
 				local source = mark.source
 				local activate = source:GetAttribute("ActivateAt") or source:GetAttribute("SpawnTime")
@@ -66144,6 +66149,35 @@ do
 				timer.Time.Rim.Color = left <= 1 and Color3.fromRGB(255, 85, 65) or Color3.fromRGB(117, 162, 220)
 				timer.Time.Text = string.format("%s%.1fs", prefix, math.ceil(left * 10) / 10)
 			end
+			local function direction(part, mark)
+				local position = part.Position
+				local previous = mark.position
+				mark.position = position
+				if not previous then return end
+				local delta = Vector3.new(position.X - previous.X, 0, position.Z - previous.Z)
+				local box = boxes[part]
+				local moving = delta.Magnitude > 0.015 and delta.Magnitude < 15
+				if not moving and not box:FindFirstChild("Arrow1") then return end
+				local aim = moving and part.CFrame:ToObjectSpace(CFrame.lookAt(position, position + delta))
+				for i = 1, 3 do
+					local id = "Arrow" .. i
+					local bar = box:FindFirstChild(id)
+					if not bar then
+						bar = instanceNew("BoxHandleAdornment")
+						bar.Name, bar.Adornee = id, part
+						bar.AlwaysOnTop, bar.ZIndex = true, 4
+						bar.Size = Vector3.new(0.36, 0.25, i == 1 and 6 or 2.5)
+						bar.Color3 = Color3.fromRGB(255, 229, 121)
+						bar.Parent = box
+					end
+					bar.Visible = moving
+					if moving then
+						local side = i == 2 and 1 or -1
+						bar.CFrame = aim * (i == 1 and CFrame.new(0, 1, -4)
+							or CFrame.new(side * 0.88, 1, -6.12) * CFrame.Angles(0, side * math.pi / 4, 0))
+					end
+				end
+			end
 			local function bodySize(size, cube, bee)
 				if bee then
 					-- A wild bee may only expose a tiny moving root.
@@ -66153,23 +66187,87 @@ do
 				local edge = math.max(size.X, size.Y, size.Z)
 				return Vector3.new(edge, edge, edge)
 			end
+			local function drawClaw(side)
+				local found = false
+				for _, name in ipairs({"Claw1", "Claw2"}) do
+					local jaw = side:FindFirstChild(name)
+					if jaw and jaw:IsA("BasePart") then
+						show(jaw, jaw, jaw.Size, CFrame.identity, true)
+						found = true
+					end
+				end
+				local pivot = side:FindFirstChild("Part1")
+				local point = pivot and pivot:FindFirstChild("DamagePos")
+				if not point or not point:IsA("Attachment") or not pivot:IsA("BasePart") then return found end
+				local dot = boxes[point]
+				if not dot then
+					dot = instanceNew("SphereHandleAdornment")
+					dot.Name, dot.Radius = "AtlasDamagePos", 0.85
+					dot.AlwaysOnTop, dot.ZIndex = true, 3
+					dot.Parent = ScreenGui
+					boxes[point] = dot
+				end
+				drawn[point] = true
+				dot.Adornee, dot.CFrame = pivot, point.CFrame
+				dot.Color3 = attackColor
+				dot.Transparency = ((t12.combat.mobTransparency or 50) / 100) ^ 2
+				return found
+			end
+
 			local function drawCrabRig()
 				if not selected("Coconut Crab") then return end
-				local toys = workspace:FindFirstChild("Toys")
-				local rig = workspace:FindFirstChild("CrabModel") or (toys and toys:FindFirstChild("CrabModel"))
-				if not rig or not rig:IsA("Model") then return end
-				local claws = rig:FindFirstChild("Claws")
-				for _, part in ipairs(rig:GetChildren()) do
-					if part ~= claws and (part:IsA("BasePart") or part:IsA("Model")) then return rig end
+				local rig = workspace:FindFirstChild("CrabModel")
+				if not rig then
+					local toys = workspace:FindFirstChild("Toys")
+					rig = toys and toys:FindFirstChild("CrabModel")
 				end
+				if not rig or not rig:IsA("Model") then return end
+				local humanoid = rig:FindFirstChildOfClass("Humanoid")
+				if humanoid and humanoid.Health <= 0 then return end
+				local claws = rig:FindFirstChild("Claws")
+				if not claws then return end
+				local left = claws:FindFirstChild("LeftClaw")
+				local right = claws:FindFirstChild("RightClaw")
+				local hasLeft = left and drawClaw(left)
+				local hasRight = right and drawClaw(right)
+				-- Some rigs hold only the animated claws. Keep the monster body in that case.
+				for _, part in ipairs(rig:GetDescendants()) do
+					if part:IsA("BasePart") and part.Transparency < 1 and not part:IsDescendantOf(claws) then
+						return rig, hasLeft and hasRight
+					end
+				end
+				return nil, hasLeft and hasRight
+			end
+			-- Legs and pincers move far outside the shell. Anchor the cube to one solid part.
+			local function crabCube(model, fallback)
+				local claws = model:FindFirstChild("Claws")
+				local body, best
+				for _, part in ipairs(model:GetDescendants()) do
+					if not part:IsA("BasePart") or part.Transparency >= 1 or markers[part]
+						or (claws and part:IsDescendantOf(claws)) then continue end
+					local name = part.Name:lower()
+					if name:find("claw", 1, true) or name:find("leg", 1, true) or name:find("arm", 1, true)
+						or name:find("hitbox", 1, true) or name == "collision" or name == "hurtbox" or name == "humanoidrootpart" then continue end
+					local size = part.Size
+					local thickness = math.min(size.X, size.Y, size.Z)
+					local shell = name == "carapace" or name == "shell" or name == "coconut" or name == "body"
+					local score = thickness * (shell and 2 or 1)
+					if not best or score > best then body, best = part, score end
+				end
+				body = body or fallback
+				local size = body.Size
+				local edge = math.clamp(math.max(size.X, size.Y, size.Z), 1, 14)
+				show(model, body, Vector3.new(edge, edge, edge), CFrame.identity, false)
 			end
 			local function drawMob(mob, cube, rig)
 				local target = mob == rig and "Coconut Crab" or identify(mob.Name)
 				if not selected(target) or (rig and mob ~= rig and target == "Coconut Crab") then return end
+				local silhouette = mob == rig or target:sub(1, 5) == "Stick"
 				local name = mob.Name:lower()
 				local bee = name:find("vicious", 1, true)
 				if mob:IsA("BasePart") then
 					if markers[mob] then return end
+					if cube and target == "Coconut Crab" then return crabCube(mob, mob) end
 					show(mob, mob, bodySize(mob.Size, cube, bee), CFrame.identity, false)
 					return
 				end
@@ -66178,6 +66276,46 @@ do
 				if humanoid and humanoid.Health <= 0 then return end
 				local anchor = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChildWhichIsA("BasePart", true)
 				if not anchor or not anchor:IsA("BasePart") then return end
+				local crab = name:find("crab", 1, true)
+				if not cube and not silhouette then
+					local visible, shapes = {}, {}
+					for _, part in ipairs(mob:GetDescendants()) do
+						if not part:IsA("BasePart") or markers[part] then continue end
+						local key = part.Name:lower()
+						if key:find("hitbox", 1, true) or key == "hurtbox" or key == "collision" then
+							table.insert(shapes, part)
+						elseif part.Transparency < 1 then
+							table.insert(visible, part)
+						end
+					end
+					-- Crab limbs can extend far outside the central collision part.
+					local parts = (#shapes > 0 and not crab) and shapes or visible
+					if #parts > 0 and (not bee or #shapes > 0) then
+						for _, part in ipairs(parts) do
+							show(part, part, part.Size, CFrame.identity, false)
+						end
+						return
+					end
+				end
+				if silhouette and not cube then
+					local outline = boxes[mob]
+					if not outline or not outline:IsA("Highlight") then
+						clear(mob)
+						outline = instanceNew("Highlight")
+						outline.Adornee = mob
+						outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+						outline.Parent = highlights
+						boxes[mob] = outline
+					end
+					drawn[mob] = true
+					outline.FillColor, outline.OutlineColor = mobColor, mobColor
+					outline.FillTransparency = (t12.combat.mobTransparency or 50) / 100
+					outline.OutlineTransparency = outline.FillTransparency ^ 2
+					return
+				elseif boxes[mob] and boxes[mob]:IsA("Highlight") then
+					clear(mob)
+				end
+				if cube and crab then return crabCube(mob, anchor) end
 				local center, size = mob:GetBoundingBox()
 				show(mob, anchor, bodySize(size, cube, bee), anchor.CFrame:ToObjectSpace(center), false)
 			end
@@ -66220,7 +66358,7 @@ do
 				elapsed = 0
 				table.clear(drawn)
 				local cube = t12.combat.mobShape == "Cube"
-				local rig = drawCrabRig()
+				local rig, bothClaws = drawCrabRig()
 				if rig then drawMob(rig, cube, rig) end
 				for _, mob in ipairs(monsters:GetChildren()) do drawMob(mob, cube, rig) end
 				for mob in pairs(extras) do drawMob(mob, cube) end
@@ -66233,20 +66371,9 @@ do
 					end
 				end
 				local now, server = os.clock(), workspace:GetServerTimeNow()
-				local nearest = {}
-				local function consider(part, mark, size)
-					local distance = (part.Position - HumanoidRootPart.Position).Magnitude
-					for i = 1, 3 do
-						if not nearest[i] or distance < nearest[i].distance then
-							table.insert(nearest, i, {part = part, mark = mark, size = size, distance = distance})
-							nearest[4] = nil
-							break
-						end
-					end
-				end
 				for part, mark in pairs(markers) do
 					local owner = mark.owner
-					if owner == "Coconut Crab" and mark.kind == "claw" and rig then continue end
+					if bothClaws and owner == "Coconut Crab" and mark.kind == "claw" then continue end
 					local size = part.Size
 					if part.Name == "WarningDisk" then
 						if part.BrickColor.Name == "Royal purple" or part:FindFirstChild("GuiAttach")
@@ -66255,20 +66382,17 @@ do
 						size = Vector3.new(size.X, math.max(size.Y, 0.5), size.Z)
 					end
 					if not selected(owner) and not (mark.shared and owner == "Vicious Bee" and selected("Gifted Vicious Bee")) then continue end
-				consider(part, mark, size)
-				end
-				if selected("Fire Ant") then
-					for effect, tile in pairs(fires) do
-						if tile.Parent and (not effect:IsA("ParticleEmitter") or effect.Enabled) then
-							consider(tile, nil, Vector3.new(tile.Size.X, math.max(tile.Size.Y, 1), tile.Size.Z))
-						end
+					show(part, part, size, CFrame.identity, true)
+					if mark.kind == "spinner" then
+						direction(part, mark)
+					elseif mark.kind ~= "claw" then
+						countdown(part, mark, now, server)
 					end
 				end
-				for _, item in ipairs(nearest) do
-					local part, mark = item.part, item.mark
-					show(part, part, item.size, CFrame.identity, true)
-					if mark and mark.kind ~= "spinner" and mark.kind ~= "claw" then
-						countdown(part, mark, now, server)
+				for effect, tile in pairs(fires) do
+					if selected("Fire Ant") and (not effect:IsA("ParticleEmitter") or effect.Enabled) then
+						local size = tile.Size
+						show(effect, tile, Vector3.new(size.X, math.max(size.Y, 1), size.Z), CFrame.identity, true)
 					end
 				end
 				for item in pairs(boxes) do
