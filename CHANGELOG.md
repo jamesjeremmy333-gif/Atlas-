@@ -5,6 +5,17 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Atlas 1.2 combines Glider input with running, adds night Fireflies,
+  caps direct treasure jumps at 10 studs and searches for launch points.
+  Tunnel Bear now uses the two supplied waypoints without a platform.
+- Rejoin reports errors and allows manual travel without a queue. Auto
+  retries are bounded. This branch queues its own script until release.
+- Automatic Nectar adds three five-nectar presets, 30Zone pot checks,
+  timed harvest and relative drag ranking. Storage costs five tickets.
+- Auto Coconut Shield checks cooldown and survivable contact. Hive
+  estimates include modifiers and optional corrections. Updated code,
+  context and legit build notes. Luau checks only, no in-game run.
+
 - `loader.lua` now runs `atlas1.2.lua` (legit build) at commit `871040c` with
   its sha256; the legacy `main.lua` with tween flight is no longer served.
   Bump PIN_COMMIT, PIN_SHA256 and the Rejoin URL together on the next push.

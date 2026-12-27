@@ -130,20 +130,20 @@ local function openHome(playerGui, teleport)
 		local request = {}
 		rejoining = request
 		status.Text = "Rejoining..."
-		local ok = pcall(function()
+		local ok, err = pcall(function()
 			teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
 		end)
 		if not ok then
-			status.Text, rejoining = "Rejoin failed", nil
+			status.Text, rejoining = "Rejoin: " .. tostring(err), nil
 		else
 			task.delay(30, function()
 				if rejoining == request and gui.Parent then status.Text, rejoining = "Rejoin: timeout", nil end
 			end)
 		end
 	end)
-	local failure = teleport.TeleportInitFailed:Connect(function(player)
+	local failure = teleport.TeleportInitFailed:Connect(function(player, result, message)
 		if rejoining and player == LocalPlayer then
-			status.Text, rejoining = "Rejoin failed", nil
+			status.Text, rejoining = result.Name .. ": " .. tostring(message), nil
 		end
 	end)
 	local connection = watchMetrics(metrics, uptime)
@@ -173,6 +173,7 @@ do
 	local t24, u108, u109, u110, u111, u112, u113, u114, u115, u116
 	local BuffTile, name_2, vector3, t26, v122, v123, v124, v125, u126
 	local handlers, t27, u129, u130, v132, v133, u134, t28, t29
+	local glideStep
 	local v137, u138, t30, u140, v141, v142, v143, u144
 
 	do
@@ -574,6 +575,7 @@ do
 				}
 				ClientStatCache = require(ReplicatedStorage.ClientStatCache)
 				BuffTile = require(ReplicatedStorage.Gui.TileDisplay.BuffTile)
+				t11.osTime = require(ReplicatedStorage.OsTime)
 				ClientMonsterTools = require(ReplicatedStorage.ClientMonsterTools)
 				CheckForNearbyHarvestablePlanters = require(ReplicatedStorage.LocalPlanters).CheckForNearbyHarvestablePlanters
 				ButtonText = require(ReplicatedStorage.Activatables.Toys).ButtonText
@@ -671,12 +673,15 @@ do
 						cannon = false,
 						jumpshortcuts = false,
 						glider = false,
+						beeSpeedBonus = 0,
+						beeAttackBonus = 0,
 						title = false,
 						background = false,
 						scale = false,
 						color = false
 					},
 					autofarm = {
+						farmfireflies = false,
 						field1 = "Dandelion Field",
 						field2 = "None",
 						field3 = "None",
@@ -1038,6 +1043,8 @@ do
 							ignoresmoking = false,
 							ignorefielddeg = true,
 							preset = "Blue",
+							stage = false,
+							storePending = false,
 							goals = false,
 							hours = false,
 							allowedplanters = false,
@@ -2098,74 +2105,40 @@ do
 						end
 					end
 
-					-- Flies toward a far target with the Glider: jump, then jump in the air to
-					-- open it. The last studs stay with the walk path, so a miss only costs time.
-					-- Two failed opens switch the option off and name the missing Glider.
-					local gliderMiss = 0
-
-					v134 = function(p76, p77)
-						if Humanoid.Health == 0 or not t12.vars.glider then return end
-						local root = HumanoidRootPart.Position
-						if root.Y > 1000 or math.abs(p77.Y - root.Y) > 40 then return end
-						local dx, dz = p77.X - root.X, p77.Z - root.Z
-						if dx * dx + dz * dz < 3600 then return end
-						local started = os.clock()
-						local deadline = started + 12
-						local opened = false
-						local last, lastMove = root, started
-						repeat
-							if Humanoid.Health == 0 or p76 and p76.cancelled or not t12.vars.glider then break end
-							root = HumanoidRootPart.Position
-							dx, dz = p77.X - root.X, p77.Z - root.Z
-							if dx * dx + dz * dz < 576 then break end
-							Humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
-							if Character:FindFirstChild("Glider") then
-								if not opened then
-									opened, last, lastMove = true, root, os.clock()
-								end
-								Humanoid.Jump = false
-								if (root - last).magnitude > 1.5 then
-									last, lastMove = root, os.clock()
-								elseif os.clock() - lastMove > 0.7 then
-									break
-								end
-								RunService.Heartbeat:Wait()
-							else
-								if not opened and os.clock() - started > 2 then break end
-								Humanoid.Jump = true
-								RunService.Heartbeat:Wait()
-								Humanoid.Jump = false
-								RunService.Heartbeat:Wait()
-							end
-						until os.clock() >= deadline
-						Humanoid.Jump = false
-						if not opened then
-							gliderMiss += 1
-							if gliderMiss >= 2 then
-								gliderMiss = 0
-								t12.vars.glider = false
-								if t8.config and t8.config.glider then
-									t5.ToggleSwitch(t8.config.glider, false)
-								end
-								u43("Use Glider", "The Glider did not open. Equip it or buy it at the Mountain Top Shop")
-							end
+					-- User-supplied Glider stats. Keep the original Move loop in charge of steering.
+					local nextPress, launched, pending, owner, controlled = 0
+					glideStep = function(distance, rise, approach)
+						local now = os.clock()
+						if owner ~= Humanoid then
+							owner, launched, pending, nextPress, controlled = Humanoid, nil, nil, 0, false
+						end
+						if Humanoid.Health <= 0 or now < nextPress then return end
+						local open = Character:FindFirstChild("Glider")
+						local eligible = t12.vars.glider and Humanoid.WalkSpeed <= 70 and HumanoidRootPart.Position.Y < 1000
+						local airborne = Humanoid.FloorMaterial == Enum.Material.Air
+						if not airborne and not open then controlled = false end
+						if open then
+							if not controlled then return end
+												launched, pending = nil, nil
+							if eligible and distance > (approach and 3 or 8) then return end
+							nextPress = now + 0.45
+						elseif not eligible or rise > 10 or distance < (approach and 5 or launched and airborne and 8 or 12) then
+							return
+						elseif pending and now - pending < (airborne and 1.5 or 0.4) then
+							return
+						elseif not airborne then
+							launched, pending, nextPress = now, nil, now + 0.12
+						elseif Humanoid:GetState() == Enum.HumanoidStateType.Freefall or launched and now - launched < 0.8 then
+							pending, launched, nextPress, controlled = now, nil, now + 0.25, true
+						else
 							return
 						end
-						gliderMiss = 0
-						-- One more jump closes the Glider; then wait for the landing.
-						local now3 = os.clock()
-						while Character:FindFirstChild("Glider") and os.clock() - now3 < 1 do
-							Humanoid.Jump = true
-							RunService.Heartbeat:Wait()
-							Humanoid.Jump = false
-							RunService.Heartbeat:Wait()
-						end
-						now3 = os.clock()
-						while os.clock() - now3 < 2 and (Humanoid.Jump or Humanoid:GetState() == Enum.HumanoidStateType.Freefall or Humanoid:GetState() == Enum.HumanoidStateType.Landed) do
-							RunService.Heartbeat:Wait()
-						end
+						local actor = Humanoid
+						actor.Jump = true
+						RunService.Heartbeat:Once(function()
+							if actor.Parent then actor.Jump = false end
+						end)
 					end
-
 					v132 = function(p80, p81, p82, p83)
 						local now2 = os.clock()
 
@@ -2185,13 +2158,6 @@ do
 
 						if Humanoid.Health == 0 or p80 and p80.cancelled then
 							return
-						end
-
-						if not p83 and t12.vars.glider then
-							v134(p80, p81)
-							if Humanoid.Health == 0 or p80 and p80.cancelled then
-								return
-							end
 						end
 
 						if not p83 then
@@ -2284,6 +2250,15 @@ do
 									end
 								end
 
+								if v.Label == "" and p82 ~= "Tunnel Bear" then
+									local goal = v.Position
+									for j = i_ + 1, math.min(i_ + 3, #p83) do
+										if p83[j].Label ~= "" then break end
+										goal = p83[j].Position
+									end
+									local delta = goal - HumanoidRootPart.Position
+									glideStep(Vector3.new(delta.X, 0, delta.Z).Magnitude, delta.Y)
+								end
 								Humanoid:Move(Vector3.new(v425, 0, v426).Unit, false)
 
 								local result = RunService.PreRender:Wait()
@@ -2418,6 +2393,9 @@ do
 						end
 
 						v445 = true
+						if not p100 and p94 < 12 and (not t1.task1 or t1.task1.name ~= "tunnelbear") then
+							glideStep(math.sqrt(v448), (p99 and p93.Position.Y or p93.Y) - HumanoidRootPart.Position.Y)
+						end
 						Humanoid:Move(Vector3.new(v446, 0, v447).Unit, false)
 
 						local result = RunService.PreRender:Wait()
@@ -40175,11 +40153,19 @@ do
 				elseif t18.atlasQueued then
 					return true
 				end
-				local ok, result = pcall(queue_on_teleport_, [[loadstring(game:HttpGet("https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/main/atlas1.2.lua"))()]])
+				local ok, result = pcall(queue_on_teleport_, [[loadstring(game:HttpGet("https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/refs/heads/atlas-1.2/movement-nectar-combat/atlas1.2.lua"))()]])
 				t18.atlasQueued = ok and result ~= false
 				return t18.atlasQueued
 			end
 
+			function t18.autoTeleport()
+				if not t12.misc.autorejoin or t18.manualRejoinFailed then t18.autoRetries = nil return end
+				local ok, err = pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+				if not ok then
+					t18.autoRetries = nil
+					t6.error("Auto Rejoin", tostring(err))
+				end
+			end
 			do
 				t10:Add("disconnect", v13("GuiService").ErrorMessageChanged:Connect(function(p162)
 					if p162 ~= "DisconnectClientRequest" and not t2.disconnect and (t12.webhook.enabled and t12.webhook.disconnect and t12.webhook.url ~= "") then
@@ -40213,25 +40199,27 @@ do
 
 					stats.Disconnects += 1
 
-					if t12.misc.autorejoin then
-						TeleportService:TeleportCancel()
-
+					if t12.misc.autorejoin and not t18.manualRejoinFailed and not t18.autoRetries then
 						t18.queueAtlas()
-
-						TeleportService:Teleport(game.PlaceId, LocalPlayer)
+						t18.autoRetries = 2
+						t18.autoTeleport()
 					end
 				end))
-				t10:Add("reconnect", TeleportService.TeleportInitFailed:Connect(function(player, result, _, placeId)
-					if player == LocalPlayer and placeId == game.PlaceId and t18.manualRejoinFailed then
-						t18.manualRejoinFailed(result.Name)
+				t10:Add("reconnect", TeleportService.TeleportInitFailed:Connect(function(player, result, message, placeId)
+					if player ~= LocalPlayer or placeId ~= game.PlaceId then return end
+					if t18.manualRejoinFailed then
+						t18.manualRejoinFailed(result.Name .. ": " .. tostring(message))
 						return
 					end
-					wait(3)
-					TeleportService:TeleportCancel()
-
-					t18.queueAtlas()
-
-					TeleportService:Teleport(game.PlaceId, LocalPlayer)
+					if not t18.autoRetries or not t12.misc.autorejoin then t18.autoRetries = nil return end
+					if t18.autoRetries <= 0 then
+						t18.autoRetries = nil
+						t6.error("Auto Rejoin", result.Name, message)
+						return
+					end
+					t18.autoRetries -= 1
+					task.wait(3)
+					if t18 and t18.autoRetries then t18.autoTeleport() end
 				end))
 
 				local t60 = {
@@ -42131,6 +42119,7 @@ do
 						break
 					end
 
+					glideStep((p230 - HumanoidRootPart.Position).Magnitude, p230.Y - HumanoidRootPart.Position.Y)
 					Humanoid:Move(Vector3.new(p230.X - HumanoidRootPart.Position.X, 0, p230.Z - HumanoidRootPart.Position.Z).Unit, false)
 
 					local result = RunService.PreRender:Wait()
@@ -42835,8 +42824,8 @@ do
 
 			t20.nectarPresets = {
 				Blue = {"Comforting", "Satisfying", "Motivating", "Refreshing", "Invigorating"},
-				Red = {"Refreshing", "Invigorating", "Motivating", "Comforting", "Satisfying"},
-				White = {"Satisfying", "Invigorating", "Motivating", "Refreshing", "Comforting"}
+				Red = {"Invigorating", "Refreshing", "Motivating", "Satisfying", "Comforting"},
+				White = {"Satisfying", "Motivating", "Invigorating", "Refreshing", "Comforting"}
 			}
 
 			function t20.isNectar(method)
@@ -42875,6 +42864,139 @@ do
 				return goals, goals, 100
 			end
 
+			local buildOrder = {
+				Blue = {"Comforting", "Motivating", "Satisfying", "Refreshing"},
+				Red = {"Invigorating", "Refreshing", "Motivating", "Satisfying"},
+				White = {"Satisfying", "Invigorating", "Refreshing", "Motivating"}
+			}
+			function t20.nectarStage(settings, stage)
+				local order = t20.nectarPresets[settings.preset]
+				local held = order[5]
+				local goals = t20.nectarGoals(settings, "Automatic Nectar")
+				settings.stage, settings.storePending = stage, false
+				goals.order = table.clone(order)
+				if stage == "Fill four" or stage == "Retrieve" then
+					goals.order = table.clone(buildOrder[settings.preset])
+					table.insert(goals.order, held)
+				end
+				for _, name in ipairs(order) do
+					if stage == "Build" or stage == "Store" then
+						goals[name] = name == held and 92 or 0
+					elseif stage == "Fill four" or stage == "Retrieve" then
+						goals[name] = name == held and 0 or 90
+					else
+						goals[name] = 90
+					end
+				end
+			end
+			-- LocalNectarPots and BuffTile, from the supplied client dump.
+			local function nectarHours(name)
+				local tile = u60(BuffTile.GetBuffTile, name .. " Nectar")
+				if not tile then return 0 end
+				if type(tile.TimerStart) ~= "number" or type(tile.TimerDur) ~= "number" then return end
+				return math.clamp((tile.TimerStart + tile.TimerDur - t11.osTime()) / 3600, 0, 24)
+			end
+			local nextCheck = 0
+			function t20.runNectarStage(ctx)
+				local settings = t12.planters.nectar
+				local stage = settings.stage
+				local order = t20.nectarPresets[settings.preset]
+				if not stage or not order or os.clock() < nextCheck or stage == "Maintain" then return end
+				local held = order[5]
+				local function active()
+					return not ctx.cancelled and Humanoid.Health > 0 and t12.planters.enabled
+						and t12.planters.method == "Automatic Nectar" and settings.stage == stage
+						and order == t20.nectarPresets[settings.preset]
+				end
+				if not active() then return end
+				nextCheck = os.clock() + 10
+				local function save()
+					writefile("atlas1/" .. u62 .. ".json", HttpService:JSONEncode(t12))
+				end
+				local function advance(value)
+					if not active() then return end
+					t20.nectarStage(settings, value)
+					t8.planters.nectar.refresh()
+					save()
+					nextCheck = 0
+					return true
+				end
+				local function pause(message)
+					nextCheck = os.clock() + 90
+					u43("Nectar Pot", message)
+				end
+				local tag = "30Zone"
+				local pots = require(ReplicatedStorage.LocalNectarPots)
+				local function readPot()
+					local ok, data = pcall(u60, pots.GetTagPotData, tag)
+					if not ok or data ~= nil and type(data) ~= "table" then return end
+					return data or {}
+				end
+				local data = readPot()
+				if not data then return pause("Waiting for 30Zone pot data") end
+				if data.Type and (data.Type ~= held or (tonumber(data.Time) or 0) < 20 * 3600) then
+					return pause("Pot already contains " .. tostring(data.Type) .. ". Left untouched.")
+				end
+				if stage == "Build" then
+					if data.Type then return advance("Fill four") end
+					if (nectarHours(held) or 0) >= 22 then return advance("Store") end
+					return
+				elseif stage == "Store" then
+					if data.Type then return advance("Fill four") end
+					if settings.storePending then return pause("Store unconfirmed. Check the pot before restarting the preset.") end
+					if (nectarHours(held) or 0) < 21.9 then return advance("Build") end
+				elseif stage == "Fill four" then
+					if not data.Type then
+						if (nectarHours(held) or 0) >= 20 then return advance("Maintain") end
+						return pause("Stored nectar missing. Check the pot.")
+					end
+					for _, name in ipairs(buildOrder[settings.preset]) do
+						if (nectarHours(name) or 0) < 20 then return end
+					end
+					return advance("Retrieve")
+				elseif stage == "Retrieve" then
+					if not data.Type then
+						if (nectarHours(held) or 0) >= 20 then return advance("Maintain") end
+						return pause("Waiting for " .. held .. " Nectar after claim")
+					end
+				else return end
+				if not active() or (u108 or 0) < 30 then return end
+				local pot = workspace.Toys:FindFirstChild("Nectar Pot")
+				local platform = pot and pot:FindFirstChild("Platform")
+				local potTag = pot and pot:FindFirstChild("NectarPotTag")
+				if not platform or not platform:IsA("BasePart") or not potTag or potTag.Value ~= tag then
+					return pause("30Zone platform or tag unavailable")
+				end
+				if not v133(ctx, platform.Position, "Nectar Pot") or not active() then return true end
+				data = readPot()
+				if not data or not active() then return true end
+				if stage == "Store" then
+					if data.Type or (nectarHours(held) or 0) < 21.9 then return true end
+					local inventory = u60(ClientStatCache.Get, nil, "Eggs")
+					if not inventory or (tonumber(inventory.Ticket) or 0) < 5 then return pause("Storage needs 5 Tickets") end
+					local events = require(ReplicatedStorage.Events)
+					if not active() then return true end
+					settings.storePending = true
+					save()
+					u60(events.ClientCall, "NectarPotStore", tag, held)
+				else
+					if data.Type ~= held or (tonumber(data.Time) or 0) < 20 * 3600 then return true end
+					u60(pots.ClaimPotByTag, tag)
+				end
+				local deadline = os.clock() + 6
+				repeat
+					task.wait(0.25)
+					if not active() then return true end
+					data = readPot()
+					if data and stage == "Store" and data.Type == held and (tonumber(data.Time) or 0) >= 20 * 3600 then
+						return advance("Fill four")
+					elseif data and stage == "Retrieve" and not data.Type and (nectarHours(held) or 0) >= 20 then
+						return advance("Maintain")
+					end
+				until os.clock() >= deadline
+				pause(stage .. " not confirmed. Check the pot.")
+				return true
+			end
 			local nectarPots = table.clone(t20.planters)
 			nectarPots.PaperPlanter = {DisplayName = "Paper Planter", NectarTypes = {}, GrowthFields = {}}
 			function t20.nectarChoice(settings, active, owned, inventory, method)
@@ -42900,12 +43022,8 @@ do
 						if busy[field] then growing = true break end
 					end
 					if growing then continue end
-					local tile = u60(BuffTile.GetBuffTile, name .. " Nectar")
-					local bg = tile and tile.Obj and tile.Obj:FindFirstChild("BG")
-					local bar = bg and bg:FindFirstChild("Bar")
-					if tile and not bar then continue end
-					if bar and bar.Size.Y.Scale * maximum + 0.00001 >= targets[name] then continue end
-
+					local hours = nectarHours(name)
+					if not hours or hours * maximum / 24 + 0.00001 >= targets[name] then continue end
 					local best, bestField, score
 					for _, field in ipairs(fields) do
 						if not t13[field] or busy[field] or (settings.blacklistedfields and settings.blacklistedfields[field])
@@ -44965,14 +45083,139 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					local canister = "Coconut Canister"
 					local retryAt = 0
 
+					-- Contact damage supplied for this profile. Unknown and scaling attacks are excluded.
+					local damage = {Ladybug = 15, ["Rhino Beetle"] = 18, ["King Beetle"] = 40,
+						["Coconut Crab"] = 180, ["Stump Snail"] = 30}
+					local function survives(hp, defense, kind)
+						local hit = damage[kind]
+						return hit ~= nil and hp > hit * (1 - defense) + 1e-6
+					end
+					local function protection(stats)
+						local items = stats.EquippedAccessories or {}
+						local function wearing(name)
+							if Character:FindFirstChild(name) then return true end
+							for _, item in pairs(items) do
+								if item == name then return true end
+							end
+							return false
+						end
+						if not wearing(canister) then return end
+						local percent = 0
+						if wearing("Crimson Guard") then percent += 10 end
+						if wearing("Cobalt Guard") then percent += 10 end
+						if wearing("Diamond Mask") or wearing("Demon Mask") then percent += 35 end
+						for name, amulet in pairs(stats.Amulets or {}) do
+							if name == "Shell Amulet" or type(amulet.Type) == "string" and amulet.Type:find("Shell Amulet", 1, true) then
+								local desc = u60(t11.Amulets, amulet)
+								local bonus = desc and tonumber(desc:match("%+([%d%.]+)%% Defense"))
+								if bonus then percent += math.clamp(bonus, 0, 5) end
+								break
+							end
+						end
+						return percent / 100
+					end
+					-- PassiveTile.RegisterListeners uses the game clock for both Add and Use.
+					local shieldTag = "Emergency Coconut Shield"
+					local cooldownUntil, shieldOwner, retryContact, warned = nil, nil, 0, false
+					local generation = 0
+					local function shieldEvent(changes)
+						local event = type(changes) == "table" and changes[shieldTag]
+						if type(event) ~= "table" or event.Action == "Update" then return end
+						if event.Action == "Remove" then
+							cooldownUntil = nil
+						elseif event.Action == "Add" or event.Action == "Use" then
+							cooldownUntil = tonumber(event.CooldownUntil)
+							if event.Action == "Add" and event.CooldownUntil == nil then cooldownUntil = 0 end
+						else return end
+						generation += 1
+						shieldOwner, warned = Character, event.Action == "Remove" or event.Action == "Use" and cooldownUntil == nil
+					end
+					t10:Add("shieldState", Events.PlayerAbilityEvent.OnClientEvent:Connect(shieldEvent))
+					-- TileDisplay.Show captures the grid list. A cooldown loop id survives expiry.
+					local function initialShield()
+						local display = require(ReplicatedStorage.Gui.TileDisplay)
+						local grids = debug.getupvalue(display.Show, 1)
+						if type(grids) ~= "table" then return end
+						for _, grid in ipairs(grids) do
+							local tile = grid.TilesByTag and grid.TilesByTag[shieldTag]
+							if tile and tile.Obj and tile.Passive == shieldTag then
+								if not tile.CooldownLoopId then return true end
+								local icons = ReplicatedStorage.Gui.TileDisplay:FindFirstChild("PassiveTile")
+								local icon = icons and icons:FindFirstChild(shieldTag .. " Icon")
+								if not icon or not icon.Texture or icon.Texture == "" then return end
+								for _, image in ipairs(tile.Obj:GetDescendants()) do
+									if image:IsA("ImageLabel") and image.Image == icon.Texture then
+										return image.ImageTransparency == 0
+									end
+								end
+							end
+						end
+					end
+					local function shieldAvailable()
+						return shieldOwner == Character and cooldownUntil ~= nil and t11.osTime() >= cooldownUntil
+					end
+					function t3.shieldContact(ctx, mob, kind)
+						if not t12.combat.coconutShield or not damage[kind] or ctx.cancelled or ctx.cancelled2 or not mob.Parent then return end
+						if os.clock() < retryContact then return end
+						retryContact = os.clock() + 0.5
+						if shieldOwner ~= Character or cooldownUntil == nil and not warned then
+							local ok, ready = pcall(initialShield)
+							if ok and ready and (shieldOwner ~= Character or cooldownUntil == nil) then
+								cooldownUntil, shieldOwner = 0, Character
+							end
+						end
+						if not shieldAvailable() then
+							if not warned and (not cooldownUntil or shieldOwner ~= Character) then
+								warned = true
+								t6.log("Auto Coconut Shield: waiting for passive Add or Use. Keeping normal movement.")
+							end
+							return
+						end
+						local stats = u60(ClientStatCache.Get)
+						local defense = stats and protection(stats)
+						if not defense or not survives(Humanoid.Health, defense, kind) then return end
+						local part = mob:FindFirstChild(kind == "Stump Snail" and "Head" or "HumanoidRootPart")
+						local target = mob:FindFirstChild("Target")
+						if not part or not part:IsA("BasePart") or not target then return end
+						if (part.Position - HumanoidRootPart.Position).Magnitude > 35 then return end
+						local initialGeneration = generation
+						local hp, start = Humanoid.Health, os.clock()
+						local hurt = false
+						local connection = Humanoid.HealthChanged:Connect(function(value)
+							if value < hp then hurt = true end
+							hp = value
+						end)
+						while not ctx.cancelled and not ctx.cancelled2 and t12.combat.coconutShield and shieldAvailable()
+							and shieldOwner == Character and mob.Parent and part.Parent == mob and target.Value
+							and target.Value.Name == LocalPlayer.Name and not hurt and Humanoid.Health > 0 and os.clock() - start < 1.2 do
+							if kind == "Coconut Crab" and next(t18.crabcoconut) then break end
+							if not survives(Humanoid.Health, defense, kind) then break end
+							local delta = part.Position - HumanoidRootPart.Position
+							if delta.Magnitude > 35 then break end
+							local flat = Vector3.new(delta.X, 0, delta.Z)
+							Humanoid:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
+							RunService.PreRender:Wait()
+						end
+						connection:Disconnect()
+						if hurt and initialGeneration == generation then
+							cooldownUntil, warned = nil, true
+						end
+						retryContact = os.clock() + 3
+						Humanoid:Move(Vector3.zero, false)
+					end
 					-- Emergency Coconut Shield is an on-hit passive of the equipped container.
 					function t3.coconutShield(ctx)
 						if not t12.combat.coconutShield or (ctx and (ctx.cancelled or os.clock() < retryAt)) then return end
 						local stats = u60(ClientStatCache.Get)
 						if (Character and Character:FindFirstChild(canister))
 							or (stats and stats.EquippedAccessories and stats.EquippedAccessories.Container == canister) then return end
-						if not stats or not stats.Accessories then return end
-						if not table.find(stats.Accessories, canister) then
+						local items = stats and stats.Accessories
+						if type(items) ~= "table" then
+							t5.ToggleSwitch(t8.combat.coconutShield, false, true)
+							u43("Auto Coconut Shield", "Cannot verify Coconut Canister ownership")
+							return
+						end
+						if not table.find(items, canister) and not items[canister] then
 							t5.ToggleSwitch(t8.combat.coconutShield, false, true)
 							u43("Auto Coconut Shield", "Requires Coconut Canister")
 							return
@@ -47488,6 +47731,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							return true
 						end
 
+						t3.shieldContact(p308, v1868, "Coconut Crab")
 						local avoid = {
 							[v1869] = 40
 						}
@@ -47627,25 +47871,23 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 				local vector32 = Vector3.new(403, 7, -37)
-				local Part
-
-					Part = instanceNew("Part")
-					Part.Anchored = true
-					Part.CanCollide = true
-					Part.Transparency = 1
-					Part.Position = Vector3.new(284.25, 75, -61)
-					Part.Orientation = Vector3.new(135, 0, 0)
-					Part.Size = Vector3.new(10, 1, 30)
-					Part.Parent = workspace
-
-				if not v133(p310, vector32, "Tunnel Bear") then
-					if Part then
-						Part:Destroy()
+				local entrance = Vector3.new(282.08, 102.46, -20.10)
+				local shaft = Vector3.new(283.76, 86.82, -43.16)
+				if not v133(p310, entrance, "Tunnel Bear") then return true end
+				local deadline = os.clock() + 6
+				while true do
+					if p310.cancelled or Humanoid.Health <= 0 or os.clock() >= deadline then
+						Humanoid:Move(Vector3.zero, false)
+						return true
 					end
-
-					return true
+					local delta = shaft - HumanoidRootPart.Position
+					local flat = Vector3.new(delta.X, 0, delta.Z)
+					if delta.Y >= -2 and flat.Magnitude <= 4 then break end
+					Humanoid:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
+					RunService.PreRender:Wait()
 				end
-
+				Humanoid:Move(Vector3.zero, false)
+				if not v133(p310, vector32, "Tunnel Bear") then return true end
 				local v1893, v1894 = u144(p310, "tunnelbear")
 				local combat = t12.combat
 				local n48
@@ -47653,10 +47895,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				if not v1893 then
 					if not p310.cancelled then
 						u1889 = os.clock() + 30
-					end
-
-					if Part then
-						Part:Destroy()
 					end
 
 					return true
@@ -47668,10 +47906,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 
 					if p310.cancelled then
-						if Part then
-							Part:Destroy()
-						end
-
 						return true
 					end
 
@@ -47686,84 +47920,44 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 					if not (n48 and n48 ~= 8) then
 						if u134(nil, p310, vector32, 8) then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 
 						n48 = 0
 					elseif n48 == 1 then
 						if u134(nil, p310, vector32 + Vector3.new(50, 0, 0), 8) then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 					elseif n48 == 2 then
 						if u134(nil, p310, vector32 + Vector3.new(100, 0, 0), 8) then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 					elseif n48 == 3 then
 						if u134(nil, p310, vector32 + Vector3.new(150, 0, 0), 8) then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 					elseif n48 == 4 then
 						if u134(nil, p310, vector32 + Vector3.new(150, 0, -22), 8) then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 
 						if u134(nil, p310, vector32 + Vector3.new(100, 0, -22), 8) then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 					elseif n48 == 5 then
 						if u134(nil, p310, vector32 + Vector3.new(50, 0, -22), 8) then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 					elseif n48 == 6 then
 						if u134(nil, p310, vector32 + Vector3.new(0, 0, -22), 8) then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 					elseif n48 == 7 then
 						if u134(nil, p310, vector32, 8) then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 
 						if u134(nil, p310, vector32 + Vector3.new(50, 0, 0), 8) then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 
@@ -47776,10 +47970,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						end
 
 						if p310.cancelled then
-							if Part then
-								Part:Destroy()
-							end
-
 							return true
 						end
 
@@ -47792,10 +47982,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 
 					n48 += 1
-				end
-
-				if Part then
-					Part:Destroy()
 				end
 
 				if p310.cancelled then
@@ -47965,6 +48151,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							break
 						end
 
+						t3.shieldContact(p312, v1913, "King Beetle")
 						local kingBeetle = combat.stingers and combat.stingers2 and combat.stingers2["King Beetle"]
 
 						if kingBeetle then
@@ -49339,6 +49526,70 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 		end
 
+		do
+			local seen = setmetatable({}, {__mode = "k"})
+			local nextScan, lootUntil, lastField = 0, 0, nil
+			local function resting(fly, folder)
+				local velocity = fly:FindFirstChild("BodyVelocity")
+				return fly.Parent == folder and velocity and velocity.Velocity == Vector3.zero
+			end
+			t1:Add("fireflies", function(ctx)
+				if not t12.autofarm.farmfireflies or Lighting.ClockTime > 5 and Lighting.ClockTime < 19 then return end
+				local now = os.clock()
+				if ctx.cancelled or Humanoid.Health <= 0 then return end
+				if now < nextScan then
+					if now < lootUntil and v67(HumanoidRootPart.Position) == lastField then
+						v123(lastField)
+						return v143("fireflies", {loot = true})
+					end
+					return
+				end
+				nextScan = now + 0.25
+				local folder = workspace:FindFirstChild("NPCBees")
+				if not folder then return end
+				local target, field, best
+				for _, fly in ipairs(folder:GetChildren()) do
+					if fly.Name ~= "Firefly" or not fly:IsA("BasePart") or not resting(fly, folder)
+						or now < (seen[fly] or 0) then continue end
+					local zone = v67(fly.Position)
+					if not zone or not t13[zone] or zone == "Stump Field" and v137("StumpSnail")
+						or zone == "Coconut Field" and v137("CoconutCrab") then continue end
+					local distance = (fly.Position - HumanoidRootPart.Position).Magnitude
+					if not best or distance < best then target, field, best = fly, zone, distance end
+				end
+				if not target then
+					if now < lootUntil and v67(HumanoidRootPart.Position) == lastField then
+						v123(lastField)
+						return v143("fireflies", {loot = true})
+					end
+					return
+				end
+				v123(field)
+				t6.status(nil, "Farming Fireflies in", field)
+				if v67(HumanoidRootPart.Position) ~= field then
+					v132(ctx, Position, field)
+				end
+				if not ctx.cancelled and t12.autofarm.farmfireflies and resting(target, folder)
+					and v67(HumanoidRootPart.Position) == field and v67(target.Position) == field
+					and (Lighting.ClockTime >= 19 or Lighting.ClockTime <= 5) then
+					local deadline = os.clock() + 4
+					while not ctx.cancelled and Humanoid.Health > 0 and resting(target, folder)
+						and t12.autofarm.farmfireflies and os.clock() < deadline
+						and (Lighting.ClockTime >= 19 or Lighting.ClockTime <= 5) do
+						local delta = target.Position - HumanoidRootPart.Position
+						local flat = Vector3.new(delta.X, 0, delta.Z)
+						if flat.Magnitude <= 5 then break end
+						glideStep(flat.Magnitude, delta.Y)
+						Humanoid:Move(flat.Unit, false)
+						RunService.PreRender:Wait()
+					end
+					Humanoid:Move(Vector3.zero, false)
+					lastField, lootUntil = field, os.clock() + 4
+				end
+				seen[target] = os.clock() + 2
+				return true
+			end)
+		end
 		t1:Add("sprouts", function(p337)
 			local sproutold = t18.sproutold
 
@@ -50208,6 +50459,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							return true
 						end
 
+						if t12.combat.coconutShield then
+							for mob in pairs(t157) do
+								local kind = mob:FindFirstChild("MonsterType")
+								if mob.Parent and kind then t3.shieldContact(p353, mob, kind.Value) end
+							end
+						end
 						local exitTo2
 
 						while true do
@@ -50283,6 +50540,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 									break
 								end
 
+								glideStep(math.sqrt(v2270 * v2270 + v2271 * v2271), v2263.Y - HumanoidRootPart.Position.Y)
 								Humanoid:Move(Vector3.new(v2270, 0, v2271).Unit, false)
 
 								local result = RunService.PreRender:Wait()
@@ -51374,6 +51632,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							end
 						end
 
+						if t20.runNectarStage(p380) then
+							u2299 = nil
+							return true
+						end
 						if u2299 and os.clock() < u2299 then
 							return
 						end
@@ -53877,6 +54139,9 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 			-- Steers straight at a point. A jump step jumps while the point is above and
 			-- the character is grounded, so every landing starts the next jump.
+			local function jumpToDrop(rise)
+				return rise > 1 and rise <= 10
+			end
 			local function hop(ctx, pos, jump, seconds, body)
 				local deadline = os.clock() + seconds
 				repeat
@@ -53884,23 +54149,63 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					if body and (body.Parent == nil or body.Transparency >= 0.7) then break end
 					local delta = pos - HumanoidRootPart.Position
 					local flat = Vector3.new(delta.X, 0, delta.Z)
+					if body and delta.Y > 10 then break end
 					Humanoid:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
 					local state = Humanoid:GetState()
-					if state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping then
+					if body and flat.Magnitude > 5 and t12.vars.glider and Humanoid.WalkSpeed <= 70 then
+						glideStep(flat.Magnitude, delta.Y, true)
+					elseif state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping then
 						Humanoid.Jump = false
-					elseif jump and delta.Y > 1 and os.clock() + 0.3 < deadline then
+					elseif jump and (not body and delta.Y > 1 or body and jumpToDrop(delta.Y)) and os.clock() + 0.3 < deadline then
 						Humanoid.Jump = true
 					end
 					if flat.Magnitude <= 3 and math.abs(delta.Y) <= (jump and 4 or 6) then
 						Humanoid.Jump = false
+						Humanoid:Move(Vector3.zero, false)
 						return true
 					end
 					task.wait(0.08)
 				until os.clock() >= deadline
 				Humanoid.Jump = false
+				Humanoid:Move(Vector3.zero, false)
 				return body ~= nil and (body.Parent == nil or body.Transparency >= 0.7)
 			end
 
+			local function approachAbove(ctx, body, folder, tried)
+				local candidates = {}
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Include
+				params.FilterDescendantsInstances = {workspace.Map, workspace.Gates}
+				for _, point in pairs(u68) do
+					local d = body.Position - point
+					local flat = Vector3.new(d.X, 0, d.Z).Magnitude
+					local drop = -d.Y
+					if tried[point] or flat > 100 or drop > 60 then continue end
+					local reachable = flat <= 6 and d.Y <= 10
+					local flight = t12.vars.glider and Humanoid.WalkSpeed <= 70 and drop >= flat * 24 / 70
+					if reachable or flight then
+						table.insert(candidates, {pos = point, cost = d.Magnitude + (point - HumanoidRootPart.Position).Magnitude * 0.1})
+					end
+				end
+				table.sort(candidates, function(a, b) return a.cost < b.cost end)
+				local attempts = 0
+				for _, candidate in ipairs(candidates) do
+					if ctx.cancelled or Humanoid.Health <= 0 or not t12.toys.maploot or not t12.toys.enabled then return false end
+					if body.Parent ~= folder or body.Transparency >= 0.7 then return true end
+					local point = candidate.pos
+					tried[point] = true
+					if workspace:Raycast(point, body.Position - point, params) then continue end
+					attempts += 1
+					if v133(ctx, point, "Map Loot") and body.Parent == folder then
+						local delta = body.Position - HumanoidRootPart.Position
+						if delta.Y <= 10 and not workspace:Raycast(HumanoidRootPart.Position, delta, params) then
+							return hop(ctx, body.Position, true, 8, body)
+						end
+					end
+					if attempts >= 3 then break end
+				end
+				return false
+			end
 			local function climbTo(ctx, body, folder)
 				local route = routeOf[findTreasure(body.Position)]
 				if not route then return end
@@ -53940,23 +54245,28 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 				if not nearest then return end
+				local tried = {}
 				for attempt = 1, 2 do
 					if ctx.cancelled or not t12.toys.maploot or not t12.toys.enabled then return true end
 					if nearest.Parent ~= folder or nearest.Transparency >= 0.7 then break end
 					local arrived
-					if routeOf[index] then
+					if routeOf[index] and attempt == 1 then
 						arrived = climbTo(ctx, nearest, folder)
-					else
+					elseif nearest.Position.Y - HumanoidRootPart.Position.Y <= 10 then
 						arrived = v133(ctx, nearest.Position, "Map Loot")
+					end
+					if not ctx.cancelled and nearest.Parent == folder and nearest.Transparency < 0.7
+						and nearest.Position.Y - HumanoidRootPart.Position.Y > 10 then
+						arrived = approachAbove(ctx, nearest, folder, tried)
 					end
 					if ctx.cancelled or Humanoid.Health <= 0 then return true end
 					if arrived then
 						local deadline = os.clock() + 3
 						repeat
-							if ctx.cancelled or not t12.toys.maploot or not t12.toys.enabled then return true end
+							if ctx.cancelled or Humanoid.Health <= 0 or not t12.toys.maploot or not t12.toys.enabled or nearest.Parent ~= folder then break end
 							local delta = nearest.Position - HumanoidRootPart.Position
 							local flat = Vector3.new(delta.X, 0, delta.Z)
-							if delta.Y > 1 and flat.Magnitude < 8 then
+							if jumpToDrop(delta.Y) and flat.Magnitude < 8 then
 								-- A drop above the character: stand under it and jump.
 								Humanoid:Move(flat.Magnitude > 1 and flat.Unit or Vector3.zero, false)
 								local state = Humanoid:GetState()
@@ -54505,6 +54815,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 
 					t1:Add("nectarcondenser", function(p424)
+						if t12.planters.enabled and t12.planters.method == "Automatic Nectar" and t12.planters.nectar.stage then return end
 						if not t12.toys.enabled or u2898 and os.clock() < u2898 then
 							return
 						end
@@ -55336,6 +55647,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			while not p440.cancelled do
 				if v3005.Parent then
 					if RunService.Heartbeat:Wait() then
+						t3.shieldContact(p440, v3005, "Stump Snail")
 						v143("stumpsnail", t191)
 
 						continue
@@ -56642,6 +56954,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 
+				glideStep(math.sqrt(v3154 * v3154 + v3155 * v3155), v3137.Y - HumanoidRootPart.Position.Y)
 				Humanoid:Move(Vector3.new(v3154, 0, v3155).Unit, false)
 
 				local result = RunService.PreRender:Wait()
@@ -57240,6 +57553,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 
+				glideStep(math.sqrt(v3292 * v3292 + v3293 * v3293), v3265.Y - HumanoidRootPart.Position.Y)
 				Humanoid:Move(Vector3.new(v3292, 0, v3293).Unit, false)
 
 				local result = RunService.PreRender:Wait()
@@ -57585,6 +57899,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					return true
 				end
 
+				glideStep(math.sqrt(v3371 * v3371 + v3372 * v3372), v3358.Position.Y - HumanoidRootPart.Position.Y)
 				Humanoid:Move(Vector3.new(v3371, 0, v3372).Unit, false)
 
 				local result = RunService.PreRender:Wait()
@@ -57717,6 +58032,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					local v3404 = v3398 * v3398 + v3399 * v3399
 
 					if not (v3384.ChargeStart or v3404 < 16) then
+						glideStep(math.sqrt(v3398 * v3398 + v3399 * v3399), v3384.Position.Y - HumanoidRootPart.Position.Y)
 						Humanoid:Move(Vector3.new(v3398, 0, v3399).Unit, false)
 						result = RunService.PreRender:Wait()
 
@@ -57847,6 +58163,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						v3399 = v3384.Position.Z - HumanoidRootPart.Position.Z
 
 						if not (v3384.ChargeStart or v3398 * v3398 + v3399 * v3399 < 16) then
+							glideStep(math.sqrt(v3398 * v3398 + v3399 * v3399), v3384.Position.Y - HumanoidRootPart.Position.Y)
 							Humanoid:Move(Vector3.new(v3398, 0, v3399).Unit, false)
 							result = RunService.PreRender:Wait()
 
@@ -58019,6 +58336,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local v3435 = v3421.Position.Z - HumanoidRootPart.Position.Z
 
 				if not (v3421.ChargeStart or v3434 * v3434 + v3435 * v3435 < 16) then
+					glideStep(math.sqrt(v3434 * v3434 + v3435 * v3435), v3421.Position.Y - HumanoidRootPart.Position.Y)
 					Humanoid:Move(Vector3.new(v3434, 0, v3435).Unit, false)
 
 					local result = RunService.PreRender:Wait()
@@ -58147,6 +58465,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 
 
+					glideStep(math.sqrt(v3467 * v3467 + v3468 * v3468), v3440.Y - HumanoidRootPart.Position.Y)
 					Humanoid:Move(Vector3.new(v3467, 0, v3468).Unit, false)
 
 					local result = RunService.PreRender:Wait()
@@ -64082,17 +64401,15 @@ do
 				t18.manualRejoinFailed = nil
 				status.Text = "Rejoin: " .. reason
 			end
-			if not t18.queueAtlas() then
-				status.Text = "Rejoin unavailable • cannot queue Atlas"
-				return
-			end
+			local queued = t18.queueAtlas()
+			t18.autoRetries = nil
 			t18.manualRejoinFailed = failed
-			status.Text = "Rejoining..."
-			local ok = pcall(function()
+			status.Text = queued and "Rejoining..." or "Rejoining without Atlas autoload"
+			local ok, err = pcall(function()
 				game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
 			end)
 			if not ok then
-				failed("failed")
+				failed(tostring(err))
 			else
 				task.delay(30, function()
 					if t18 and t18.manualRejoinFailed == failed and status.Parent then failed("timeout") end
@@ -65172,34 +65489,68 @@ do
 			if not value then return "—" end
 			return tostring(math.round(value * 100) / 100)
 		end
-		local function beeSpeed(cell, level, player)
+		local function addModifier(mods, description)
+			if type(description) ~= "string" then return end
+			local amount, unit, label = description:lower():match("^%s*([%+%-]?[%d%.]+)(%%?)%s+([%a ]+)%s*$")
+			amount = tonumber(amount)
+			if not amount then return end
+			if label == "bee attack" or label == "attack" then
+				if unit == "%" then mods.attackPct += amount / 100 else mods.attack += amount end
+			elseif label == "bee movespeed" or label == "movespeed" or label == "move speed" or label == "bee move speed" then
+				if unit == "%" then mods.speedPct += amount / 100 else mods.speed += amount end
+			end
+		end
+		local function hiveModifiers(player)
+			local mods = {speed = 0, attack = 0, speedPct = 0, attackPct = 0}
+			for _, amulet in pairs(player.Amulets or {}) do
+				local ok, description = pcall(u60, t11.Amulets, amulet)
+				if ok and type(description) == "string" then
+					for line in description:gmatch("[^\r\n]+") do addModifier(mods, line) end
+				end
+			end
+			return mods
+		end
+		local function cellModifiers(cell, hive)
+			local mods = table.clone(hive)
+			for key, value in pairs(cell.Mutas or {}) do
+				local ok, desc = pcall(u60, t11.BeeMutations, key, value)
+				if ok then addModifier(mods, desc) end
+			end
+			for _, equip in ipairs(cell.Equips or {}) do
+				local ok, values = pcall(u60, equip.GenerateModifiers, equip)
+				if ok and type(values) == "table" then
+					for _, mod in pairs(values) do
+						local def = t11.BeeStatModsTypes[mod.Stat]
+						if def and def.Desc then
+							local valid, desc = pcall(u60, def.Desc, mod)
+							if valid then addModifier(mods, desc) end
+						end
+					end
+				end
+			end
+			return mods
+		end
+		local function beeSpeed(cell, level, player, mods)
 			local live = readStat(cell.Stats, "Movespeed", true) or readStat(cell, "Movespeed", true)
 			if live then return formatStat(live) end
 			local base = baseStat(t11.BeeTypes[cell.Type], "Movespeed")
 			if not base or level < 1 then return "—" end
-			local ninja = tonumber(player.GiftedNinjaBonus)
-			local badge = tonumber(player.PlaytimeBadgeBonus)
-			local speed = base * (1 + 0.03 * (level - 1)) * (1 + (ninja or 0) + (badge or 0))
-			return ((ninja == nil or badge == nil) and "~" or "") .. formatStat(speed)
+			local bonus = (tonumber(player.GiftedNinjaBonus) or 0) + (tonumber(player.PlaytimeBadgeBonus) or 0)
+			local speed = (base + mods.speed) * (1 + 0.03 * (level - 1))
+			return "~" .. formatStat(speed * (1 + bonus + mods.speedPct + (tonumber(t12.vars.beeSpeedBonus) or 0) / 100))
 		end
-		local function beeAttack(cell, gifted, player)
+		local function beeAttack(cell, gifted, player, mods)
 			local stats = type(cell.Stats) == "table" and cell.Stats or cell
-			local final = tonumber(stats.FinalAttack) or tonumber(cell.FinalAttack)
-			if final then return formatStat(final) end
-
-			local def = t11.BeeTypes[cell.Type]
+			local live = tonumber(stats.FinalAttack) or tonumber(cell.FinalAttack)
+				or readStat(stats, "Attack", true) or readStat(cell, "Attack", true)
+			if live then return formatStat(live) end
 			local base = tonumber(stats.BaseAttackDamage) or tonumber(cell.BaseAttackDamage)
-				or tonumber(stats.BaseAttack) or tonumber(cell.BaseAttack)
-				or baseStat(def, "Attack")
-			if not base then
-				-- A live attack value alone may already include all modifiers.
-				return formatStat(readStat(stats, "Attack", true) or readStat(cell, "Attack", true))
-			end
+				or tonumber(stats.BaseAttack) or tonumber(cell.BaseAttack) or baseStat(t11.BeeTypes[cell.Type], "Attack")
+			if not base then return "—" end
 			local buffs = tonumber(stats.AttackBuffs) or tonumber(cell.AttackBuffs) or tonumber(player.AttackBuffs)
 			local multiplier = tonumber(stats.AttackMultiplier) or tonumber(cell.AttackMultiplier) or tonumber(player.AttackMultiplier)
-			local damage = (base + (buffs or 0)) * (multiplier or 1) * (gifted and 1.5 or 1)
-			local prefix = (buffs == nil or multiplier == nil) and "~" or ""
-			return prefix .. formatStat(damage)
+			local attack = base + (buffs or mods.attack) + (tonumber(t12.vars.beeAttackBonus) or 0)
+			return "~" .. formatStat(attack * (multiplier or 1 + mods.attackPct) * (gifted and 1.5 or 1))
 		end
 		local function summarize(cells)
 			local bees, totals = {}, {}
@@ -65231,6 +65582,10 @@ do
 		local viewer = v3816("Hive Viewer", tab)
 		local list = v3816("Hive Composition", tab, right)
 		local status = v3814("Reading hive...", viewer)
+		local calibration = v3816("Missing hive bonuses", tab)
+		local speedBonus = v3821("Extra bee speed (%)", calibration, nil, 0, 100, t12.vars, "beeSpeedBonus", {Left = true, Decimal = true})
+		local attackBonus = v3821("Extra bee attack", calibration, nil, 0, 20, t12.vars, "beeAttackBonus", {Left = true, Decimal = true})
+		t8.beeSpeedBonus, t8.beeAttackBonus = speedBonus, attackBonus
 		local gold = Color3.fromRGB(238, 199, 102)
 		local muted = Color3.fromRGB(219, 229, 245)
 		local board = instanceNew("Frame")
@@ -65475,6 +65830,7 @@ do
 			local hive = player and player.Honeycomb
 			if not hive then return false end
 			local cells, signature, gifted = {}, {}, 0
+			local modifiers = hiveModifiers(player)
 			for x = 1, 5 do
 				local col = hive["x" .. x]
 				for y = 1, 10 do
@@ -65482,9 +65838,10 @@ do
 					if cell and cell.Type and t11.BeeTypes[cell.Type] then
 						local star = table.find(cell.Traits or {}, "Gifted") ~= nil
 						if star then gifted += 1 end
-						local level = tonumber(cell.Lvl) or 0
-						local speed = beeSpeed(cell, level, player)
-						local attack = beeAttack(cell, star, player)
+						local level = tonumber(cell.Lvl or cell.Level) or 0
+						local mods = cellModifiers(cell, modifiers)
+						local speed = beeSpeed(cell, level, player, mods)
+						local attack = beeAttack(cell, star, player, mods)
 						table.insert(cells, {name = cell.Type, gifted = star, x = x, y = y,
 							level = level, speed = speed, attack = attack})
 						table.insert(signature, table.concat({x, y, cell.Type, tostring(star), level, speed, attack}, ":"))
@@ -65545,6 +65902,9 @@ do
 			end
 		end
 
+		farming.fireflies = v3818("Farm Fireflies", Farming2, function(enabled)
+			if not enabled then t1:Cancel("fireflies", false, t1.task1, "cancelled") end
+		end, autofarm, "farmfireflies")
 		farming.field1 = v3820("Field 1", Farming2, t13, true, v4536, autofarm, "field1", {
 			Field = true
 		})
@@ -66498,7 +66858,7 @@ do
 		combat.coconutShield = v3818("Auto Coconut Shield", Combat2, function(enabled)
 			if enabled then t3.coconutShield() end
 		end, combat2, "coconutShield", {
-			Tooltip = "Equips your Coconut Canister before combat. The shield triggers on damage when ready."
+			Tooltip = "Equips Coconut Canister. Takes one survivable hit only after an explicit shield-ready signal."
 		})
 		combat.demonmask = v3818("Auto Demon Mask", Combat2, t3.mask, combat2, "demonmask", {
 			Tooltip = "Default mask is located in\nconvert settings"
@@ -67109,8 +67469,11 @@ do
 		end
 		local presets = panel(28)
 		local list = panel(5 * 28)
+		local phase = v3814("Five nectars: off", Nectar, true)
+		v3814("Color presets use 5 Tickets to store nectar in an empty pot.", Nectar, true)
 		local goals, targets, maximum
 		local function draw()
+			phase.Text = maximum == 100 and nectar2.stage and ("Five nectars: " .. nectar2.stage) or "Five nectars: off"
 			for color, button in pairs(buttons) do
 				button.BackgroundTransparency = nectar2.preset == color and 0 or 0.72
 				button.TextColor3 = nectar2.preset == color and Color3.new(1, 1, 1) or Color3.fromRGB(193, 211, 233)
@@ -67139,14 +67502,46 @@ do
 			table.remove(goals.order, from)
 			table.insert(goals.order, index, name)
 			nectar2.preset = "Custom"
+			nectar2.stage = false
 			draw()
 		end
 		for i, color in ipairs({"Blue", "Red", "White"}) do
 			local button = control(presets, color, UDim2.fromScale((i - 1) / 3, 0), UDim2.new(1 / 3, -3, 1, 0))
 			buttons[color] = button
 			button.Activated:Connect(function()
-				nectar2.preset = color
-				goals.order = table.clone(t20.nectarPresets[color])
+				if maximum == 24 then
+					nectar2.preset, nectar2.stage = color, false
+					goals.order = table.clone(t20.nectarPresets[color])
+				else
+					local stats = u60(ClientStatCache.Get)
+					if not stats or (tonumber(u60(t11.StatTools.CountBees, stats)) or 0) < 30 then
+						u43("Five nectars", "Nectar Pot needs 30 bees")
+						return
+					end
+					local inventory = u60(ClientStatCache.Get, nil, "Eggs") or {}
+					local purchases = u60(ClientStatCache.Get, nil, {"Totals", "Purchases", "Eggs"}) or {}
+					local allowed = {}
+					for _, id in ipairs({"PesticidePlanter", "TackyPlanter", "Blue ClayPlanter", "Red ClayPlanter"}) do
+						local display = t20.planters[id].DisplayName
+						if not purchases[id] and (tonumber(inventory[id]) or 0) <= 0 then
+							u43("Five nectars", "Requires " .. display)
+							return
+						end
+						allowed[display] = true
+					end
+					if nectar2.stage and nectar2.preset == color then return end
+					if nectar2.stage == "Fill four" or nectar2.stage == "Retrieve" then
+						u43("Nectar Pot", "Finish retrieving the stored nectar before changing color")
+						return
+					end
+					nectar2.preset, nectar2.allowedplanters = color, allowed
+					t20.nectarStage(nectar2, "Build")
+					t5.SetDropdown(nectar.allowedplanters, allowed)
+					t5.ToggleSwitch(nectar.harvestatpercentage, false, true)
+					t5.ToggleSwitch(nectar.harvestaftertime, true, true)
+					t5.SetSlider(nectar.timetoharvest, 1.5, true)
+					t5.ToggleSwitch(planters.enabled, true, true)
+				end
 				save()
 			end)
 		end
@@ -67166,6 +67561,8 @@ do
 			icon.Parent = frame
 			local slider = v3821(name, {Box = frame}, function(value)
 				targets[name] = value
+				nectar2.stage, nectar2.preset = false, "Custom"
+				draw()
 			end, 0, 100, nil, nil, {Left = true, Scale = true})
 			slider.Instance.Position = UDim2.new(0, 50, 0.5, -10)
 			slider.Instance.Size = UDim2.new(1, -90, 0, 20)
@@ -67188,14 +67585,22 @@ do
 			local detector = instanceNew("UIDragDetector")
 			detector.ResponseStyle = Enum.UIDragDetectorResponseStyle.CustomOffset
 			detector.Parent = handle
+			local startY, startRank, moved
+			detector.DragStart:Connect(function(pos)
+				startY, startRank, moved = pos.Y, table.find(goals.order, name), false
+			end)
 			detector.DragContinue:Connect(function(pos)
-				if list.AbsoluteSize.Y <= 0 then return end
+				if not startY or list.AbsoluteSize.Y <= 0 then return end
+				local index = math.clamp(startRank + math.round((pos.Y - startY) * 5 / list.AbsoluteSize.Y), 1, 5)
+				if goals.order[index] == name then return end
+				moved = true
 				frame.BackgroundTransparency = 0.32
-				reorder(name, math.clamp(math.floor((pos.Y - list.AbsolutePosition.Y) * 5 / list.AbsoluteSize.Y) + 1, 1, 5))
+				reorder(name, index)
 			end)
 			detector.DragEnd:Connect(function()
+				startY = nil
 				frame.BackgroundTransparency = 1
-				save()
+				if moved then save() end
 			end)
 		end
 		nectar.refresh = function()
@@ -67204,6 +67609,10 @@ do
 			draw()
 		end
 		nectar.refresh()
+		v3817("Stop five-nectar preset", Nectar, function()
+			nectar2.stage, nectar2.preset = false, "Custom"
+			save()
+		end)
 		v3814("Drag to rank  •  1 first  •  0 off", Nectar)
 	end
 	nectar.farmfield = v3818("Farm In Field", Nectar, t3.planters, nectar2, "farmfield")
@@ -71627,7 +72036,7 @@ do
 		end
 	end, vars, "jumpshortcuts")
 	config.glider = v3818("Use Glider", Movement, nil, vars, "glider", {
-		Tooltip = "Jump, then jump again in the air to glide on long walks. Needs the Glider equipped."
+		Tooltip = "Keep running and open the Glider on the move at WalkSpeed 70 or below."
 	})
 	t5.ToggleFolder(Movement, true)
 
@@ -72742,6 +73151,7 @@ _G.loading = nil
 		t5.ToggleSwitch(farming.resetconvert, convert.resetconvert)
 		t5.ToggleSwitch(farming.guiding, autofarm.guiding)
 		t5.SetDropdown(farming.guidingfieldsbl, autofarm.guidingfieldsbl)
+		t5.ToggleSwitch(farming.fireflies, autofarm.farmfireflies)
 		t5.ToggleSwitch(farming.sprouts, sprouts.enabled)
 		t5.SetDropdown(farming.fieldsbl2, sprouts.fieldsbl2)
 		t5.SetDropdown(farming.raritybl, sprouts.raritybl)
@@ -73175,6 +73585,8 @@ _G.loading = nil
 		t5.ToggleSwitch(config.cannon, vars.cannon)
 		t5.ToggleSwitch(config.jumpshortcuts, vars.jumpshortcuts)
 		t5.ToggleSwitch(config.glider, vars.glider)
+		t5.SetSlider(t8.beeSpeedBonus, tonumber(vars.beeSpeedBonus) or 0, true)
+		t5.SetSlider(t8.beeAttackBonus, tonumber(vars.beeAttackBonus) or 0, true)
 		t5.RemoveAllDropdownItems(config.config)
 
 		for _, v in ipairs(listfiles("atlas1")) do

@@ -30,7 +30,7 @@ Atlas-/                     repository root (git, branch main)
 │                           pinned commit, checks sha256 when crypt exists.
 ├── main.lua                64,338 lines, about 2.3 MB. Legacy script; no entry
 │                           point serves it (still has tween flight).
-├── atlas1.2.lua            73,234 lines, about 1.8 MB. Atlas 1.2 legit script.
+├── atlas1.2.lua            73,645 lines, about 1.8 MB. Atlas 1.2 legit script.
 ├── reference/
 │   ├── Atlas1.0.lua        2.5 MB. Read-only archive of Atlas 1.0.
 │   ├── Atlas1.2.lua        1.7 MB. Read-only archive of Atlas 1.2.
@@ -82,7 +82,7 @@ executor
 
 Rejoin and auto rejoin inside 1.2:
   t18.queueAtlas() → queue_on_teleport(
-      loadstring(game:HttpGet(raw…/Atlas-/main/atlas1.2.lua))()  )
+      loadstring(game:HttpGet(raw…/Atlas-/refs/heads/atlas-1.2/movement-nectar-combat/atlas1.2.lua))()  )
 
 main.lua is legacy and not served. reference/* is not part of the chain.
 assets/goals-v1.png is used by atlas1.2.lua.
@@ -147,11 +147,11 @@ Facts by line number:
 Note: line numbers in the facts below are historical (commit `c7fdc32`);
 the security cleanup (commit `fa1b38b`) removed about 900 lines and the
 legit build removed about 1,100 more. Current facts: `atlas1.2.lua` has
-73,234 lines; `t12.schema = 3`; `u33(t8, true)` is still the last line;
+73,645 lines; `t12.schema = 3`; `u33(t8, true)` is still the last line;
 navigate by symbol name (`v131` no longer exists; navigation is `v132` walk
-and `v133` wrapper). Glider travel: `v134` (2101-2167) flies to far targets
-when `t12.vars.glider` is on; `v132` calls it at 2190 before the path; the
-toggle is at 71629. Task Flow: Progress -> `Task Flow` (was Spiderfoot) is
+and `v133` wrapper). Movement uses glideStep for direct runs and normal waypoints.
+See docs/code.md for fireflies, high map drops, Tunnel Bear, defensive
+contact, the staged nectar presets and Hive estimates. Task Flow: Progress -> `Task Flow` (was Spiderfoot) is
 drawn by `renderFlow`, `progress2.view` defaults to `Flow`, toggles live in
 `progress2.flowDisabled` (merged by `v63`). Nectar harvest timers (manual,
 Automatic Nectar, Cycles) use 0.25-24 h sliders with 0.25 h steps; slider
@@ -252,8 +252,8 @@ Facts by line number:
   modules on their own.
 - `atlas1.2.lua` came from `reference/Atlas1.2.lua`; `main.lua` follows
   `reference/Atlas1.0.lua`.
-- `loader.lua` serves `atlas1.2.lua` (legit build) from a pinned commit. The
-  1.2 Rejoin path queues `atlas1.2.lua` from main.
+- `loader.lua` serves `atlas1.2.lua` (legit build) from a pinned commit.
+  This test branch queues its own atlas1.2.lua for Rejoin.
 - `assets/goals-v1.png` is cached as `atlas1/goals-v1.png` through
   `getcustomasset` (`atlas1.2.lua` 65161–65169). Key order in code must match
   the sheet.
@@ -332,7 +332,7 @@ Facts by line number:
   `NPC`, `workspace.FlowerZones`, `Honeycombs`, `ClientStatCache`, `BeeTypes`
   and `Events`. Place ids are not used for this choice.
 - `t18.queueAtlas` (40531–40543) calls `clear_teleport_queue_` and
-  `queue_on_teleport_` with the raw URL of `atlas1.2.lua` from main. It
+  `queue_on_teleport_` with the branch URL of `atlas1.2.lua`. It
   returns false when the executor lacks these functions.
 - `u60` / `secureCall` follow the same idea as `gameApi.SetupSecureCall`
   (587–619).

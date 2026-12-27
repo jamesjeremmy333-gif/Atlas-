@@ -67,16 +67,19 @@ on teleport. Drag the panel to move it. Close it with ×.
 
 ### Glider travel in Atlas 1.2
 
-Settings > Movement > Use Glider uses the in-game Glider on long walks. The toggle
-saves as `t12.vars.glider`. `v132` calls `v134` before it builds the walk path. `v134`
-works on the main map only (root Y under 1000) and starts when the target is more
-than 60 studs away and at most 40 studs above or below. It jumps, jumps again in the
-air to open the Glider, and steers straight at the target. After every landing it
-opens the Glider again. It stops at 24 studs from the target, after 12 s or after
-0.7 s without movement. One more jump then closes the Glider and the walk path
-finishes the trip from the landing spot. A precomputed path skips `v134`. Two failed
-opens turn the toggle off and show "Equip it or buy it at the Mountain Top Shop".
-Only jump input and the in-game Glider are used; no speed or physics change.
+Settings > Movement > Use Glider keeps normal steering on direct runs and
+ordinary waypoints, including precomputed paths. At WalkSpeed up to 70,
+Atlas jumps, then jumps again in the air. It looks ahead up to three ordinary
+waypoints. Standard launches need 12 studs of horizontal space. Map loot
+approaches use 5. Special jump and cannon steps retain their handlers.
+The supplied Glider stats are 70 forward and 24 down in studs per second.
+
+Farming > Farm Loop > Farm Fireflies scans NPCBees at night (19:00 to 05:00).
+It pursues resting Fireflies in unlocked fields, skips recently visited targets
+for two seconds and uses the normal loot routine between targets.
+
+Tunnel Bear uses (282.08, 102.46, -20.10), walks to (283.76, 86.82, -43.16)
+and then takes the existing cave route. It creates no collision platform.
 
 ### Home in Atlas 1.2
 
@@ -85,9 +88,10 @@ Server > Copy Join Link fills a text box and tries the clipboard. The link targe
 the current instance and does not grant private server access. Rejoin requests
 that same instance. A manual failure does not trigger the automatic retry.
 
-In the full interface, manual Rejoin queues atlas1.2.lua from jamesjeremmy333-gif/Atlas- on main.
-It stops if the teleport queue is unavailable. Automatic retries still
-teleport if queuing fails.
+The full interface queues atlas1.2.lua from atlas-1.2/movement-nectar-combat
+for this branch. Change that URL when releasing. If the executor has no queue,
+manual Rejoin proceeds without autoload. A failed request shows the engine
+error. Auto Rejoin retries its own failed teleport at most twice.
 
 Open Combat > Mob ESP and enable Mob Box Filled ESP. Show Mobs saves
 individual checkmarks for Stick Bug, Robo Bear and Ant families, Mondo Chick,
@@ -130,8 +134,15 @@ If the crab blocks the shop, Atlas skips the trip and continues combat.
 Atlas also checks before a new Robo Bear Challenge. It skips shop trips
 during incidental mob avoidance.
 
-Emergency Coconut Shield is passive. The game triggers it on damage when
-ready. The switch cannot force a shield on a kill or reset its cooldown.
+Atlas tracks PlayerAbilityEvent Add, Use and Remove with CooldownUntil and
+OsTime. For late starts, it checks the existing passive tile. Unknown state
+keeps ordinary combat movement. The event tag and the initial tile lookup
+need a live check. Atlas tries one hit only if current HP exceeds the supplied
+contact damage times (1 − defense). Guards add 10% each, Diamond or Demon
+Mask adds 35%, and a measured Shell Amulet defense line adds up to 5%.
+Supported contact targets are Ladybug, Rhino Beetle, King Beetle, Coconut
+Crab and the head of Stump Snail. Other hits are never sought. Damage,
+cooldown, cancellation or a 1.2 second timeout stops the approach.
 
 ### Automatic Nectar in Atlas 1.2
 
@@ -145,13 +156,31 @@ planters and harvest settings. Both use the standard Atlas sliders.
 Each Automatic Nectar target starts at 80% of the 24-hour cap (19 h 12 min). The sliders set
 nectar targets, separate from planter growth. Set a target to 0% to skip it.
 Drag a row by its handle or edit its rank from 1 to 5. Rank 1 goes first.
-The color buttons restore these orders and keep edited percentages.
+Drag distance is relative to the handle position at drag start. A click keeps
+the rank. Manual rank or percentage changes leave the preset.
+
+In Automatic Nectar a color button starts Auto Planters with Pesticide,
+Tacky, Blue Clay and Red Clay. It requires 30 bees and all four planters.
+The timed harvest is 1.5 hours. Blue stores Invigorating. Red and White
+store Comforting. Build aims for 22 hours. Storing costs **5 Tickets**.
+Atlas walks to the 30Zone Nectar Pot, checks its contents and waits for
+GetTagPotData to confirm the deposit. It never replaces another type.
+If a paid request times out, verify the pot before restarting the preset.
+A matching deposit of at least 20 hours resumes the four-nectar stage.
+
+The order for building the other four is Comforting, Motivating, Satisfying,
+Refreshing for Blue. Red builds Invigorating, Refreshing, Motivating,
+Satisfying. White builds Satisfying, Invigorating, Refreshing, Motivating.
+When all four reach 20 hours, Atlas claims the stored type and checks the
+buff and pot. It then maintains all five at 90% in the order below.
+Auto Condenser pauses during this preset. Stop exits the preset and keeps
+the current targets. The separate hours method only changes priority.
 
 | Preset | 1 | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- | --- |
 | Blue | Comforting | Satisfying | Motivating | Refreshing | Invigorating |
-| Red | Refreshing | Invigorating | Motivating | Comforting | Satisfying |
-| White | Satisfying | Invigorating | Motivating | Refreshing | Comforting |
+| Red | Invigorating | Refreshing | Motivating | Satisfying | Comforting |
+| White | Satisfying | Motivating | Invigorating | Refreshing | Comforting |
 
 New configs start on Blue. Older Custom settings convert enabled hour
 minimums to percentages and keep disabled nectars at zero.
@@ -192,8 +221,10 @@ When a spawn supplies TreasureID, it checks the player's Treasures list too.
 Collected points stay skipped for the session. Other failed points retry after 45 seconds.
 Progress is read again on each three-second scan.
 The point numbers only index the route. Each point gets up to two attempts.
-After arrival the player stands for up to three seconds. A drop above the character
-makes it stand under the drop and jump until the drop is collected.
+After arrival the player stands for up to three seconds. Direct jumps to drops require a rise
+above 1 and at most 10 studs. For higher drops, Atlas tries a known climb
+or up to three reachable launch points per attempt. It checks line of sight
+and horizontal range against the Glider descent. Scripted ledge jumps are separate.
 Five high drops use a route: 518.913, 177.168, -291.62; 535.632, 183.035, -351.066;
 499.401, 177.168, -420.626; 600.636, 177.167, -436.898 and 218.618, 35.427, -29.126.
 Walk steps use v133. Jump steps steer straight and jump toward the next ledge, then
@@ -296,6 +327,10 @@ live-only values are displayed without applying bonuses again.
 
 Normal speed is base speed times (1 + 0.03 × (level − 1)), then times
 (1 + Gifted Ninja bonus + Playtime Badge bonus). Bonuses are fractions.
+The estimates also read applicable amulet, mutation and beequip descriptions.
+Values marked ~ may lack bonuses. Hive > Missing hive bonuses adds optional
+speed percentage points and flat attack to estimates only. Leave both zero
+unless several comparable cells confirm a shared difference.
 Live speed takes priority. A tilde marks estimates using zero for missing
 bonuses or one for a missing multiplier. A dash means unknown. Client
 field names are tested with mock data.
