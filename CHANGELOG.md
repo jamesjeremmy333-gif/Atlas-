@@ -5,6 +5,8 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Updated the loader pin and digest for Task Flow zoom and branch focus.
+
 - Updated Task Flow and its guide with curved connectors, short amulet labels,
   branch focus and centered zoom. Reuse unchanged diagrams.
 
