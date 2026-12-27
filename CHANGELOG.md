@@ -5,6 +5,8 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Updated loader.lua to pin the merged Atlas script and its SHA-256 digest.
+
 - Consolidated Atlas on main. Rejoin reads main. Moved Farm Fireflies to
   Farm Settings and disabled optional gliding during field farming.
   Mob ESP now updates every Heartbeat. Updated the navigation and ESP notes.

@@ -1,8 +1,8 @@
 -- Atlas loader. atlas1.2.lua (legit build) is pinned to one commit and
 -- checked when crypt exists. Bump PIN_COMMIT and PIN_SHA256 together with the
 -- Rejoin queue URL in atlas1.2.lua after a legit push.
-local PIN_COMMIT = "871040caf6d1df5bf0160e7575f9c8e2830863c0"
-local PIN_SHA256 = "64c6a85958b34c73964de59736ca0092e1dcfb3c3509059b98b41326344ce94c"
+local PIN_COMMIT = "fc3e60c69b9d6d4d42e458ed0f0036c414386963"
+local PIN_SHA256 = "b0d6b96495a2803e31e2bf21d49d72602c0a0a29420bb752e3c4f71fd902ed87"
 
 local url = "https://raw.githubusercontent.com/jamesjeremmy333-gif/Atlas-/" .. PIN_COMMIT .. "/atlas1.2.lua"
 local ok, src = pcall(function()
