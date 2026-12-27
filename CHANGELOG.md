@@ -5,6 +5,10 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Merged non-duplicate anomaly and rune notes from the supplied wiki/guide
+  excerpts into `docs/mechanics/anomalies.md`. Added reward timing,
+  Slot-Swapper sources, leaderboard context and explicit source conflicts.
+
 - Anchored feature search results below the input with a six-pixel gap.
 - Removed the Home Next Step panel and its Heartbeat update handler.
 
