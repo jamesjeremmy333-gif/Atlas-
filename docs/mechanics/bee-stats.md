@@ -60,8 +60,11 @@ Confidence: Confirmed (client), `atlas1.2.lua` 65861+.
 - Bee type names known to Atlas: the `standard` ability table
   (`atlas1.2.lua` 65877–65898), 60+ types from Basic to Windy.
   Confidence: Confirmed (client).
-- Base values per type are not copied here. Read them in game from
-  `t11.BeeTypes[name]`. Confidence: client data.
+- Full 46-bee base stats (color, energy, speed, attack), gifted hive
+  bonuses, gifted odds, and bee passives: see `docs/mechanics/bees-catalog.md`.
+  Confidence: **Wiki (Fandom, 2026-12-27)**.
+- Base gather/convert values per type are not copied here. Read them in game
+  from `t11.BeeTypes[name]`. Confidence: client data.
 - Atlas already derives base stats with `baseStat(t11.BeeTypes[cell.Type], name)`
   (65861). Confidence: Confirmed (client).
 

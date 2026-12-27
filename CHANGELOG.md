@@ -5,6 +5,54 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Multi-site non-duplicate mechanics & meta update (`docs/mechanics/*`, fetched
+  2026-12-27 from `bssmeta.org`, `bssoptimizer.github.io`,
+  `beeswarmsimulatorwiki.com`, and `bsstools.org`):
+  - Added `docs/mechanics/hive-combos.md`: all 204 Hive Combos across 8 groups
+    with hex coordinates, Gifted `*` flags, mutation requirements, discovery
+    rewards, and effects (from `bssmeta.org/data/hive-combos.json`).
+  - Added `docs/mechanics/anomalies.md`: Beesmas 2026 field anomalies
+    (Sunflower Beams, Bamboo Shoots, Rose Brambles), permanent/random runes,
+    Rune Shards, rank reward tables, and Beesmas quest uses.
+  - Added `docs/mechanics/meta-and-optimization.md`: Blue/Red/White hive meta
+    builds & switching thresholds, progression order, boosting rules, Blue SSA
+    Rater weights & roll ranges, Beesmas Feast scaling formula, Royal Jelly
+    odds, Ticket Shop prices & ticket honey-price curve, and rare sticker
+    farming rules.
+  - Updated `docs/mechanics/fields.md`: added 6 missing fields (23 total) and
+    Field Wind mechanics, donation mapping, and x1/x15 values.
+  - Updated `docs/mechanics/mobs.md`: added full mob HP, level, location,
+    respawn, and Gifted Vicious (-15%) table plus challenge/misc mobs.
+  - Updated `docs/mechanics/economy.md`: added exact Hive Slots 26–50 honey
+    cost table (3.42T total) and bee zone unlock milestones.
+  - Updated `docs/mechanics/beequips.md`: added `Resolve`/`RQValue` generation
+    mechanics and 27 meta-rated Beequips by Blue/Red/White hive build tier.
+  - Updated `docs/mechanics/INDEX.md`: registered new docs and all 4 sources.
+
+- Fandom wiki mechanics data update (`docs/mechanics/*`, fetched 2026-12-27 from
+  `bee-swarm-simulator.fandom.com/api.php`):
+  - Added `docs/mechanics/bees-catalog.md`: all 46 playable bees (color,
+    energy, speed, attack, gifted hive bonuses), gifted transformation odds,
+    and bee passives. Linked from `INDEX.md` and `bee-stats.md`.
+  - Updated `docs/mechanics/planters.md`: all 14 planters with costs, reusable
+    flags, base growth, pollen caps/bonuses, nectar bonuses, growth-boosted
+    fields, core rules (degradation up to 48h, Glitter, clouds, Offline
+    Voucher, 95% smoke), and bonus/chain drop tables.
+  - Updated `docs/mechanics/bond-levels.md`: complete Level 1–25 Bond and
+    honey cost table (base, Moon +10%, Gifted Puppy +20%, both +30%, 50 bees).
+  - Updated `docs/mechanics/amulets.md`: all 7 amulet types with sources,
+    costs, tiers, max quality caps, Moon capacity formula, and SSA odds.
+  - Updated `docs/mechanics/mutations.md`: `randomBias` level scaling formula
+    and mutation edge-case rules.
+  - Updated `docs/mechanics/beequips.md`: case/storage/inbox limits and all 5
+    wax types with upgrade values, odds, and Blender recipes.
+  - Updated `docs/mechanics/passives.md`: all 6 Star Amulet passives and 14
+    accessory passives with triggers, cooldowns, and effects.
+  - Updated `docs/mechanics/equipment.md`: core mid/endgame tool, bag, mask,
+    belt, guard, and boot costs and stats.
+  - Updated `docs/mechanics/INDEX.md`: added `bees-catalog.md` and Fandom API
+    source attribution.
+
 - Task Flow drag-to-pan camera (`atlas1.2.lua`, `src/components/TaskFlowPreview.tsx`):
   - Added click-and-drag panning with left/middle mouse button (threshold `5px`
     so normal card clicks still work without firing on drag release),

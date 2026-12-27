@@ -31,20 +31,28 @@ Confidence: Wiki. The wiki marks this section as datamined.
 
 Confidence: Wiki.
 
-## Scaling by bee level (Wiki)
+## Scaling by bee level (Wiki, Fandom 2026-12-27)
 
-- `lvlPercentage = (lvl − 1) / (25 − 1)`
-- `upperBound = minUpper + (maxUpper − minUpper) × lvlPercentage`
-  (formula text cut after this line in the fetch).
-- Confidence: Wiki for the shown part.
+- `lvlPercentage = (lvl - 1) / (25 - 1)`
+- `upperBound = minUpperBound + (maxUpperBound - minUpperBound) * lvlPercentage`
+- Lower bound does not change with level (`minLowerBound == maxLowerBound`).
+- Final value: `randomBias(lowerBound, upperBound, lowerBound, 0.5)`, rounded
+  to the nearest interval. Biases rolls toward `lowerBound`.
+- Confidence: **Wiki (Fandom, 2026-12-27)**.
 
 ## Rules (Wiki)
 
 - `%` mutations multiply base stats after all other modifiers.
 - `+` mutations add to base stats before multiplicative modifiers.
-- Radioactivity spreads to neighbours; a mutated bee loses the mutation when
+- Radioactivity spreads to neighbors; a mutated bee loses its mutation when
   rerolled with Royal Jelly or an egg.
-- Confidence: Wiki.
+- Mutating a bee automatically unequips its Beequip.
+- Attack mutation on Baby Bee still adds to Total Attack (helps Star Saw).
+- Energy mutation on Photon or Exhausted Bee still boosts nectar sipped from
+  a planter.
+- Beesmas Tree Hat requires any mutation; Bubble Light requires an Energy
+  mutation.
+- Confidence: **Wiki (Fandom, 2026-12-27)**.
 
 ## Atlas data
 
