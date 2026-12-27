@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Protected GUI error logging with an Output fallback. Scheduler errors now
+  include task names and original tracebacks, even when GUI access is denied.
+
 - Added opt-in Sunflower, Bamboo and Rose anomaly farm tasks and matching-rune
   activation under Farming > Farm Settings, based on the supplied place snapshot.
   Documented client contracts and pending in-game movement checks.

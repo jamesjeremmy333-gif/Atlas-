@@ -45538,7 +45538,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						t1.context.cancelled2 = nil
 						t1.task2 = v
 
-						local ok, result = pcall(v.fn, t1.context)
+						local ok, result = xpcall(v.fn, debug.traceback, t1.context)
 
 						t1.task2 = nil
 
@@ -45547,7 +45547,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						end
 
 						if not ok and t6 then
-							t6.error(result)
+							t6.error("Task " .. p268 .. "." .. v.name, result)
 
 							if u37 then
 								n1 += 1
@@ -45611,7 +45611,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								v1450.task2 = nil
 								v1450.task1 = v
 
-								local ok, result = pcall(v.fn, v1450.context)
+								local ok, result = xpcall(v.fn, debug.traceback, v1450.context)
 
 								v1450.status = nil
 
@@ -45624,7 +45624,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								end
 
 								if not ok and t6 then
-									t6.error(result)
+									t6.error("Task " .. v.name, result)
 
 									if u37 then
 										n1 += 1
@@ -60796,7 +60796,10 @@ do
 		t6.print("Warn", Color3.fromRGB(255, 230, 30), ...)
 	end
 	t6.error = function(...)
-		t6.print("Error", Color3.fromRGB(255, 0, 0), ...)
+		local ok = pcall(t6.print, "Error", Color3.fromRGB(255, 0, 0), ...)
+		if not ok then
+			warn("Atlas task error (GUI console unavailable)", ...)
+		end
 	end
 
 	do
