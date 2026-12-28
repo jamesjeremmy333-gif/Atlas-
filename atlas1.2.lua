@@ -576,37 +576,6 @@ do
 			ScreenGui.ScreenInsets = Enum.ScreenInsets.None
 			ScreenGui.Parent = gethui and gethui() or v13("CoreGui")
 			_G.atlas = ScreenGui
-			do
-				local splash = Instance.new("TextLabel")
-				splash.Name = "AtlasIntro"
-				splash.AnchorPoint = Vector2.new(0.5,0.5)
-				splash.Position = UDim2.fromScale(0.5,0.5)
-				splash.Size = UDim2.fromOffset(244,82)
-				splash.BackgroundColor3 = Color3.fromRGB(12,19,35)
-				splash.Font = Enum.Font.GothamBold
-				splash.TextSize = 26
-				splash.TextColor3 = Color3.fromRGB(155,221,255)
-				splash.Text = "A T L A S"
-				splash.ZIndex = 100
-				splash.BackgroundTransparency = 1
-				splash.TextTransparency = 1
-				Instance.new("UICorner",splash).CornerRadius = UDim.new(0,18)
-				splash.Parent = ScreenGui
-				local function fade(alpha)
-					TweenService:Create(splash,TweenInfo.new(0.38,Enum.EasingStyle.Sine),{
-						TextTransparency=alpha,BackgroundTransparency=0.08+0.92*alpha
-					}):Play()
-				end
-				fade(0)
-				task.delay(0.85,function()
-					local deadline = os.clock()+30
-					while splash.Parent and not splash:GetAttribute("Ready") and os.clock()<deadline do task.wait(0.1) end
-					if not splash.Parent then return end
-					fade(1)
-					task.wait(0.4)
-					splash:Destroy()
-				end)
-			end
 			t5 = {}
 			t6 = {}
 			t7 = {}
@@ -72732,9 +72701,38 @@ return Advisor
 		hud.Visible=false
 		Instance.new("UIScale",hud).Scale=scale
 		local content=widget("Frame",hud,0,25,344,263)
+		content.Size=UDim2.new(1,0,1,-25)
+		local expanded=UDim2.fromOffset(344,288)
 		v100(hud,"Atlas • RBC Helper",function(open)
 			content.Visible=open
-			TweenService:Create(hud,TweenInfo.new(0.12),{Size=UDim2.fromOffset(344,open and 288 or 25)}):Play()
+			hud.Size=open and expanded or UDim2.fromOffset(expanded.X.Offset,25)
+		end)
+		local function drag(node)
+			local detector=Instance.new("UIDragDetector")
+			detector.ResponseStyle=Enum.UIDragDetectorResponseStyle.CustomOffset
+			detector.Parent=node
+			return detector
+		end
+		local grip=widget("TextLabel",content,0,0,26,26)
+		grip.Position=UDim2.new(1,-26,1,-26)
+		grip.Text="◢"
+		grip.TextSize=18
+		grip.TextColor3=Color3.fromRGB(147,187,250)
+		grip.ZIndex=5
+		local resize=drag(grip)
+		local origin,initial
+		resize.DragStart:Connect(function(point)
+			origin,initial=point,expanded
+		end)
+		resize.DragContinue:Connect(function(point)
+			local delta=(point-origin)/scale
+			local screen=workspace.CurrentCamera.ViewportSize
+			local w=math.clamp(initial.X.Offset+delta.X,300,math.max(300,(screen.X-8)/scale))
+			local h=math.clamp(initial.Y.Offset+delta.Y,260,math.max(260,(screen.Y-8)/scale))
+			expanded=UDim2.fromOffset(w,h)
+			hud.Size=expanded
+			local pos=hud.AbsolutePosition
+			hud.Position=UDim2.fromOffset(math.clamp(pos.X,0,math.max(0,screen.X-w*scale)),math.clamp(pos.Y,0,math.max(0,screen.Y-h*scale)))
 		end)
 		local accent=Color3.fromRGB(122,239,189)
 		local function label(x,y,w,h,size,text,kind)
@@ -72752,19 +72750,45 @@ return Advisor
 			img.Image=t11.BeeTypes[name].FaceOutline or ""
 			img.BackgroundTransparency=0
 			img.BackgroundColor3=color
-			local bar=label(43,y,290,26,14,"   Alt "..name.." Bees")
+			local bar=widget("Frame",content,43,y,290,26)
 			bar.BackgroundColor3=Color3.fromRGB(52,55,62)
 			bar.BackgroundTransparency=0
 			Instance.new("UICorner",bar).CornerRadius=UDim.new(0,5)
-			local input=label(275,y,54,26,15,"0","TextBox")
-			input.TextXAlignment=Enum.TextXAlignment.Center
-			input.TextColor3=accent
-			input.FocusLost:Connect(function()
-				local n=math.clamp(math.floor(tonumber(input.Text) or rbc3[key] or 0),0,75)
-				input.Text=tostring(n)
-				t5.SetSlider(rbc[key],n)
+			local fill=widget("Frame",bar,0,0,0,0)
+			fill.BackgroundColor3=Color3.fromRGB(44,93,132)
+			fill.BackgroundTransparency=0
+			Instance.new("UICorner",fill).CornerRadius=UDim.new(0,5)
+			local caption=label(0,0,0,0,14,"Alt "..name.." Bees")
+			caption.Parent=bar
+			caption.Position=UDim2.fromOffset(10,0)
+			caption.Size=UDim2.new(1,-60,1,0)
+			local value=label(0,0,0,0,15,"0")
+			value.Parent=bar
+			value.Position=UDim2.new(1,-52,0,0)
+			value.Size=UDim2.new(0,44,1,0)
+			value.TextXAlignment=Enum.TextXAlignment.Right
+			value.TextColor3=accent
+			local hit=widget("Frame",bar,0,0,0,0)
+			hit.Size=UDim2.fromScale(1,1)
+			hit.ZIndex=4
+			local detector=drag(hit)
+			local function render()
+				local n=math.clamp(tonumber(rbc3[key]) or 0,0,75)
+				value.Text=tostring(n)
+				fill.Size=UDim2.fromScale(n/75,1)
+			end
+			local function slide(point)
+				local ratio=(point.X-bar.AbsolutePosition.X)/math.max(1,bar.AbsoluteSize.X)
+				rbc3[key]=math.round(math.clamp(ratio,0,1)*75)
+				render()
+			end
+			detector.DragStart:Connect(slide)
+			detector.DragContinue:Connect(slide)
+			detector.DragEnd:Connect(function()
+				t5.SetSlider(rbc[key],rbc3[key])
 			end)
-			return input
+			render()
+			return render
 		end
 		local tad=counter("Tadpole","alttad",9,Color3.fromRGB(68,220,197))
 		local fuzzy=counter("Fuzzy","altfuzzy",42,Color3.fromRGB(186,142,105))
@@ -72788,10 +72812,20 @@ return Advisor
 		choice.TextColor3=accent
 		local fieldIcon=widget("ImageLabel",content,297,156,34,34)
 		local reason1=label(12,195,320,30,13,"")
-		local reason2=label(12,225,320,32,13,"")
+		local reason2=label(12,225,296,32,13,"")
+		for _,node in ipairs(content:GetChildren()) do
+			if node~=grip then
+				local x,y=node.Position.X.Offset,node.Position.Y.Offset
+				local width,height=node.Size.X.Offset,node.Size.Y.Offset
+				node.Position=UDim2.new(0,x,y/263,0)
+				node.Size=UDim2.new(1,width-344,height/263,0)
+				if node==icon or node==fieldIcon then node.Position=UDim2.new(1,x-344,y/263,0) end
+				if node:IsA("ImageLabel") or node==portrait then node.Size=UDim2.fromOffset(width,height) end
+			end
+		end
 		local function counts()
-			if not tad:IsFocused() then tad.Text=tostring(rbc3.alttad or 0) end
-			if not fuzzy:IsFocused() then fuzzy.Text=tostring(rbc3.altfuzzy or 0) end
+			tad()
+			fuzzy()
 		end
 		local mark, tracked, firstField, busy
 		local function highlight(button)
@@ -72951,7 +72985,7 @@ return Advisor
 			level.Text=string.format("LVL: %s   •   R%d   •   %s   •   %s",tostring(lvl or "—"),state.round,Advisor.phase(state.round),state.preset)
 			fieldIcon.Image=""
 			heading.Text="Recommended "..(title or "Field")
-			choice.Size=UDim2.fromOffset(title and 320 or 278,39)
+			choice.Size=UDim2.new(1,title and -24 or -66,39/263,0)
 			if title and not pick then
 				choice.Text="No eligible choice"
 				reason1.Text,reason2.Text="",""
@@ -72990,8 +73024,8 @@ return Advisor
 		end))
 		rbc.helper = v3818("Show Recommendations",folder,function(on) if not on then clear() end end,rbc3,"helper")
 		rbc.helpercolor = v3820("Helper Preset",folder,{"blue","red"},nil,nil,rbc3,"helpercolor")
-		rbc.alttad = v3821("Alt Tadpole Bees",folder,nil,0,75,rbc3,"alttad")
-		rbc.altfuzzy = v3821("Alt Fuzzy Bees",folder,nil,0,75,rbc3,"altfuzzy")
+		rbc.alttad = v3821("Alt Tadpole Bees",folder,tad,0,75,rbc3,"alttad")
+		rbc.altfuzzy = v3821("Alt Fuzzy Bees",folder,fuzzy,0,75,rbc3,"altfuzzy")
 	end
 
 	local function v4839()
@@ -75067,9 +75101,4 @@ _G.loading = nil
 	local searchOk, searchError = pcall(t8.featureSearch.Setup)
 	if not searchOk then
 		debugLog("Atlas feature search failed to initialize: " .. tostring(searchError))
-	end
-
-	do
-		local splash = ScreenGui and ScreenGui:FindFirstChild("AtlasIntro")
-		if splash then splash:SetAttribute("Ready",true) end
 	end

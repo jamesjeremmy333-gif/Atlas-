@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Remove the Atlas splash. Resize RBC Helper from its lower right corner
+  and adjust both alt counts with sliders.
+
 - Use a collapsible console for RBC Helper. Add quest suggestions, field
   icons, contextual reasons and editable alt counts capped at 75.
 

@@ -520,8 +520,8 @@ Open Robo Bear → RBC Helper. Choose blue or red and enter total Tadpole
 and Fuzzy counts across supporting accounts (0–75 each). Enable Show
 Recommendations. Auto RBC has its own preset and can stay off.
 
-Drag the title bar or use its arrow to collapse the panel. Edit either
-count directly in the panel. The panel updates twice per second. Green
+Drag the title bar or use its arrow to collapse the panel. Drag the lower right corner to resize both axes. Collapse preserves size.
+Drag the two sliders to adjust alt counts from 0 to 75. The panel updates twice per second. Green
 outlines identify the suggested quest, bee or affordable upgrade. Quest
 ranking weighs color, unlocked zones, task count, conversion and cog rewards.
 It does not estimate task duration. During collection the panel shows a
@@ -543,8 +543,3 @@ These heuristics target round 25. They do not model every special ability. Score
 
 The standalone module is embedded in atlas1.2.lua for single-file use.
 Keep its body in sync, run luau tests/rbc_advisor.luau and regenerate mobile.
-
-### Startup
-
-The Atlas title fades in over 380 ms. It fades out after configuration and
-search setup, with an 850 ms minimum display and a 30 second timeout.
