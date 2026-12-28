@@ -96,11 +96,13 @@ the normal game action. It waits up to five seconds for the character to
 reach the portal destination. A route out of the tunnel also tries the
 portal first and discards any path computed before teleporting.
 
-SF4 logs route failures with the current position, target name and position,
-failed waypoint when available, and attempt count. Four consecutive route
-failures at the same target position trigger a character reset. A successful
-route, a new goal or a new character starts a fresh count. Cancellation,
-candidate path scoring and unrelated task errors do not count.
+Route diagnostics include the goal, position and failed waypoint. Active
+movement checks reset the character after 15 seconds within four horizontal
+studs of an anchor. A grounded height change over five studs, a gap over
+two seconds or a new character starts a new timer. Successful routes clear it.
+The route search uses a min-heap and skips stale scores. On a stall, walking
+tries a side step before jumping.
+
 
 ### Home in Atlas 1.2
 
@@ -229,7 +231,8 @@ index is not a server ID. No movement or Auto Toys task is needed.
 
 Auto Collect Hidden Stickers enables Auto Toys. It walks to the nearest
 HiddenStickers part with a ClickDetector and clicks within range. Retries
-wait 30 seconds per target. Missing fireclickdetector disables this option.
+wait 30 to 480 seconds per persistent target. Atlas tries up to two jumps
+near a raised sticker and checks click range during the jump. Missing fireclickdetector disables this option.
 
 In Toys > Blender, choose Single for one batch or Craft Chain for a recipe
 and its ingredients. Search by name or category and pick an icon. Enter
@@ -342,9 +345,8 @@ Confirm stalls in play before removing any edge.
 
 ### Walk-only checks
 
-Navigation debug is on by default. It logs a missing route, an unknown
-action, stalled movement or a missed arrival radius. Set it to false to
-stop navigation diagnostics. If the GUI rejects status updates, Atlas retries after five seconds and records the failure locally.
+Navigation diagnostics use the optional file log. It logs a missing route, an unknown
+action, stalled movement or a missed arrival radius. If the GUI rejects status updates, Atlas retries after five seconds and records the failure locally.
 
 - Reset links use ordinary walking with no optional launch. Unknown labels
   stop the route. Mob and toy plans use the graph if a distance is missing.
@@ -363,7 +365,9 @@ stop navigation diagnostics. If the GUI rejects status updates, Atlas retries af
 Registration checks cover task order. They cannot establish that live game
 objects, movement, server responses and other players behave as expected.
 
-SF4 writes startup, changed statuses, navigation diagnostics and task errors
+File logging defaults to off. Set `_G.AtlasFileLog = true` to enable it or
+`_G.AtlasFileLog = false` to stop new entries. A pending batch may still flush.
+When enabled, SF4 writes startup, changed statuses, navigation diagnostics and task errors
 to `Atlas/Logs/debug.txt` in the executor workspace. The log is local.
 It batches writes for about one second and keeps one previous file at
 `Atlas/Logs/debug.previous.txt` when a batch would exceed 512 KiB.
@@ -484,3 +488,10 @@ luau-compile --null -O2 atlas1.2.lua
 All three checks passed after this fix. Extracted route handler and graph-gate
 mocks also passed. Compilation does not test mobile executor APIs or game
 movement; those still need a run on the user's device. `loader.lua` is unchanged.
+
+### Mobile build
+
+Run `python3 tools/build_mobile.py` after editing the main script.
+The standalone `atlas1.2.mobile.lua` limits attack overlays to 10 Hz.
+Treasure overlays and progress update once per second. Progress rebuilds
+at most once every five seconds. Rejoin needs the mobile file on main.

@@ -40,6 +40,7 @@ do
 		end
 	end
 	debugLog = function(...)
+		if _G.AtlasFileLog ~= true then return end
 		if #pending >= 128 then table.remove(pending, 1) end
 		local parts = {}
 		for i = 1, select("#", ...) do
@@ -294,23 +295,64 @@ do
 			or root ~= HumanoidRootPart or not actor.Parent or not root.Parent or actor.Health <= 0
 	end
 
-	local failedActor, failedGoal, failures, resetActor
+	-- Count only continuous movement attempts. Jumps against a wall do not count as progress.
+	local stuck = {}
 	local function clearFailures()
-		failedActor, failedGoal, failures = nil, nil, 0
+		table.clear(stuck)
 	end
-	local function routeFailure(ctx, actor, root, name, goal, reason, waypoint)
-		if interrupted(ctx, actor, root) or resetActor == actor then return end
-		if failedActor ~= actor or failedGoal ~= goal then
-			failedActor, failedGoal, failures = actor, goal, 0
+	function shortcuts.blocked(ctx, actor, root)
+		if interrupted(ctx, actor, root) or (ctx and ctx.cancelled2) then return false end
+		local now, pos = os.clock(), root.Position
+		if stuck.actor ~= actor or now - stuck.last > 2 then
+			stuck.actor, stuck.anchor, stuck.since = actor, pos, now
 		end
-		failures += 1
-		debugLog("[Route]", reason, "from=", root.Position, "goal=", name or "unnamed",
-			"to=", goal or "unavailable", "waypoint=", waypoint or "-", "failures=", failures)
-		if failures >= 4 then
-			resetActor = actor
-			debugLog("[Reset] 4 route failures", "from=", root.Position, "to=", goal)
+		stuck.last = now
+		local d = pos - stuck.anchor
+		if d.X*d.X + d.Z*d.Z > 16 or (actor.FloorMaterial ~= Enum.Material.Air and math.abs(d.Y) > 5) then
+			stuck.anchor, stuck.since = pos, now
+		elseif now - stuck.since >= 15 then
+			debugLog("[Reset] stuck for 15s", pos)
 			clearFailures()
 			actor.Health = 0
+			return true
+		end
+		return false
+	end
+	local function routeFailure(ctx, actor, root, name, goal, reason, waypoint)
+		if interrupted(ctx, actor, root) then return end
+		actor:Move(Vector3.zero, false)
+		shortcuts.blocked(ctx, actor, root)
+		debugLog("[Route]", reason, "from=", root.Position, "goal=", name or "unnamed",
+			"to=", goal or "unavailable", "waypoint=", waypoint or "-")
+	end
+
+	-- Heap entries hold a score snapshot. Ignore superseded entries when popped.
+	function shortcuts.push(heap, id, score)
+		local i = #heap + 1
+		while i > 1 do
+			local parent = math.floor(i / 2)
+			if heap[parent][2] <= score then break end
+			heap[i] = heap[parent]
+			i = parent
+		end
+		heap[i] = {id, score}
+	end
+	function shortcuts.pop(heap, open)
+		while #heap > 0 do
+			local first, last = heap[1], table.remove(heap)
+			if #heap > 0 then
+				local i = 1
+				while i * 2 <= #heap do
+					local child = i * 2
+					if heap[child+1] and heap[child+1][2] < heap[child][2] then child += 1 end
+					if last[2] <= heap[child][2] then break end
+					heap[i] = heap[child]
+					i = child
+				end
+				heap[i] = last
+			end
+			local entry = open[first[1]]
+			if entry and entry[3] == first[2] then return first[1], entry[1] end
 		end
 	end
 
@@ -2225,43 +2267,12 @@ do
 									}
 									local t44 = {}
 									local t45 = {}
-									local v378
+									local heap = {{v365, magnitude}}
 
 									while true do
-										if p69 and p69.cancelled then
-											return
-										end
-
-										local v379
-										local v380
-										local v381
-										local v382
-
-										for k, v in pairs(t43) do
-											if p69 and p69.cancelled then
-												return
-											end
-
-											local v385 = v[1]
-											local v386 = v[2]
-											local v387 = v[3]
-
-											if not v382 or v387 < v382 then
-												v379 = k
-												v380 = v385
-												v381 = v386
-												v382 = v387
-											end
-										end
-
-										if not v379 then
-											break
-										end
-
-										if not v378 or v381 < v378 then
-											v378 = v381
-										end
-
+										if p69 and p69.cancelled then return end
+										local v379, v380 = shortcuts.pop(heap, t43)
+										if not v379 then break end
 										t43[v379] = nil
 										t44[v379] = true
 
@@ -2316,6 +2327,7 @@ do
 													if v395 < t43[k][1] then
 														t43[k][1] = v395
 														t43[k][3] = v395 + t43[k][2]
+														shortcuts.push(heap, k, t43[k][3])
 														t45[k] = {
 															parent = v379,
 															connection = v
@@ -2330,6 +2342,7 @@ do
 														magnitude2,
 														v396 + magnitude2
 													}
+													shortcuts.push(heap, k, t43[k][3])
 													t45[k] = {
 														parent = v379,
 														connection = v
@@ -2612,6 +2625,7 @@ do
 									return
 								end
 
+								if shortcuts.blocked(p80, actor, root) then return end
 								local curPos = HumanoidRootPart.Position
 								local v425 = v.Position.X - curPos.X
 								local v426 = v.Position.Z - curPos.Z
@@ -2654,7 +2668,7 @@ do
 
 								n14 += result
 
-								if hopped and not attempted and isPlainMid and n14 > 0.15 and Humanoid.FloorMaterial ~= Enum.Material.Air then
+								if not attempted and v.Label == "" and n14 > 0.09 and Humanoid.FloorMaterial ~= Enum.Material.Air then
 									attempted = true
 									local ok, side = pcall(escapeDirection, root.Position, direction)
 									if ok and side then
@@ -2679,6 +2693,7 @@ do
 							end
 						end
 
+						actor:Move(Vector3.zero, false)
 						if not checkArrival then clearFailures() end
 						return true
 					end
@@ -2816,6 +2831,7 @@ do
 							end
 						end
 
+						if shortcuts.blocked(p92, actor, root) then return true end
 						v445 = true
 						if not p100 and p94 < 12 and (not t1.task1 or t1.task1.name ~= "tunnelbear") then
 							glideStep(math.sqrt(v448), target.Y - HumanoidRootPart.Position.Y, false, target)
@@ -54670,6 +54686,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					if not ok then debugLog(err) end
 				end))
 			end
+			local stickerMisses = setmetatable({}, {__mode = "k"})
 			local stickerRetry = setmetatable({}, {__mode = "k"})
 			local nextSticker = 0
 			local function collectSticker(ctx)
@@ -54692,24 +54709,38 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				if not target then return end
 				t6.status(nil, "Collecting hidden sticker")
 				stickerRetry[target] = os.clock() + 30
-				if best > math.min(5, click.MaxActivationDistance) then v132(ctx, target.Position, "Hidden Sticker") end
-				local deadline = os.clock() + 3
-				while not ctx.cancelled and Humanoid.Health > 0 and t12.toys.enabled and t12.toys.hiddenstickers
+				local actor, root = Humanoid, HumanoidRootPart
+				local offset = target.Position - root.Position
+				if Vector3.new(offset.X, 0, offset.Z).Magnitude > 5 then
+					v132(ctx, target.Position, "Hidden Sticker")
+				end
+				local deadline, jumps, retry = os.clock() + 3, 0, 0
+				while not interrupted(ctx, actor, root) and t12.toys.enabled and t12.toys.hiddenstickers
 					and target.Parent == folder and click.Parent == target and click.MaxActivationDistance > 0 and os.clock() < deadline do
-					local delta = target.Position - HumanoidRootPart.Position
+					local delta = target.Position - root.Position
 					local flat = Vector3.new(delta.X, 0, delta.Z)
-					if delta.Magnitude <= click.MaxActivationDistance and (delta.Magnitude <= 5 or flat.Magnitude <= 1) then
-						Humanoid:Move(Vector3.zero, false)
+					if flat.Magnitude > 8 then break end
+					if delta.Magnitude <= click.MaxActivationDistance and (delta.Magnitude <= 5 or flat.Magnitude <= 1 and (delta.Y <= 5 or jumps > 0 and actor.FloorMaterial == Enum.Material.Air)) then
+						actor:Move(Vector3.zero, false)
 						local ok, err = pcall(fireclickdetector, click, delta.Magnitude)
 						if not ok then u43("Hidden Stickers", tostring(err)) end
 						break
 					end
-					if flat.Magnitude < 0.5 then break end
-					Humanoid:Move(flat.Unit, false)
-					RunService.PreRender:Wait()
+					if flat.Magnitude <= 3 and delta.Y > 0 and actor.FloorMaterial ~= Enum.Material.Air and os.clock() >= retry then
+						if jumps >= 2 then break end
+						actor.Jump = true
+						jumps += 1
+						retry = os.clock() + 0.8
+					end
+					actor:Move(flat.Magnitude > 0.5 and flat.Unit or Vector3.zero, false)
+					RunService.Heartbeat:Wait()
 				end
-				Humanoid:Move(Vector3.zero, false)
-				stickerRetry[target] = os.clock() + 30
+				if actor.Parent then actor:Move(Vector3.zero, false) end
+				if not interrupted(ctx, actor, root) and target.Parent == folder then
+					local misses = math.min(5, (stickerMisses[target] or 0) + 1)
+					stickerMisses[target] = misses
+					stickerRetry[target] = os.clock() + 30 * 2^(misses - 1)
+				end
 				return true
 			end
 

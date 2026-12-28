@@ -5,6 +5,12 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Made file logs opt-in. Added jumps and retry delays for high stickers.
+- Switched route search to a min-heap. Try side steps earlier and reset
+  after 15 seconds of stalled movement instead of four failed routes.
+- Added a standalone mobile build and its generator. Documented update
+  rates, log controls, movement checks and sticker retries in docs/code.md.
+
 - Fixed mobile executor compilation failures at Luau's 200-local-register
   limit. Scoped shortcut records into one shared table and moved Coconut
   Shield setup into its own function frame. Full-file compilation passes
