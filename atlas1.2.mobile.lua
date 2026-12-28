@@ -918,6 +918,7 @@ do
 					vars = {
 						cannon = false,
 						jumpshortcuts = false,
+						recordedroutes = true,
 						glider = false,
 						title = false,
 						background = false,
@@ -1517,6 +1518,11 @@ do
 						prog = false,
 						route = false,
 						condenser = false,
+						condenserminutes = 720,
+						beesmasopen = false,
+						beesmasboxes = false,
+						condenserpriority = false,
+						condensertarget = "Comforting",
 						nectars = false
 					},
 					webhook = {
@@ -2201,7 +2207,7 @@ do
 								local gliderReady
 								for _, shortcut in ipairs(shortcuts.routes) do
 									if u69[shortcut.entry] and u68[shortcut.exit] then
-										local eligible = t12.vars.jumpshortcuts and jumpHeight >= shortcut.minJumpHeight
+										local eligible = t12.vars.recordedroutes ~= false and jumpHeight >= shortcut.minJumpHeight
 											and os.clock() >= shortcut.retryAfter
 										if eligible and shortcut.requiresGlider then
 											if gliderReady == nil then
@@ -2322,7 +2328,7 @@ do
 
 											if not t44[k] then
 												local shortcut = not p73 and not p74 and shortcuts.byLabel[v]
-												local v395 = shortcut and (v380 + shortcut.distance) or (not p72 or v == "" or v == "Jump" or v == "Jump1" or v == "CoconutJump" or v == "MultiJump" or v == "Drop" or v == "Wait" or magnitude < 300) and v380 + (v394 - v391).magnitude or v380 + (p70 - v391).magnitude * 0.7
+												local v395 = shortcut and (v380 + shortcut.distance * (shortcut.moves and 0.9 or 0.8)) or (not p72 or v == "" or v == "Jump" or v == "Jump1" or v == "CoconutJump" or v == "MultiJump" or v == "Drop" or v == "Wait" or magnitude < 300) and v380 + (v394 - v391).magnitude or v380 + (p70 - v391).magnitude * 0.7
 
 												if t43[k] then
 													if v395 < t43[k][1] then
@@ -2336,7 +2342,7 @@ do
 													end
 												else
 													local v396 = v395
-													local magnitude2 = p72 and 0 or (v394 - v374).magnitude
+													local magnitude2 = p72 and 0 or (v394 - v374).magnitude * (t12.vars.recordedroutes ~= false and 0.8 or 1)
 
 													t43[k] = {
 														v396,
@@ -3151,12 +3157,13 @@ do
 					local function fail(index, reason)
 						stop()
 						if not interrupted(ctx, actor, root) then
-							shortcut.retryAfter = os.clock() + 120
+							shortcut.failures = math.min(4, (shortcut.failures or 0) + 1)
+							shortcut.retryAfter = os.clock() + 15 * 2^(shortcut.failures - 1)
 							debugLog("[" .. shortcut.label .. "]", reason, "step=", index, "from=", root.Position)
 						end
 					end
 					if interrupted(ctx, actor, root) then return end
-					if not t12.vars.jumpshortcuts or os.clock() < shortcut.retryAfter then return end
+					if t12.vars.recordedroutes == false or os.clock() < shortcut.retryAfter then return end
 					if shortcut.requiresGlider then
 						local ok, equipped = pcall(u60, ClientStatCache.Get, nil, "EquippedParachute")
 						if not t12.vars.glider or not ok or equipped ~= "Glider" then return fail(1, "glider unavailable") end
@@ -3210,6 +3217,7 @@ do
 						end
 						if not reached then return fail(index, "landing timed out") end
 					end
+					shortcut.failures = 0
 					stop()
 					return true
 				end
@@ -43518,6 +43526,17 @@ do
 			nectarPots.PaperPlanter = {DisplayName = "Paper Planter", NectarTypes = {}, GrowthFields = {}}
 			function t20.nectarChoice(settings, active, owned, inventory, method)
 				local goals, targets, maximum = t20.nectarGoals(settings, method)
+				local orders = goals.order
+				local config = t12.toys
+				local target = config.condensertarget
+				local rank = target and table.find(orders, target)
+				if rank and config.enabled and config.condenser and config.condenserpriority and not settings.stage then
+					orders = table.clone(orders)
+					table.remove(orders, rank)
+					table.insert(orders, 1, target)
+					targets = table.clone(targets)
+					targets[target] = maximum
+				end
 				local busy, planted, count = {}, {}, 0
 				for _, pot in ipairs(active) do
 					if pot.IsMine then
@@ -43529,8 +43548,8 @@ do
 				end
 				if count >= 3 or not settings.allowedplanters then return end
 
-				-- Reserve one slot per deficient nectar, in the user's order.
-				for _, name in ipairs(goals.order) do
+				-- Reserve one slot per deficient nectar, in priority order.
+				for _, name in ipairs(orders) do
 					if targets[name] == 0 then continue end
 					local key = name:lower()
 					local fields = t20[key]
@@ -55200,10 +55219,44 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 				do
 					local u2898
+					t3.boxNames = {"Flamingo", "Pistachio", "Lilac", "Saffron", "Azure", "Puffy", "Pectin", "Rainbow", "Forest", "Mythic6", "Festive6", "Corrugated", "Mondo8"}
+					local retry, nextScan = {}, 0
+					local function eligible(name, toy, stats)
+						local cfg = t12.toys
+						local needed = toy and toy:FindFirstChild("DecoCount")
+						local uses = stats and stats.Totals and stats.Totals.ToyUses
+						return cfg.enabled and cfg.beesmasopen and cfg.beesmasboxes and cfg.beesmasboxes[name]
+							and needed and stats and stats.Eggs and (stats.Eggs.Xmas2026Tracker or 0) >= needed.Value
+							and uses and (uses[toy.Name] or 0) == 0 and toy:FindFirstChild("Platform")
+					end
+					t1:Add("beesmasboxes", function(ctx)
+						local cfg = t12.toys
+						if not cfg.enabled or not cfg.beesmasopen or not cfg.beesmasboxes or os.clock() < nextScan then return end
+						nextScan = os.clock() + 10
+						local stats = u60(ClientStatCache.Get)
+						local best, box, distance
+						for _, name in ipairs(t3.boxNames) do
+							if not cfg.beesmasboxes[name] or os.clock() < (retry[name] or 0) then continue end
+							local toy = workspace.Toys:FindFirstChild(name .. " Gift Box")
+							local platform = eligible(name, toy, stats)
+							if platform then
+								local d = (platform.Position - HumanoidRootPart.Position).Magnitude
+								if not distance or d < distance then best, box, distance = name, toy, d end
+							end
+						end
+						if not box then return end
+						retry[best] = os.clock() + 60
+						t6.status(nil, "Opening", box.Name)
+						if not v133(ctx, box.Platform.Position, box.Name) then return true end
+						if ctx.cancelled or not eligible(best, box, u60(ClientStatCache.Get)) then return true end
+						local msg, color = u60(ButtonText, LocalPlayer, box)
+						if msg and color ~= "Red" and not ctx.cancelled then u60(t11.Toys, LocalPlayer, box) end
+						return true
+					end, nil, nil, {"passive"})
 
 					t3.nectarcondenser = function()
 						u2898 = nil
-						t1:Cancel("nectarcondenser", t12.toys.nectarcondenser, t1.task1, "cancelled", true)
+						t1:Cancel("nectarcondenser", t12.toys.condenser, t1.task1, "cancelled", true)
 					end
 
 					local function v2899(p423)
@@ -55221,14 +55274,14 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 								local v2904 = u60(BuffTile.GetBuffTile, v .. " Nectar")
 								local BG = v2904 and v2904.Obj:FindFirstChild("BG")
 
-								if BG and BG.Bar.Size.Y.Scale * 24 * 60 * 60 > 43320 then
+								if BG and BG.Bar.Size.Y.Scale * 86400 >= math.clamp(tonumber(t12.toys.condenserminutes) or 720, 720, 1435) * 60 then
 									table.insert(t184, v)
 								end
 							end
 						end
 
 						if #t184 == 0 then
-							u2898 = os.clock() + 120
+							u2898 = os.clock() + 10
 
 							return
 						end
@@ -55242,10 +55295,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						end
 
 						for _, v in ipairs(t184) do
-							if p423.cancelled then
-								return true
-							end
-
+							if p423.cancelled or not t12.toys.enabled or not t12.toys.condenser then return true end
+							local tile = u60(BuffTile.GetBuffTile, v .. " Nectar")
+							local bg = tile and tile.Obj:FindFirstChild("BG")
+							if not bg or bg.Bar.Size.Y.Scale * 86400 < 43200 or not t12.toys.nectars[v] then continue end
 							Events.NectarCondenser:FireServer(v)
 
 							local now2 = os.clock()
@@ -55268,8 +55321,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							return
 						end
 
-						if not next(t12.toys.nectars) then
-							t5.ToggleSwitch(t8.toys.nectarcondenser, false)
+						if not t12.toys.nectars or not next(t12.toys.nectars) then
+							t5.ToggleSwitch(t8.toys.condenser, false)
 
 							return
 						end
@@ -55281,7 +55334,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							})
 
 							if v2910 and os.time() - v2910 < 5 then
-								u2898 = os.time() + (5 - (os.time() - v2910))
+								u2898 = os.clock() + (5 - (os.time() - v2910))
 
 								return
 							end
@@ -56595,6 +56648,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 
 				local field12 = field1 or autofarm.field1
+
+				if autofarm.enabled and field12 == "Coconut Field" and v137("CoconutCrab") then
+					t6.status(nil, "Clearing Coconut Crab before farming")
+					if not t12.combat.crab then t5.ToggleSwitch(t8.combat.crab, true) end
+					return true
+				end
 
 				if field12 ~= u65 then
 					v123(field12, true)
@@ -62529,7 +62588,7 @@ do
 
 			Frame3.Size = Scale and UDim2.new((e / X2), 0, 0, 20) or UDim2.fromOffset(e, 20)
 			c = Res and math.floor(math.floor(c / Res) * Res * 100) / 100 or (Decimal and math.floor(c * 10) / 10 or math.floor(c))
-			Value4.Text = c
+			Value4.Text = opts and opts.Clock and string.format("%02d:%02d", math.floor(c / 60), c % 60) or c
 
 			if p573 then
 				h = p573[p574]
@@ -62565,7 +62624,7 @@ do
 		local Decimal = p576.Options and p576.Options.Decimal
 		local text = Res and math.floor(math.floor(v4043 / Res) * Res * 100) / 100 or Decimal and math.floor(v4043 * 10) / 10 or math.floor(v4043)
 
-		p576.Value.Text = text
+		p576.Value.Text = p576.Options and p576.Options.Clock and string.format("%02d:%02d", math.floor(text / 60), text % 60) or text
 
 		local Callback = p576.Callback
 		local Value1 = p576.Value1
@@ -72253,7 +72312,18 @@ do
 	toys.waxpredictor = v3818("Show Wax Predictor", dapperBearShop, v4795, misc, "waxpredictor")
 end
 
+do
+	local gifts = v3816("Beesmas Gift Boxes", Toys, v4663)
+	toys.beesmasopen = v3818("Auto Open Beesmas Presents", gifts, function(enabled)
+		if enabled and not toys2.enabled then t5.ToggleSwitch(toys.enabled, true) end
+	end, toys2, "beesmasopen")
+	toys.beesmasboxes = v3820("Allowed Gift Boxes", gifts, t3.boxNames, nil, nil, toys2, "beesmasboxes", {Multiple = true})
+end
 local nectarCondenser = v3816("Nectar Condenser", Toys, v4663)
+toys.condenserminutes = v3821("Minimum Nectar (HH:MM)", nectarCondenser, t3.nectarcondenser, 720, 1435, toys2, "condenserminutes", {Res = 5, Clock = true})
+toys.condenserpriority = v3818("Prioritize Target Nectar", nectarCondenser, t3.planters, toys2, "condenserpriority")
+toys.condensertarget = v3820("Target Nectar", nectarCondenser, {"Comforting", "Motivating", "Satisfying", "Refreshing", "Invigorating"}, nil, t3.planters, toys2, "condensertarget")
+
 
 toys.condenser = v3818("Auto Nectar Condenser", nectarCondenser, function(p763)
 	t3.nectarcondenser()
@@ -72917,6 +72987,7 @@ do
 
 	local u4904
 
+	config.recordedroutes = v3818("Use Recorded Parkour", Movement, nil, vars, "recordedroutes")
 	config.jumpshortcuts = v3818("Use Jump Shortcuts", Movement, function(p783)
 		if p783 and not u4904 then
 			if Humanoid.JumpPower < 75 then
@@ -74360,6 +74431,11 @@ _G.loading = nil
 		t5.ToggleSwitch(toys3.bqdel, misc3.bqdel)
 		t5.ToggleSwitch(toys3.realpot, misc3.realpot)
 		t5.ToggleSwitch(toys3.waxpredictor, misc3.waxpredictor)
+		t5.SetDropdown(toys3.beesmasboxes, toys4.beesmasboxes or {})
+		t5.ToggleSwitch(toys3.beesmasopen, toys4.beesmasopen or false)
+		t5.SetSlider(toys3.condenserminutes, toys4.condenserminutes or 720)
+		t5.SetDropdown(toys3.condensertarget, toys4.condensertarget or "Comforting")
+		t5.ToggleSwitch(toys3.condenserpriority, toys4.condenserpriority or false)
 		t5.ToggleSwitch(toys3.condenser, toys4.condenser)
 		t5.SetDropdown(toys3.nectars, toys4.nectars)
 		t5.ToggleSwitch(toys3.moonamulet, false)
@@ -74480,6 +74556,7 @@ _G.loading = nil
 		local vars = t12.vars
 
 		t5.ToggleSwitch(config.cannon, vars.cannon)
+		t5.ToggleSwitch(config.recordedroutes, vars.recordedroutes ~= false)
 		t5.ToggleSwitch(config.jumpshortcuts, vars.jumpshortcuts)
 		t5.ToggleSwitch(config.glider, vars.glider)
 		t5.RemoveAllDropdownItems(config.config)

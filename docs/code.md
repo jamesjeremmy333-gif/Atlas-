@@ -383,7 +383,7 @@ the four supplied support positions near the 35-bee area. Both handlers use
 `shortcuts.follow`; their retry timers are independent.
 It uses the six user-supplied root positions on the cactus supports in order,
 then joins the upper graph node. Original edges stay unchanged.
-`Use Jump Shortcuts` must be on. Actual jump height must be at least 18 studs for the cactus and 22.5 studs
+`Use Recorded Parkour` must be on. Actual jump height must be at least 18 studs for the cactus and 22.5 studs
 for the second climb (its largest rise is 20.536 studs).
 Custom route graphs do not get this edge. No reverse shortcut is added.
 
@@ -393,7 +393,7 @@ supports. It also checks ground contact, vertical speed and a 0.12 second settle
 period. Each step has a four-second limit. It never calls the glider helper
 or skips supports. Cancellation, death and character replacement stop it.
 A missed support, timeout or open glider stops movement and blocks this edge
-for 120 seconds. The next route search can use the original graph.
+for 15, 30, 60 or 120 seconds on successive failures. The next route search can use the original graph.
 
 Pending game checks: approach from Cactus Field; all six cactus landings, all four zone landings and each
 upper graph connector; low jump height; cancellation; a missed jump and the
@@ -434,10 +434,10 @@ Two directed exits start at node 3379 and first use the supplied point 5:
 The two exit segments use walking/descent. No extra flight is inferred for
 those directions. Their surface continuity needs an in-game check.
 Original graph edges remain. These additions have no reverse edges.
-The solver uses the full recorded polyline length, including graph connectors.
+The solver weights full recorded paths including connectors at 80% for climbs and 90% for other recorded routes. Use Recorded Parkour defaults on independently of legacy jumps.
 It may pick an existing route when that route is shorter.
 
-All shortcuts need `Use Jump Shortcuts`. `ShrineGlide` also needs `Use Glider`,
+Recorded routes need `Use Recorded Parkour`. `ShrineGlide` also needs `Use Glider`,
 an equipped `Glider` (not a Parachute) and calculated jump height of at least
 23 studs. This vertical threshold does not prove flight range. Equipment is
 checked through ClientStatCache; unreadable data excludes the flight edge.
@@ -495,3 +495,21 @@ Run `python3 tools/build_mobile.py` after editing the main script.
 The standalone `atlas1.2.mobile.lua` limits attack overlays to 10 Hz.
 Treasure overlays and progress update once per second. Progress rebuilds
 at most once every five seconds. Rejoin needs the mobile file on main.
+
+### Condenser target and Coconut farming
+
+Minimum Nectar displays HH:MM and stores minutes from 720 (12 hours) to 1435 (23h55), in five
+minute steps. The server still decides whether condensing is allowed.
+Prioritize Target Nectar moves the chosen type first for nectar planter
+selection and raises its target near the cap without changing the saved order.
+This requires nectar planter mode and available planters.
+Coconut Field selection enables Crab combat while its cooldown reports alive.
+Field farming waits for the boss to be defeated. The combat toggle stays on.
+
+### Beesmas Gift Boxes
+
+Auto Open Beesmas Presents uses an explicit list of allowed boxes. The 13
+Workspace.Toys models in Place_1537690962 use Eggs.Xmas2026Tracker,
+DecoCount and Totals.ToyUses. Check these before travel and at the platform.
+Scan every ten seconds and retry each attempted box after one minute.
+The game button must also allow opening. No local quest count is used.

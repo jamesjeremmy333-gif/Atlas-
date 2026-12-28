@@ -5,6 +5,15 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Add opt-in Beesmas gift selection and check the game tracker and toy uses.
+- Enable recorded routes independently, weight climb and glide paths and
+  increase retry delays after repeated failures.
+- Show nectar time as HH:MM and restore the new controls on profile load.
+
+- Enable Crab combat before Coconut Field farming while its boss is alive.
+- Add a 720–1435 minute condenser threshold and a temporary nectar priority.
+- Fix condenser cooldown clock units and reduce empty checks to ten seconds.
+
 - Made file logs opt-in. Added jumps and retry delays for high stickers.
 - Switched route search to a min-heap. Try side steps earlier and reset
   after 15 seconds of stalled movement instead of four failed routes.
