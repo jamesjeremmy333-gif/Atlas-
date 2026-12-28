@@ -56,8 +56,6 @@ The [first video](https://www.youtube.com/watch?v=Zq6PInG6-9E) and
   gate, tail block, network endpoints, destructive actions, remediation.
 - [Legit build](LEGIT_BUILD.md) — safe mode: removed speed/tween/physics
   hacks, experimental and dashboard UI, config sanitizer, walk rewrites.
-- [Ban diagnostics](BAN_DIAGNOSTICS.md) — Error 267 workflow: RemoteSpy,
-  Dex++, `tools/kick_probe.lua`, `tools/kick_bypass_attempt.lua`.
 
 Update the relevant page with each related change. Log the change in
 [CHANGELOG.md](../CHANGELOG.md).

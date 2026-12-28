@@ -5,6 +5,10 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Remove AI Studio artifacts, unused web images and metadata, retired kick
+  tools, ban diagnostics and unrelated beequip investigation notes.
+  Ignore local tool caches and web build output.
+
 - Fix RBC Helper resize drift and bounds on screen rotation. Add a left
   resize handle and reuse the Atlas console styling and slider template.
 

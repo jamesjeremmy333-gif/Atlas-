@@ -5,3 +5,12 @@
 *.rbxlx.lock
 .env
 .env.*
+
+# Local tools and web build output
+/.aistudio/
+/public/assets/aistudio/
+/node_modules/
+/dist/
+/.vite/
+__pycache__/
+*.pyc
