@@ -517,11 +517,15 @@ The game button must also allow opening. No local quest count is used.
 ### RBC Helper
 
 Open Robo Bear → RBC Helper. Choose blue or red and enter total Tadpole
-and Fuzzy counts across supporting accounts (0–250 each). Enable Show
+and Fuzzy counts across supporting accounts (0–75 each). Enable Show
 Recommendations. Auto RBC has its own preset and can stay off.
 
-The panel updates twice per second. Green outlines identify the suggested
-bee or affordable upgrade. The field line ranks unlocked fields by quest
+Drag the title bar or use its arrow to collapse the panel. Edit either
+count directly in the panel. The panel updates twice per second. Green
+outlines identify the suggested quest, bee or affordable upgrade. Quest
+ranking weighs color, unlocked zones, task count, conversion and cog rewards.
+It does not estimate task duration. During collection the panel shows a
+field icon, boost and distance. Gold LVL shows a dash without level data. The field line ranks unlocked fields by quest
 zone, quest color, preset, field boosts, Homepage, preference and distance.
 It does not check for live bosses or completed quest subtasks. Gold first
 seen records the first field identified for the tracked model. Enabling

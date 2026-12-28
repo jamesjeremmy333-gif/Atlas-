@@ -61320,6 +61320,7 @@ do
 		["Pepper Patch"] = "http://www.roblox.com/asset/?id=3835712489",
 		None = "rbxassetid://10747384394"
 	}
+	t8.fieldIcons = t211
 
 	do
 		local t212 = {
@@ -72713,18 +72714,85 @@ end
 return Advisor
 		end)()
 		local folder = v3816("RBC Helper", rbc2, v4837)
-		local hud = Instance.new("TextLabel")
-		hud.Name = "RBCRecommendation"
-		hud.Position = UDim2.new(1,-8,0.25,0)
-		hud.AnchorPoint = Vector2.new(1,0)
-		hud.Size = UDim2.new(0,238,0,78)
-		hud.BackgroundColor3 = Color3.fromRGB(20,27,42)
-		hud.BackgroundTransparency = 0.12
-		hud.TextSize = 14
-		hud.Font = Enum.Font.GothamBold
-		hud.TextColor3 = Color3.fromRGB(133,255,183)
-		hud.Visible = false
-		hud.Parent = ScreenGui
+		local function widget(kind,parent,x,y,w,h)
+			local node=Instance.new(kind)
+			node.Position=UDim2.fromOffset(x,y)
+			node.Size=UDim2.fromOffset(w,h)
+			node.BorderSizePixel=0
+			node.BackgroundTransparency=1
+			node.Parent=parent
+			return node
+		end
+		local view=workspace.CurrentCamera.ViewportSize
+		local scale=math.min(1,(view.X-16)/344,(view.Y-36)/288)
+		local hud=widget("Frame",ScreenGui,math.max(6,view.X-344*scale-12),math.max(6,(view.Y-288*scale)/2),344,288)
+		hud.Name="RBCRecommendation"
+		hud.BackgroundColor3=Color3.fromRGB(24,29,39)
+		hud.BackgroundTransparency=0.03
+		hud.Visible=false
+		Instance.new("UIScale",hud).Scale=scale
+		local content=widget("Frame",hud,0,25,344,263)
+		v100(hud,"Atlas • RBC Helper",function(open)
+			content.Visible=open
+			TweenService:Create(hud,TweenInfo.new(0.12),{Size=UDim2.fromOffset(344,open and 288 or 25)}):Play()
+		end)
+		local accent=Color3.fromRGB(122,239,189)
+		local function label(x,y,w,h,size,text,kind)
+			local item=widget(kind or "TextLabel",content,x,y,w,h)
+			item.TextColor3=Color3.fromRGB(229,234,244)
+			item.Font=Enum.Font.GothamMedium
+			item.TextSize=size
+			item.TextXAlignment=Enum.TextXAlignment.Left
+			item.TextWrapped=true
+			item.Text=text
+			return item
+		end
+		local function counter(name,key,y,color)
+			local img=widget("ImageLabel",content,10,y,26,26)
+			img.Image=t11.BeeTypes[name].FaceOutline or ""
+			img.BackgroundTransparency=0
+			img.BackgroundColor3=color
+			local bar=label(43,y,290,26,14,"   Alt "..name.." Bees")
+			bar.BackgroundColor3=Color3.fromRGB(52,55,62)
+			bar.BackgroundTransparency=0
+			Instance.new("UICorner",bar).CornerRadius=UDim.new(0,5)
+			local input=label(275,y,54,26,15,"0","TextBox")
+			input.TextXAlignment=Enum.TextXAlignment.Center
+			input.TextColor3=accent
+			input.FocusLost:Connect(function()
+				local n=math.clamp(math.floor(tonumber(input.Text) or rbc3[key] or 0),0,75)
+				input.Text=tostring(n)
+				t5.SetSlider(rbc[key],n)
+			end)
+			return input
+		end
+		local tad=counter("Tadpole","alttad",9,Color3.fromRGB(68,220,197))
+		local fuzzy=counter("Fuzzy","altfuzzy",42,Color3.fromRGB(186,142,105))
+		local portrait=widget("ViewportFrame",content,8,76,54,54)
+		pcall(function()
+			local model=ReplicatedStorage.LocalAnimation.LocalCogmowers["Gold Cogmower"]:Clone()
+			model.Parent=portrait
+			local center,size=model:GetBoundingBox()
+			local camera=Instance.new("Camera",portrait)
+			camera.CFrame=CFrame.lookAt(center.Position+Vector3.new(0.5,0.45,1)*size.Magnitude,center.Position)
+			camera.FieldOfView=48
+			portrait.CurrentCamera=camera
+		end)
+		local location=label(68,75,228,24,14,"Gold • Field: —")
+		local icon=widget("ImageLabel",content,300,75,32,32)
+		local level=label(68,100,264,25,13,"LVL: —")
+		level.TextColor3=Color3.fromRGB(238,198,104)
+		local heading=label(12,132,320,22,14,"Recommendation")
+		heading.TextColor3=Color3.fromRGB(147,187,250)
+		local choice=label(12,155,320,39,17,"Waiting for RBC")
+		choice.TextColor3=accent
+		local fieldIcon=widget("ImageLabel",content,297,156,34,34)
+		local reason1=label(12,195,320,30,13,"")
+		local reason2=label(12,225,320,32,13,"")
+		local function counts()
+			if not tad:IsFocused() then tad.Text=tostring(rbc3.alttad or 0) end
+			if not fuzzy:IsFocused() then fuzzy.Text=tostring(rbc3.altfuzzy or 0) end
+		end
 		local mark, tracked, firstField, busy
 		local function highlight(button)
 			if mark and mark.Parent == button and button then return end
@@ -72732,7 +72800,7 @@ return Advisor
 			if button then
 				mark = Instance.new("UIStroke")
 				mark.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-				mark.Color = hud.TextColor3
+				mark.Color = accent
 				mark.Thickness = 3
 				mark.Parent = button
 			end
@@ -72767,9 +72835,18 @@ return Advisor
 		local function update()
 			local stats = u60(ClientStatCache.Get)
 			local ch = stats and stats.RoboChallenges and stats.RoboChallenges.ActiveChallenge
-			if not ch or not ch.Round or not HumanoidRootPart then clear() return end
+			counts()
+			if not ch or not ch.Round or not HumanoidRootPart then
+				clear()
+				location.Text,level.Text="Gold • Field: —","LVL: —"
+				icon.Image,fieldIcon.Image="",""
+				heading.Text,choice.Text="Recommendation","Waiting for RBC"
+				reason1.Text,reason2.Text="",""
+				hud.Visible=rbc3.helper
+				return
+			end
 			local state = {preset=rbc3.helpercolor or "blue", round=math.clamp(ch.Round,1,25),
-				tadpole=rbc3.alttad or 0, fuzzy=rbc3.altfuzzy or 0, cogs=stats.Eggs.Cog or 0,
+				tadpole=math.clamp(tonumber(rbc3.alttad) or 0,0,75), fuzzy=math.clamp(tonumber(rbc3.altfuzzy) or 0,0,75), cogs=stats.Eggs.Cog or 0,
 				bees={}, upgrades={}, buffs={}}
 			local hive = stats.Honeycomb or {}
 			for x,row in pairs(ch.ActiveBees or {}) do
@@ -72804,14 +72881,38 @@ return Advisor
 			local box = prompt and prompt.Visible and prompt.MainFrame.Box
 			local pick, parent, title, why
 			local options = {}
-			if box and box.BeeSelectScreen.Visible then
+			if box and box.QuestSelectScreen.Visible then
+				local best=-math.huge
+				for i,opt in ipairs(ch.ActiveQuestOptions or {}) do
+					if type(opt)~="table" or not opt.Tasks or #opt.Tasks==0 then continue end
+					local score=(opt.Reward or 0)*2
+					local taskNames={}
+					local matches=0
+					for _,q in ipairs(opt.Tasks) do
+						local zone=q.Zone
+						local color=q.Color and q.Color:lower()
+						local fit=zone and t18[state.preset.."fieldsmap"][zone] or color==state.preset
+						if fit then matches+=1 score+=30
+						elseif zone or color then score-=20 end
+						if zone and not t13[zone] then score=-math.huge end
+						if q.Type=="Convert Pollen" then score-=15 end
+						table.insert(taskNames,zone or (q.Color and q.Color.." pollen") or q.Type or "Task")
+					end
+					score-=8*(#opt.Tasks-1)
+					if score>best then
+						best=score
+						pick={index=i,name=taskNames[1],matches=matches,total=#opt.Tasks,reward=opt.Reward or 0}
+					end
+				end
+				parent,title=box.QuestSelectScreen,"Quest"
+			elseif box and box.BeeSelectScreen.Visible then
 				for i,opt in ipairs(ch.ActiveBeeOptions or {}) do
 					if type(opt)~="table" then continue end
 					local row = hive["x"..opt[1]]
 					local cell = row and row["y"..opt[2]]
 					if cell and cell.Type then
 						local def = t11.BeeTypes[cell.Type]
-						table.insert(options,{name=cell.Type,index=i,color=def and tostring(def.Color):lower()})
+						table.insert(options,{name=cell.Type,index=i,color=def and tostring(def.ColorType):lower()})
 					end
 				end
 				pick = Advisor.best("bee",options,state)
@@ -72840,11 +72941,41 @@ return Advisor
 			if body and body:IsA("BasePart") then firstField = firstField or v67(body.Position) end
 			if not rbc3.helper then clear() return end
 			highlight(pick and parent:FindFirstChild("Button"..pick.index,true))
-			hud.Size = UDim2.new(0,248,0,why and 96 or 78)
-			hud.Text = string.format("%s • R%d • %s\n%s\nField: %s\nGold first seen: %s",state.preset,state.round,Advisor.phase(state.round),
-				pick and title.." #"..pick.index.." · "..pick.name or title and "No eligible choice" or "Gather",
-				field and field.name or "—",firstField or (gold and "unknown" or "—"))
-			if why then hud.Text ..= "\n"..why end
+			location.Text="Gold • Field: "..(firstField or (gold and "unknown" or "—"))
+			icon.Image=t8.fieldIcons[firstField] or ""
+			local lvl=gold and gold:GetAttribute("Level")
+			if gold and not lvl then
+				local value=gold:FindFirstChild("Level")
+				if value and value:IsA("ValueBase") then lvl=value.Value end
+			end
+			level.Text=string.format("LVL: %s   •   R%d   •   %s   •   %s",tostring(lvl or "—"),state.round,Advisor.phase(state.round),state.preset)
+			fieldIcon.Image=""
+			heading.Text="Recommended "..(title or "Field")
+			choice.Size=UDim2.fromOffset(title and 320 or 278,39)
+			if title and not pick then
+				choice.Text="No eligible choice"
+				reason1.Text,reason2.Text="",""
+			elseif pick then
+				choice.Text="#"..pick.index.."  "..pick.name..(title=="Bee" and " Bee" or "")
+				if title=="Quest" then
+					reason1.Text=string.format("• %d/%d tasks match your preset",pick.matches,pick.total)
+					reason2.Text="• Reward: "..pick.reward.." Cogs"
+				elseif title=="Bee" then
+					local roles={Tadpole="Bubble production",Buoyant="Balloon capacity",Fuzzy="Flower pollination",Precise="Precision and critical hits",Spicy="Flames and attack",Music="Melody support",Vicious="Combat damage",Vector="Marks"}
+					reason1.Text="• "..(roles[pick.name] or (pick.color==state.preset and "Matches hive color" or "Preset priority"))
+					reason2.Text="• Active copies: "..(state.bees[pick.name] or 0).."   /   "..Advisor.phase(state.round).." round"
+				else
+					reason1.Text="• "..why
+					reason2.Text="• Remaining Cogs: "..(state.cogs-(pick.cost or 0))
+				end
+			elseif field then
+				choice.Text=field.name
+				fieldIcon.Image=t8.fieldIcons[field.name] or ""
+				reason1.Text="• "..(field.quest and "Quest field" or field.questColor and "Quest color" or field.preferred and "Preferred field" or field.color.." field")
+				reason2.Text=string.format("• Boost x%d   /   %.0f studs away",field.boost,field.distance)
+			else
+				choice.Text,reason1.Text,reason2.Text="No available field","",""
+			end
 			hud.Visible = true
 		end
 		local elapsed = 0
@@ -72859,8 +72990,8 @@ return Advisor
 		end))
 		rbc.helper = v3818("Show Recommendations",folder,function(on) if not on then clear() end end,rbc3,"helper")
 		rbc.helpercolor = v3820("Helper Preset",folder,{"blue","red"},nil,nil,rbc3,"helpercolor")
-		rbc.alttad = v3821("Alt Tadpole Bees",folder,nil,0,250,rbc3,"alttad")
-		rbc.altfuzzy = v3821("Alt Fuzzy Bees",folder,nil,0,250,rbc3,"altfuzzy")
+		rbc.alttad = v3821("Alt Tadpole Bees",folder,nil,0,75,rbc3,"alttad")
+		rbc.altfuzzy = v3821("Alt Fuzzy Bees",folder,nil,0,75,rbc3,"altfuzzy")
 	end
 
 	local function v4839()
@@ -74798,8 +74929,8 @@ _G.loading = nil
 		t5.ToggleSwitch(rbc2.enabled, rbc3.enabled, true)
 		t5.SetDropdown(rbc2.preset, rbc3.preset)
 		t5.SetDropdown(rbc2.helpercolor, rbc3.helpercolor or "blue")
-		t5.SetSlider(rbc2.alttad, rbc3.alttad or 0)
-		t5.SetSlider(rbc2.altfuzzy, rbc3.altfuzzy or 0)
+		t5.SetSlider(rbc2.alttad, math.clamp(tonumber(rbc3.alttad) or 0,0,75))
+		t5.SetSlider(rbc2.altfuzzy, math.clamp(tonumber(rbc3.altfuzzy) or 0,0,75))
 		t5.ToggleSwitch(rbc2.helper, rbc3.helper or false)
 		t5.SetDropdown(rbc2.buydrives, rbc3.buydrives)
 		t5.ToggleSwitch(rbc2.materials, rbc3.materials)

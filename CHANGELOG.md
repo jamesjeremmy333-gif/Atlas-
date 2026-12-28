@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Use a collapsible console for RBC Helper. Add quest suggestions, field
+  icons, contextual reasons and editable alt counts capped at 75.
+
 - Score RBC upgrade modifiers, penalties, costs and active combos. Show
   the leading effect and skip low-value offers. Add a fading Atlas title.
 
