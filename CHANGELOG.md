@@ -5,6 +5,8 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Archive the blue R25 and RBC blessing guides with searchable text, 37 embedded figures and 13 tables. Index Term’s blue hive video with its audience and duration.
+
 - Archive the BSGH Blue Hive Guide 2.0 with its source, credits, searchable text, 29 tables and 337 embedded images. Link it from the docs index.
 
 - Add opt-in Beesmas gift selection and check the game tracker and toy uses.

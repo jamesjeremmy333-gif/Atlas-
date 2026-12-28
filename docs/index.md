@@ -2,8 +2,16 @@
 
 Read what you need. Keep facts current.
 
+## Blue hive and Robo Bear Challenge
+
+- [Way Too In-Depth R25 Blue Guide](blue-r25/README.md) by PineCheese covers the push to round 25. Start with Sample Hives and Gear for preparation. Compare Upgrades with Statistics Regarding Upgrades, then use Actual Rounds and Relevant Mechanics During Rounds for execution. Separate sections cover drive runs, leaderboard attempts and duped tokens.
+- [Blue RBC Blessing Boost Guide](blue-rbc-boost/README.md) by Pow477 and Baspas focuses on building a balloon blessing. Sections 3 and 3.1 compare hive setups. Section 4 walks through the boost. Sections 5–7 rank bees, quests and upgrades. For round 10 the authors suggest killing Cogmowers first because frog bubbles may finish the pollen objective during combat.
+- [How To Boost As A Blue Hive (Bee Swarm Simulator)](https://www.youtube.com/watch?v=t6j-cgqEMeY) by Term runs 8:13. The introduction at 0:01 identifies mid-to-late-game players as the audience. Only the opening screenshot was available for review.
 - [Blue Hive Guide 2.0](blue-hive/README.md) — searchable text and illustrated offline copy.
 - [Game](game.md) — primary reference for Bee Swarm Simulator mechanics and terms.
+
+## Project references
+
 - [Libraries](libraries.md) — dependencies and how we use them.
 - [Important code](code.md) — entry points, data flow, and tricky decisions.
 - [Project context](PROJECT_CONTEXT.md) — repository map, architecture,
