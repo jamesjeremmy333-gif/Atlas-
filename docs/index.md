@@ -4,10 +4,17 @@ Read what you need. Keep facts current.
 
 ## Red Hive sources
 
-The project uses [Red Hive video 1](https://www.youtube.com/watch?v=Zq6PInG6-9E)
-and [Red Hive video 2](https://www.youtube.com/watch?v=caE9iCgMh4U) as its
-primary Red Hive references. Both videos await review. The existing
-[Red Hive overview](game.md#red-hive) predates these sources.
+The primary reference is the [BSGH Red Hive Guide 1.1](red-hive/README.md).
+The authors mark it **partially outdated** pending tests and numerical checks.
+Use the [illustrated copy](red-hive/guide.html) for hive layouts and table columns.
+
+- For switching, see [Switching Requirements](red-hive/README.md#switching-requirements), then compare starter and endgame builds by beequip slots.
+- For boosts, see the [pre-boost checklist](red-hive/README.md#pre-boosting-checklist) and field recommendations.
+- For [Red RBC](red-hive/README.md#rbc-guide), check the separate equipment requirements and [Vector-Spam Hive](red-hive/README.md#vector-spam-hive). The authors recommend a fully gifted level 20 hive for consistent round 25 runs, while noting that levels 18–19 can work.
+- For Digital Bee, compare [Drive Runs](red-hive/README.md#drive-runs) and [Glitched Drive Runs](red-hive/README.md#glitched-drive-runs).
+
+The [first video](https://www.youtube.com/watch?v=Zq6PInG6-9E) and
+[second video](https://www.youtube.com/watch?v=caE9iCgMh4U) remain unreviewed.
 
 ## Blue hive and Robo Bear Challenge
 

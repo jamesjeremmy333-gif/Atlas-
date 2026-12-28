@@ -5,7 +5,7 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
-- Register the two selected Red Hive video sources in the docs index.
+- Archive BSGH Red Hive Guide 1.1 and its RBC section as the primary red reference. Include 140 images and 25 tables. Flag pending source corrections and list the two unreviewed videos separately.
 
 - Archive the blue R25 and RBC blessing guides with searchable text, 37 embedded figures and 13 tables. Index Term’s blue hive video with its audience and duration.
 
