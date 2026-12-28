@@ -520,7 +520,10 @@ Open Robo Bear → RBC Helper. Choose blue or red and enter total Tadpole
 and Fuzzy counts across supporting accounts (0–75 each). Enable Show
 Recommendations. Auto RBC has its own preset and can stay off.
 
-Drag the title bar or use its arrow to collapse the panel. Drag the lower right corner to resize both axes. Collapse preserves size.
+Drag the title bar or use its arrow to collapse the panel. Drag either bottom corner to resize both axes. The opposite top corner
+stays fixed. The window fits the screen on rotation and restores the requested
+size when space returns. Collapse preserves size. The panel shares the Atlas
+console background, header and standard slider template.
 Drag the two sliders to adjust alt counts from 0 to 75. The panel updates twice per second. Green
 outlines identify the suggested quest, bee or affordable upgrade. Quest
 ranking weighs color, unlocked zones, task count, conversion and cog rewards.

@@ -5,6 +5,9 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Fix RBC Helper resize drift and bounds on screen rotation. Add a left
+  resize handle and reuse the Atlas console styling and slider template.
+
 - Add the Ultimate Alt Guide with searchable text, 133 images and 10 tables.
 
 - Remove the Atlas splash. Resize RBC Helper from its lower right corner

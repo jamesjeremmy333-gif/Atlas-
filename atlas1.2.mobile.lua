@@ -60333,7 +60333,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			v98 = ScreenGui.AbsoluteSize.X >= 850 and ScreenGui.AbsoluteSize.Y >= 500
 			color35 = Color3.fromRGB(41, 74, 122)
 			v98 = _G.desktop or v98
-			v100 = function(p495, p496, p497, p498)
+			v100 = function(p495, p496, p497, p498, moveWindow)
 				local clone = t7.bar:Clone()
 				local Position2
 				local u3758
@@ -60362,7 +60362,11 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				UIDragDetector.DragContinue:Connect(function(c)
 					local Z = c - u3758
 
-					p495.Position = UDim2.fromOffset(Position2.X.Offset + Z.X, Position2.Y.Offset + Z.Y)
+					if moveWindow then
+						moveWindow(Position2.X.Offset + Z.X, Position2.Y.Offset + Z.Y)
+					else
+						p495.Position = UDim2.fromOffset(Position2.X.Offset + Z.X, Position2.Y.Offset + Z.Y)
+					end
 				end)
 				local function setExpanded(expanded)
 					if visible == expanded then return end
@@ -72695,53 +72699,86 @@ return Advisor
 			node.Parent=parent
 			return node
 		end
-		local view=workspace.CurrentCamera.ViewportSize
-		local scale=math.min(1,(view.X-16)/344,(view.Y-36)/288)
-		local hud=widget("Frame",ScreenGui,math.max(6,view.X-344*scale-12),math.max(6,(view.Y-288*scale)/2),344,288)
+		local hud=widget("Frame",ScreenGui,0,0,344,288)
 		hud.Name="RBCRecommendation"
-		hud.BackgroundColor3=Color3.fromRGB(24,29,39)
-		hud.BackgroundTransparency=0.03
+		hud.BackgroundColor3=color3
+		hud.BackgroundTransparency=0.05
+		hud.Active=true
+		hud.ClipsDescendants=true
 		hud.Visible=false
-		Instance.new("UIScale",hud).Scale=scale
+		Instance.new("UICorner",hud).CornerRadius=UDim.new(0,5)
+		local zoom=Instance.new("UIScale",hud)
 		local content=widget("Frame",hud,0,25,344,263)
 		content.Size=UDim2.new(1,0,1,-25)
-		local expanded=UDim2.fromOffset(344,288)
-		v100(hud,"Atlas • RBC Helper",function(open)
-			content.Visible=open
-			hud.Size=open and expanded or UDim2.fromOffset(expanded.X.Offset,25)
-		end)
-		local function drag(node)
-			local detector=Instance.new("UIDragDetector")
-			detector.ResponseStyle=Enum.UIDragDetectorResponseStyle.CustomOffset
-			detector.Parent=node
-			return detector
+		local width,height=344,316
+		local wantedW,wantedH=width,height
+		local scale,screenW,screenH=1,0,0
+		local gesture
+		local function place(x,y)
+			local h=content.Visible and height or 25
+			hud.Position=UDim2.fromOffset(math.clamp(x,0,math.max(0,screenW-width*scale)),
+				math.clamp(y,0,math.max(0,screenH-h*scale)))
+			hud.Size=UDim2.fromOffset(width,h)
 		end
-		local grip=widget("TextLabel",content,0,0,26,26)
-		grip.Position=UDim2.new(1,-26,1,-26)
-		grip.Text="◢"
-		grip.TextSize=18
-		grip.TextColor3=Color3.fromRGB(147,187,250)
-		grip.ZIndex=5
-		local resize=drag(grip)
-		local origin,initial
-		resize.DragStart:Connect(function(point)
-			origin,initial=point,expanded
-		end)
-		resize.DragContinue:Connect(function(point)
-			local delta=(point-origin)/scale
-			local screen=workspace.CurrentCamera.ViewportSize
-			local w=math.clamp(initial.X.Offset+delta.X,300,math.max(300,(screen.X-8)/scale))
-			local h=math.clamp(initial.Y.Offset+delta.Y,260,math.max(260,(screen.Y-8)/scale))
-			expanded=UDim2.fromOffset(w,h)
-			hud.Size=expanded
-			local pos=hud.AbsolutePosition
-			hud.Position=UDim2.fromOffset(math.clamp(pos.X,0,math.max(0,screen.X-w*scale)),math.clamp(pos.Y,0,math.max(0,screen.Y-h*scale)))
-		end)
-		local accent=Color3.fromRGB(122,239,189)
+		local function fitScreen()
+			local size=ScreenGui.AbsoluteSize
+			if size.X<1 or size.Y<1 then return end
+			local first=screenW==0
+			gesture=nil
+			screenW,screenH=size.X,size.Y
+			scale=math.min(1,screenW/320,screenH/288)
+			zoom.Scale=scale
+			width=math.min(wantedW,screenW/scale)
+			height=math.min(wantedH,screenH/scale)
+			place(first and screenW-width*scale-12 or hud.Position.X.Offset,
+				first and (screenH-height*scale)/2 or hud.Position.Y.Offset)
+		end
+		v100(hud,"Atlas RBC Helper",function(open)
+			gesture=nil
+			content.Visible=open
+			place(hud.Position.X.Offset,hud.Position.Y.Offset)
+		end,nil,place)
+		fitScreen()
+		ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitScreen)
+		local function addGrip(left)
+			local grip=widget("TextButton",hud,0,0,24,24)
+			grip.Name=left and "ResizeLeft" or "ResizeRight"
+			grip.Position=UDim2.new(left and 0 or 1,left and 0 or -24,1,-24)
+			grip.Text=left and "◣" or "◢"
+			grip.TextSize=14
+			grip.TextColor3=Color3.fromRGB(170,175,185)
+			grip.ZIndex=5
+			local function sync() grip.Visible=content.Visible end
+			content:GetPropertyChangedSignal("Visible"):Connect(sync)
+			local resize=Instance.new("UIDragDetector",grip)
+			resize.ResponseStyle=Enum.UIDragDetectorResponseStyle.CustomOffset
+			resize.DragStyle=Enum.UIDragDetectorDragStyle.TranslatePlane
+			resize.DragStart:Connect(function(point)
+				if gesture or not content.Visible then return end
+				gesture={owner=grip,start=point,x=hud.Position.X.Offset,y=hud.Position.Y.Offset,w=width,h=height}
+			end)
+			resize.DragContinue:Connect(function(point)
+				local g=gesture
+				if not g or g.owner~=grip then return end
+				local delta=(point-g.start)/scale
+				local right=g.x+g.w*scale
+				local limit=(left and right or screenW-g.x)/scale
+				width=math.clamp(g.w+(left and -delta.X or delta.X),300,math.max(300,limit))
+				height=math.clamp(g.h+delta.Y,288,math.max(288,(screenH-g.y)/scale))
+				wantedW,wantedH=width,height
+				place(left and right-width*scale or g.x,g.y)
+			end)
+			resize.DragEnd:Connect(function()
+				if gesture and gesture.owner==grip then gesture=nil end
+			end)
+		end
+		addGrip(false)
+		addGrip(true)
+		local accent=Color3.fromRGB(133,230,176)
 		local function label(x,y,w,h,size,text,kind)
 			local item=widget(kind or "TextLabel",content,x,y,w,h)
-			item.TextColor3=Color3.fromRGB(229,234,244)
-			item.Font=Enum.Font.GothamMedium
+			item.TextColor3=Color3.fromRGB(215,215,215)
+			item.Font=Enum.Font.Gotham
 			item.TextSize=size
 			item.TextXAlignment=Enum.TextXAlignment.Left
 			item.TextWrapped=true
@@ -72753,28 +72790,18 @@ return Advisor
 			img.Image=t11.BeeTypes[name].FaceOutline or ""
 			img.BackgroundTransparency=0
 			img.BackgroundColor3=color
-			local bar=widget("Frame",content,43,y,290,26)
-			bar.BackgroundColor3=Color3.fromRGB(52,55,62)
-			bar.BackgroundTransparency=0
-			Instance.new("UICorner",bar).CornerRadius=UDim.new(0,5)
-			local fill=widget("Frame",bar,0,0,0,0)
-			fill.BackgroundColor3=Color3.fromRGB(44,93,132)
-			fill.BackgroundTransparency=0
-			Instance.new("UICorner",fill).CornerRadius=UDim.new(0,5)
-			local caption=label(0,0,0,0,14,"Alt "..name.." Bees")
-			caption.Parent=bar
-			caption.Position=UDim2.fromOffset(10,0)
-			caption.Size=UDim2.new(1,-60,1,0)
-			local value=label(0,0,0,0,15,"0")
-			value.Parent=bar
-			value.Position=UDim2.new(1,-52,0,0)
-			value.Size=UDim2.new(0,44,1,0)
-			value.TextXAlignment=Enum.TextXAlignment.Right
-			value.TextColor3=accent
-			local hit=widget("Frame",bar,0,0,0,0)
-			hit.Size=UDim2.fromScale(1,1)
-			hit.ZIndex=4
-			local detector=drag(hit)
+			local bar=t7.slider:Clone()
+			bar.Position=UDim2.fromOffset(43,y)
+			bar.Size=UDim2.new(1,-54,0,26)
+			bar.TextLabel.Text="Alt "..name.." Bees"
+			bar.TextLabel.Position=UDim2.fromOffset(6,0)
+			bar.TextLabel.Size=UDim2.new(1,-52,1,0)
+			bar.TextButton.Text=""
+			bar.TextButton.ZIndex=4
+			bar.Parent=content
+			local fill,value=bar.Frame,bar.Value
+			local detector=bar.TextButton.UIDragDetector
+			table.insert(t8.uicolor,{fill,fill.BackgroundColor3})
 			local function render()
 				local n=math.clamp(tonumber(rbc3[key]) or 0,0,75)
 				value.Text=tostring(n)
@@ -72813,19 +72840,25 @@ return Advisor
 		heading.TextColor3=Color3.fromRGB(147,187,250)
 		local choice=label(12,155,320,39,17,"Waiting for RBC")
 		choice.TextColor3=accent
+		choice.Size=UDim2.new(1,-24,0.5,-104)
 		local fieldIcon=widget("ImageLabel",content,297,156,34,34)
 		local reason1=label(12,195,320,30,13,"")
 		local reason2=label(12,225,296,32,13,"")
-		for _,node in ipairs(content:GetChildren()) do
-			if node~=grip then
-				local x,y=node.Position.X.Offset,node.Position.Y.Offset
-				local width,height=node.Size.X.Offset,node.Size.Y.Offset
-				node.Position=UDim2.new(0,x,y/263,0)
-				node.Size=UDim2.new(1,width-344,height/263,0)
-				if node==icon or node==fieldIcon then node.Position=UDim2.new(1,x-344,y/263,0) end
-				if node:IsA("ImageLabel") or node==portrait then node.Size=UDim2.fromOffset(width,height) end
-			end
-		end
+		icon.Position=UDim2.new(1,-44,0,75)
+		fieldIcon.Position=UDim2.new(1,-47,0,156)
+		location.Size=UDim2.new(1,-116,0,24)
+		level.Size=UDim2.new(1,-80,0,25)
+		heading.Font=Enum.Font.GothamBold
+		choice.Font=Enum.Font.GothamBold
+		heading.Size=UDim2.new(1,-24,0,22)
+		local divider=widget("Frame",content,10,126,0,1)
+		divider.Size=UDim2.new(1,-20,0,1)
+		divider.BackgroundColor3=color33
+		divider.BackgroundTransparency=0
+		reason1.Position=UDim2.new(0,12,0.5,51)
+		reason1.Size=UDim2.new(1,-24,0.25,-39)
+		reason2.Position=UDim2.new(0,12,0.75,12)
+		reason2.Size=UDim2.new(1,-24,0.25,-36)
 		local function counts()
 			tad()
 			fuzzy()
@@ -72843,6 +72876,7 @@ return Advisor
 			end
 		end
 		local function clear()
+			gesture=nil
 			highlight(nil)
 			hud.Visible = false
 			tracked, firstField = nil, nil
@@ -72874,7 +72908,8 @@ return Advisor
 			local ch = stats and stats.RoboChallenges and stats.RoboChallenges.ActiveChallenge
 			counts()
 			if not ch or not ch.Round or not HumanoidRootPart then
-				clear()
+				highlight(nil)
+				tracked,firstField=nil,nil
 				location.Text,level.Text="Gold • Field: —","LVL: —"
 				icon.Image,fieldIcon.Image="",""
 				heading.Text,choice.Text="Recommendation","Waiting for RBC"
@@ -72988,7 +73023,7 @@ return Advisor
 			level.Text=string.format("LVL: %s   •   R%d   •   %s   •   %s",tostring(lvl or "—"),state.round,Advisor.phase(state.round),state.preset)
 			fieldIcon.Image=""
 			heading.Text="Recommended "..(title or "Field")
-			choice.Size=UDim2.new(1,title and -24 or -66,39/263,0)
+			choice.Size=UDim2.new(1,title and -24 or -66,0.5,-104)
 			if title and not pick then
 				choice.Text="No eligible choice"
 				reason1.Text,reason2.Text="",""
