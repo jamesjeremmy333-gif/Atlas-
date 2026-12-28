@@ -577,6 +577,37 @@ do
 			ScreenGui.ScreenInsets = Enum.ScreenInsets.None
 			ScreenGui.Parent = gethui and gethui() or v13("CoreGui")
 			_G.atlas = ScreenGui
+			do
+				local splash = Instance.new("TextLabel")
+				splash.Name = "AtlasIntro"
+				splash.AnchorPoint = Vector2.new(0.5,0.5)
+				splash.Position = UDim2.fromScale(0.5,0.5)
+				splash.Size = UDim2.fromOffset(244,82)
+				splash.BackgroundColor3 = Color3.fromRGB(12,19,35)
+				splash.Font = Enum.Font.GothamBold
+				splash.TextSize = 26
+				splash.TextColor3 = Color3.fromRGB(155,221,255)
+				splash.Text = "A T L A S"
+				splash.ZIndex = 100
+				splash.BackgroundTransparency = 1
+				splash.TextTransparency = 1
+				Instance.new("UICorner",splash).CornerRadius = UDim.new(0,18)
+				splash.Parent = ScreenGui
+				local function fade(alpha)
+					TweenService:Create(splash,TweenInfo.new(0.38,Enum.EasingStyle.Sine),{
+						TextTransparency=alpha,BackgroundTransparency=0.08+0.92*alpha
+					}):Play()
+				end
+				fade(0)
+				task.delay(0.85,function()
+					local deadline = os.clock()+30
+					while splash.Parent and not splash:GetAttribute("Ready") and os.clock()<deadline do task.wait(0.1) end
+					if not splash.Parent then return end
+					fade(1)
+					task.wait(0.4)
+					splash:Destroy()
+				end)
+			end
 			t5 = {}
 			t6 = {}
 			t7 = {}
@@ -1428,6 +1459,7 @@ do
 						priorityfields = false
 					},
 					rbc = {
+						helper = false, helpercolor = "blue", alttad = 0, altfuzzy = 0,
 						enabled = false,
 						preset = "Red",
 						buydrives = false,
@@ -72547,6 +72579,292 @@ do
 	amulet2 = t12.amulet
 
 	local rbc3 = t12.rbc
+	do
+		local Advisor = (function()
+local Advisor = {}
+local weights = {
+ blue={Tadpole=96,Buoyant=94,Bubble=75,Frosty=65,Bucko=60,Cobalt=65},
+ red={Spicy=96,Precise=94,Vector=82,Riley=65,Fire=65,Crimson=70,Demon=55},
+}
+local support={Digital=98,Fuzzy=83,Bear=85,Music=80,Commander=61,Vicious=65,Tabby=65,Basic=62,Rage=55}
+local buffs={Music="Melody",Commander="Focus",Looker="Focus",Precise="Precision",Rage="Rage",Spicy="Flame Heat",Bubble="Blue Boost",Riley="Red Boost"}
+local economy={Botnet=true,Credit=true,RAM=true,Subscribe=true,beeBay=true,["Stack Overflow"]=true}
+function Advisor.phase(round)
+ return round<=5 and "Early" or round<=15 and "Mid" or "Late"
+end
+-- Estimate the next stack, using neutral values for the first purchase.
+local function delta(mod,level,limit)
+ local mul=mod.Op=="Mul"
+ local function value(n)
+  if n==0 then return mul and 1 or 0 end
+  if type(mod.Value)=="number" then return mod.Value end
+  local lo=mod.MinValue or (mul and 1 or 0)
+  return lo+((mod.MaxValue or lo)-lo)*(n-1)/math.max(1,limit-1)
+ end
+ local before,after=value(level),value(level+1)
+ if mul then return math.log(math.max(0.01,after)/math.max(0.01,before)) end
+ return after-before
+end
+
+function Advisor.upgrade(o,s)
+ local name=o.name
+ local level=(s.upgrades or {})[name] or 0
+ local cost,limit=o.cost or 0,o.max or 1
+ local budget=s.cogs or 0
+ if cost>budget or level>=limit then return nil end
+ local blue=s.preset:lower()=="blue"
+ local bees,buffs=s.bees or {},s.buffs or {}
+ local round=math.clamp(s.round,1,25)
+ local late=round/25
+ local remaining=25-round
+ local pressure=math.clamp(s.fill or 0,0,1)
+ local bubble=(bees.Tadpole or 0)+(s.tadpole or 0)+(bees.Bubble or 0)
+ local fire=(bees.Spicy or 0)+(bees.Fire or 0)
+ local crit=(buffs.Precision or 0)+(buffs.Focus or 0)
+ local attack=(blue and 7 or 12)*(1+late)/(1+0.05*(buffs.Rage or 0))
+ local cap=(85+110*pressure)/(1+0.1*((s.upgrades or {}).Expansion or 0))
+ local income=math.min(remaining,16)*(budget<12 and 2.4 or 1.5)
+ local factors={
+  AbilitiesDuringBattle=blue and 155 or 95, RBCAutocomplete=25+30*late,
+  RBCSyncronize=16,RBCInvert=4,RBCDDoS=8+math.min(25,(bees.Bomber or 0)*5),
+  GooAmount=12,GooConversion=10,BaseProductionRate=10,JumpPower=0.5,
+  RBCMultiCore=8*(s.combos or 0),RBCMonetize=income*(s.combos or 0),
+  CogsPerRound=income, ContainerSpaceMultiplier=cap, ContainerSpace=cap/math.max(1,s.capacity or 1000000),
+  PollenBonus=105, BeeAttack=attack, BeeAttackMultiplier=attack*9,
+  CriticalChance=220/(1+crit*0.03), CriticalPower=45+crit*3,
+  SuperCritChance=blue and 240 or 400, SuperCritPower=blue and 28 or 55,
+  BeeMovespeedMultiplier=44,BeeAbilityRate=120,AbilityDupeChance=180,
+  BubbleDurationMultiplier=(blue and 46 or 5)*math.min(1,bubble/4),
+  FlameDurationMultiplier=(blue and 5 or 50)*math.min(1,fire/3),
+  FlameDamageMultiplier=attack*math.min(6,fire),MarkDurationMultiplier=10+math.min(40,(bees.Vector or 0)*5),
+  ImpaleDamageMultiplier=bees.Vicious and attack*5 or 0,
+  PollenConversion=30+90*pressure,ConversionAtHive=20,PlayerMovespeed=3,
+  RBCQuestRerolls=12+24*late,RBCBeeOptions=remaining*2,RBCUpgradeOptions=remaining*2,
+  PlayerAbility=25,BombPower=15,DodgeChance=60*late,
+ }
+ local total,largest,reason=0,0,"utility"
+ local zoneBest,seen=0,false
+ for _,mod in ipairs(o.mods or {}) do
+  local key,p=mod.Type,mod.Params or {}
+  local d=delta(mod,level,limit)
+  local weight=factors[key]
+  if not weight then continue end
+  seen=true
+  local gain=d*weight
+  if p.Color and p.Color:lower()~=s.preset:lower() then gain*=0.12 end
+  if p.Tag=="Red" or p.Tag=="Blue" or p.Tag=="White" then
+   if p.Tag:lower()~=s.preset:lower() then gain*=0.12 end
+  end
+  local required=({Beamstorm="Photon",Fetch="Puppy",Scratch="Tabby",Tornado="Windy",["Duped Ability"]="Digital"})[p.Tag]
+  if required and not bees[required] then gain=0 end
+  if p.Tag=="Bubble" then gain*=math.min(1.4,0.15+bubble*0.16)
+  elseif p.Tag=="Flame" then gain*=math.min(1.4,0.15+fire*0.2) end
+  if p.Zone then
+   local matching=(s.zones or {})[p.Zone]
+   local home=p.Zone==(blue and "Blue Flower Field" or "Mushroom Field")
+   gain*=matching and 1.6 or home and (0.8+0.1*math.min(5,(s.fuzzy or 0)+(bees.Fuzzy or 0))) or 0.1
+   if math.abs(gain)>math.abs(zoneBest) then zoneBest=gain end
+  else total+=gain end
+  if math.abs(gain)>largest then largest,reason=math.abs(gain),key end
+ end
+ total+=zoneBest
+ if not seen then
+  local text=(o.description or ""):lower()
+  total=economy[name] and income*2 or text:find("attack",1,true) and attack*2 or 8
+  reason="estimate"
+ end
+ if name=="Pop-Up" and blue and round<=5 then total-=180 end
+ if name=="Outsource" and not bees.Digital then total*=0.25 end
+ if name=="Blue Screen" and blue then total+=30 end
+ local price=cost*(0.45+math.max(0,12-(budget-cost))/12)*(1-0.6*late)
+ return total/(1+0.08*level)-price,reason
+end
+
+function Advisor.best(kind, options, state)
+ local color=string.lower(state.preset)
+ assert(weights[color],"Expected blue or red")
+ local round=math.clamp(state.round,1,25)
+ local late=(round-1)/24
+ local bees,levels,active=state.bees or {},state.upgrades or {},state.buffs or {}
+ local tad=math.max(0,state.tadpole or 0)
+ local fuzzy=math.max(0,state.fuzzy or 0)
+ local best,high=nil,-math.huge
+ for _,o in ipairs(options) do
+  local name=o.name
+  local score=0
+  if kind=="bee" then
+   score=weights[color][name] or support[name] or (o.color==color and 48 or 22)
+   if name=="Vicious" or name=="Rage" then score+=late*(color=="red" and 44 or 32) end
+   if name=="Fuzzy" then score/=1+0.5*fuzzy end
+   if name=="Tadpole" then score/=1+0.12*tad end
+   if name=="Buoyant" then score+=math.min(15,2*(tad+(bees.Tadpole or 0))) end
+   if name=="Precise" then score+=12*late end
+   score/=1+0.32*(bees[name] or 0)+0.06*(active[buffs[name]] or 0)
+  elseif kind=="upgrade" then
+   score=Advisor.upgrade(o,state)
+   if not score or score<=0 then continue end
+  elseif kind=="field" then
+   score=(o.color==color and 50 or 10)+(o.preferred and 12 or 0)
+   score+=math.min(30,10*(o.boost or 0))+(o.quest and 150 or 0)+(o.questColor and 80 or 0)
+   score+=math.min(15,(levels.Homepage or 0)*4)*(o.starting and 1 or 0)
+   score-=math.min(25,(o.distance or 0)*(0.015+late*0.025))
+  else error("Unknown option type") end
+  if score>high then best,high=o,score end
+ end
+ return best,high
+end
+return Advisor
+		end)()
+		local folder = v3816("RBC Helper", rbc2, v4837)
+		local hud = Instance.new("TextLabel")
+		hud.Name = "RBCRecommendation"
+		hud.Position = UDim2.new(1,-8,0.25,0)
+		hud.AnchorPoint = Vector2.new(1,0)
+		hud.Size = UDim2.new(0,238,0,78)
+		hud.BackgroundColor3 = Color3.fromRGB(20,27,42)
+		hud.BackgroundTransparency = 0.12
+		hud.TextSize = 14
+		hud.Font = Enum.Font.GothamBold
+		hud.TextColor3 = Color3.fromRGB(133,255,183)
+		hud.Visible = false
+		hud.Parent = ScreenGui
+		local mark, tracked, firstField, busy
+		local function highlight(button)
+			if mark and mark.Parent == button and button then return end
+			if mark then mark:Destroy() mark = nil end
+			if button then
+				mark = Instance.new("UIStroke")
+				mark.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				mark.Color = hud.TextColor3
+				mark.Thickness = 3
+				mark.Parent = button
+			end
+		end
+		local function clear()
+			highlight(nil)
+			hud.Visible = false
+			tracked, firstField = nil, nil
+		end
+		ScreenGui.Destroying:Connect(clear)
+		local defs
+		local function countCombos(stats,ch)
+			local api = require(ReplicatedStorage.HiveCombos)
+			if api.Enabled == false then return 0 end
+			local count = 0
+			for _,combo in ipairs(api.FromSaved(stats.HiveCombos.Active or {})) do
+				local def = api.Get(combo.Name)
+				if not def or not combo.Slots or #combo.Slots ~= #def.Slots then continue end
+				local complete = true
+				for _,slot in ipairs(combo.Slots) do
+					local row = ch.ActiveBees["x"..slot[1]]
+					if not row or not row["y"..slot[2]] then complete = false break end
+				end
+				if complete then count += 1 end
+			end
+			return count
+		end
+		local function stacks(name)
+			local start, count = u60(BuffTile.GetBuffInfo, name)
+			return tonumber(count) or (start and 1 or 0)
+		end
+		local function update()
+			local stats = u60(ClientStatCache.Get)
+			local ch = stats and stats.RoboChallenges and stats.RoboChallenges.ActiveChallenge
+			if not ch or not ch.Round or not HumanoidRootPart then clear() return end
+			local state = {preset=rbc3.helpercolor or "blue", round=math.clamp(ch.Round,1,25),
+				tadpole=rbc3.alttad or 0, fuzzy=rbc3.altfuzzy or 0, cogs=stats.Eggs.Cog or 0,
+				bees={}, upgrades={}, buffs={}}
+			local hive = stats.Honeycomb or {}
+			for x,row in pairs(ch.ActiveBees or {}) do
+				for y in pairs(row) do
+					local cell = hive[x] and hive[x][y]
+					if cell and cell.Type then state.bees[cell.Type] = (state.bees[cell.Type] or 0)+1 end
+				end
+			end
+			for _,pair in ipairs(ch.ActiveUpgrades or {}) do state.upgrades[pair[1]] = pair[2] end
+			for _,tag in ipairs({"Focus","Precision","Melody","Rage","Flame Heat","Blue Boost","Red Boost"}) do
+				state.buffs[tag] = stacks(tag)
+			end
+			local zones,colors,fields = {},{},{}
+			state.zones = zones
+			local core = LocalPlayer.CoreStats
+			state.capacity = math.max(1,core.Capacity.Value)
+			state.fill = core.Pollen.Value/state.capacity
+			for _,q in pairs(ch.ActiveQuest and ch.ActiveQuest.Tasks or {}) do
+				if q.Zone then zones[q.Zone] = true end
+				if q.Color then colors[q.Color:lower()] = true end
+			end
+			for name in pairs(t13) do
+				local part = workspace.FlowerZones:FindFirstChild(name)
+				if not part or name=="Ant Field" then continue end
+				local color = t18.bluefieldsmap[name] and "blue" or t18.redfieldsmap[name] and "red" or "white"
+				table.insert(fields,{name=name,color=color,quest=zones[name],questColor=colors[color],
+					preferred=name==rbc3["best"..state.preset.."field"],boost=stacks(name.." Boost"),
+					starting=(t18[color.."fieldsmap"][name]==0), distance=(part.Position-HumanoidRootPart.Position).Magnitude})
+			end
+			local field = Advisor.best("field",fields,state)
+			local prompt = LocalPlayer.PlayerGui.ScreenGui:FindFirstChild("RoboBearPrompt")
+			local box = prompt and prompt.Visible and prompt.MainFrame.Box
+			local pick, parent, title, why
+			local options = {}
+			if box and box.BeeSelectScreen.Visible then
+				for i,opt in ipairs(ch.ActiveBeeOptions or {}) do
+					if type(opt)~="table" then continue end
+					local row = hive["x"..opt[1]]
+					local cell = row and row["y"..opt[2]]
+					if cell and cell.Type then
+						local def = t11.BeeTypes[cell.Type]
+						table.insert(options,{name=cell.Type,index=i,color=def and tostring(def.Color):lower()})
+					end
+				end
+				pick = Advisor.best("bee",options,state)
+				parent,title = box.BeeSelectScreen,"Bee"
+			elseif box and box.UpgradeSelectScreen.Visible then
+				defs = defs or require(ReplicatedStorage.RBCUpgrades).GetUpgrades()
+				if stats.HiveCombos and ch.ActiveBees then
+					local ok,count = pcall(countCombos,stats,ch)
+					if ok then state.combos = count end
+				end
+				for i,opt in ipairs(ch.ActiveUpgradeOptions or {}) do
+					if type(opt)~="table" then continue end
+					local def = defs[opt[1]] or {}
+					table.insert(options,{name=opt[1],index=i,cost=opt[2],max=def.MaxStacks,mods=def.BuffMods,description=def.Description})
+				end
+				pick = Advisor.best("upgrade",options,state)
+				if pick then
+					local _,reason = Advisor.upgrade(pick,state)
+					why = reason.." • "..tostring(pick.cost or 0).." Cogs"
+				end
+				parent,title = box.UpgradeSelectScreen.ButtonFrame,"Upgrade"
+			end
+			local gold = workspace:FindFirstChild("Gold Cogmower")
+			if gold ~= tracked then tracked,firstField = gold,nil end
+			local body = gold and gold:FindFirstChild("Body")
+			if body and body:IsA("BasePart") then firstField = firstField or v67(body.Position) end
+			if not rbc3.helper then clear() return end
+			highlight(pick and parent:FindFirstChild("Button"..pick.index,true))
+			hud.Size = UDim2.new(0,248,0,why and 96 or 78)
+			hud.Text = string.format("%s • R%d • %s\n%s\nField: %s\nGold first seen: %s",state.preset,state.round,Advisor.phase(state.round),
+				pick and title.." #"..pick.index.." · "..pick.name or title and "No eligible choice" or "Gather",
+				field and field.name or "—",firstField or (gold and "unknown" or "—"))
+			if why then hud.Text ..= "\n"..why end
+			hud.Visible = true
+		end
+		local elapsed = 0
+		t10:Add("advisor", RunService.Heartbeat:Connect(function(dt)
+			if not rbc3.helper or busy then return end
+			elapsed += dt
+			if elapsed < 0.5 then return end
+			elapsed,busy = 0,true
+			local ok,err = pcall(update)
+			busy = false
+			if not ok then clear() debugLog("[RBC Helper]",err) end
+		end))
+		rbc.helper = v3818("Show Recommendations",folder,function(on) if not on then clear() end end,rbc3,"helper")
+		rbc.helpercolor = v3820("Helper Preset",folder,{"blue","red"},nil,nil,rbc3,"helpercolor")
+		rbc.alttad = v3821("Alt Tadpole Bees",folder,nil,0,250,rbc3,"alttad")
+		rbc.altfuzzy = v3821("Alt Fuzzy Bees",folder,nil,0,250,rbc3,"altfuzzy")
+	end
 
 	local function v4839()
 		t10.rbc(rbc3.enabled)
@@ -74482,6 +74800,10 @@ _G.loading = nil
 
 		t5.ToggleSwitch(rbc2.enabled, rbc3.enabled, true)
 		t5.SetDropdown(rbc2.preset, rbc3.preset)
+		t5.SetDropdown(rbc2.helpercolor, rbc3.helpercolor or "blue")
+		t5.SetSlider(rbc2.alttad, rbc3.alttad or 0)
+		t5.SetSlider(rbc2.altfuzzy, rbc3.altfuzzy or 0)
+		t5.ToggleSwitch(rbc2.helper, rbc3.helper or false)
 		t5.SetDropdown(rbc2.buydrives, rbc3.buydrives)
 		t5.ToggleSwitch(rbc2.materials, rbc3.materials)
 		t5.ToggleSwitch(rbc2.quitround, rbc3.quitround)
@@ -74619,3 +74941,7 @@ _G.loading = nil
 		debugLog("Atlas feature search failed to initialize: " .. tostring(searchError))
 	end
 
+	do
+		local splash = ScreenGui and ScreenGui:FindFirstChild("AtlasIntro")
+		if splash then splash:SetAttribute("Ready",true) end
+	end

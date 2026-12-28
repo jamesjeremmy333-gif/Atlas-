@@ -513,3 +513,34 @@ Workspace.Toys models in Place_1537690962 use Eggs.Xmas2026Tracker,
 DecoCount and Totals.ToyUses. Check these before travel and at the platform.
 Scan every ten seconds and retry each attempted box after one minute.
 The game button must also allow opening. No local quest count is used.
+
+### RBC Helper
+
+Open Robo Bear → RBC Helper. Choose blue or red and enter total Tadpole
+and Fuzzy counts across supporting accounts (0–250 each). Enable Show
+Recommendations. Auto RBC has its own preset and can stay off.
+
+The panel updates twice per second. Green outlines identify the suggested
+bee or affordable upgrade. The field line ranks unlocked fields by quest
+zone, quest color, preset, field boosts, Homepage, preference and distance.
+It does not check for live bosses or completed quest subtasks. Gold first
+seen records the first field identified for the tracked model. Enabling
+late can miss the actual spawn. Only one gold model is tracked at a time.
+
+Advisor.best(kind, options, state) returns the winning option and heuristic
+score. Ties keep the first option. No eligible option returns nil and
+negative infinity. Early rounds 1–5 favor economy. Mid rounds 6–15 taper
+that bonus. Late rounds 16–25 favor combat. Upgrade scoring uses BuffMods, estimated marginal stack changes,
+backpack fill, active combos, color, bee tags and remaining cog income.
+The helper skips nonpositive scores. It shows the strongest weighted effect
+and the offered cost. Missing definitions use a fallback estimate.
+Stack interpolation is linear and field bonuses use one zone at a time.
+These heuristics target round 25. They do not model every special ability. Scores are estimates, not measured win rates.
+
+The standalone module is embedded in atlas1.2.lua for single-file use.
+Keep its body in sync, run luau tests/rbc_advisor.luau and regenerate mobile.
+
+### Startup
+
+The Atlas title fades in over 380 ms. It fades out after configuration and
+search setup, with an 850 ms minimum display and a 30 second timeout.

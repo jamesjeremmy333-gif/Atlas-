@@ -5,6 +5,13 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Score RBC upgrade modifiers, penalties, costs and active combos. Show
+  the leading effect and skip low-value offers. Add a fading Atlas title.
+
+- Add opt-in blue and red RBC recommendations, manual alt counts, choice
+  highlights, field suggestions and Gold Cogmower first sightings.
+- Include the standalone scoring module, tests and usage notes.
+
 - Archive BSGH Red Hive Guide 1.1 and its RBC section as the primary red reference. Include 140 images and 25 tables. Flag pending source corrections and list the two unreviewed videos separately.
 
 - Archive the blue R25 and RBC blessing guides with searchable text, 37 embedded figures and 13 tables. Index Term’s blue hive video with its audience and duration.
