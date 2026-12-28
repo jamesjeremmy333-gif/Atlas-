@@ -5,6 +5,8 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Add the Ultimate Alt Guide with searchable text, 133 images and 10 tables.
+
 - Remove the Atlas splash. Resize RBC Helper from its lower right corner
   and adjust both alt counts with sliders.
 

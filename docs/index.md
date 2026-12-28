@@ -2,6 +2,13 @@
 
 Read what you need. Keep facts current.
 
+## Alternate accounts
+
+[Ultimate Alt Guide](ultimate-alt-guide/README.md) covers progression, Fuzzy,
+Tad, Guiding, Mini Guiding, Guiding-Fuzzy and Attack builds. Compare gear,
+mutations and amulets, then see the sections on supporting boosts and macro
+settings. The [offline edition](ultimate-alt-guide/guide.html) includes the hive layouts.
+
 ## Red Hive sources
 
 The primary reference is the [BSGH Red Hive Guide 1.1](red-hive/README.md).
