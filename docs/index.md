@@ -2,6 +2,13 @@
 
 Read what you need. Keep facts current.
 
+## Red Hive sources
+
+The project uses [Red Hive video 1](https://www.youtube.com/watch?v=Zq6PInG6-9E)
+and [Red Hive video 2](https://www.youtube.com/watch?v=caE9iCgMh4U) as its
+primary Red Hive references. Both videos await review. The existing
+[Red Hive overview](game.md#red-hive) predates these sources.
+
 ## Blue hive and Robo Bear Challenge
 
 - [Way Too In-Depth R25 Blue Guide](blue-r25/README.md) by PineCheese covers the push to round 25. Start with Sample Hives and Gear for preparation. Compare Upgrades with Statistics Regarding Upgrades, then use Actual Rounds and Relevant Mechanics During Rounds for execution. Separate sections cover drive runs, leaderboard attempts and duped tokens.
