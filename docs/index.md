@@ -2,6 +2,7 @@
 
 Read what you need. Keep facts current.
 
+- [Blue Hive Guide 2.0](blue-hive/README.md) — searchable text and illustrated offline copy.
 - [Game](game.md) — primary reference for Bee Swarm Simulator mechanics and terms.
 - [Libraries](libraries.md) — dependencies and how we use them.
 - [Important code](code.md) — entry points, data flow, and tricky decisions.
