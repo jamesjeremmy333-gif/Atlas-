@@ -229,6 +229,62 @@ do
 	local name_2, vector3, t26, v122, v123, v124, v125, u126
 	local handlers, t27, u129, u130, v132, v133, u134, t28, t29
 	local glideStep
+	local cactusShortcut = {
+		points = {
+			Vector3.new(-137.919, 75.000, -103.089),
+			Vector3.new(-122.896, 82.359, -101.230),
+			Vector3.new(-124.672, 98.594, -97.171),
+			Vector3.new(-124.664, 113.204, -107.985),
+			Vector3.new(-121.459, 119.890, -108.242),
+			Vector3.new(-114.916, 124.110, -102.295),
+		},
+		retryAfter = 0,
+	}
+	local zoneShortcut = {
+		points = {
+			Vector3.new(-324.077, 47.040, 399.635),
+			Vector3.new(-324.220, 67.576, 414.982),
+			Vector3.new(-323.242, 76.633, 418.956),
+			Vector3.new(-325.749, 78.431, 432.969),
+		},
+		retryAfter = 0,
+	}
+	cactusShortcut.entry, cactusShortcut.exit = 625, 3189
+	cactusShortcut.label, cactusShortcut.minJumpHeight = "CactusClimb", 18
+	zoneShortcut.entry, zoneShortcut.exit = 2066, 2173
+	zoneShortcut.label, zoneShortcut.minJumpHeight = "ZoneClimb", 22.5
+	local shrineShortcut = {
+		entry = 3606, exit = 3379, label = "ShrineGlide", minJumpHeight = 23,
+		requiresGlider = true, retryAfter = 0,
+		points = {
+			Vector3.new(-482.935, 138.509, 410.916),
+			Vector3.new(-460.636, 135.271, 371.550),
+			Vector3.new(-451.377, 120.703, 298.322),
+			Vector3.new(-428.943, 142.086, 216.588),
+			Vector3.new(-422.132, 113.540, 54.678),
+		},
+		moves = {"Walk", "Walk", "Glide", "Glide", "Glide"},
+	}
+	local guildShortcut = {
+		entry = 3379, exit = 411, label = "GuildDescent", minJumpHeight = 0,
+		retryAfter = 0, moves = {"Walk", "Walk"},
+		points = {
+			Vector3.new(-422.132, 113.540, 54.678),
+			Vector3.new(-369.398, 65.208, -73.221),
+		},
+	}
+	local pineShortcut = {
+		entry = 3379, exit = 3315, label = "PineApproach", minJumpHeight = 0,
+		retryAfter = 0, moves = {"Walk", "Walk"},
+		points = {
+			Vector3.new(-422.132, 113.540, 54.678),
+			Vector3.new(-429.890, 113.540, -70.887),
+		},
+	}
+	local supportShortcuts = {cactusShortcut, zoneShortcut, shrineShortcut, guildShortcut, pineShortcut}
+	local shortcutByLabel = {}
+	for _, shortcut in ipairs(supportShortcuts) do shortcutByLabel[shortcut.label] = shortcut end
+
 	local function interrupted(ctx, actor, root)
 		return (ctx and ctx.cancelled) or not actor or not root or actor ~= Humanoid
 			or root ~= HumanoidRootPart or not actor.Parent or not root.Parent or actor.Health <= 0
@@ -2091,6 +2147,34 @@ do
 								end
 							end
 
+							-- Keep old routes; only offer supported, one-way climbs.
+							if not p73 and not p74 then
+								local jumpHeight = Humanoid.UseJumpPower
+									and Humanoid.JumpPower ^ 2 / (2 * math.max(1, workspace.Gravity)) or Humanoid.JumpHeight
+								local gliderReady
+								for _, shortcut in ipairs(supportShortcuts) do
+									if u69[shortcut.entry] and u68[shortcut.exit] then
+										local eligible = t12.vars.jumpshortcuts and jumpHeight >= shortcut.minJumpHeight
+											and os.clock() >= shortcut.retryAfter
+										if eligible and shortcut.requiresGlider then
+											if gliderReady == nil then
+												local ok, equipped = pcall(u60, ClientStatCache.Get, nil, "EquippedParachute")
+												gliderReady = ok and equipped == "Glider" and t12.vars.glider
+											end
+											eligible = gliderReady
+										end
+										u69[shortcut.entry][shortcut.exit] = eligible and shortcut.label or nil
+										-- Charge for every supplied segment, not just the edge's straight line.
+										local distance, previous = 0, u68[shortcut.entry]
+										for _, point in ipairs(shortcut.points) do
+											distance = distance + (point - previous).Magnitude
+											previous = point
+										end
+										shortcut.distance = distance + (u68[shortcut.exit] - previous).Magnitude
+									end
+								end
+							end
+
 							local v365
 							local v366
 							local v367
@@ -2221,7 +2305,8 @@ do
 											local v394 = v359[k]
 
 											if not t44[k] then
-												local v395 = (not p72 or v == "" or v == "Jump" or v == "Jump1" or v == "CoconutJump" or v == "MultiJump" or v == "Drop" or v == "Wait" or magnitude < 300) and v380 + (v394 - v391).magnitude or v380 + (p70 - v391).magnitude * 0.7
+												local shortcut = not p73 and not p74 and shortcutByLabel[v]
+												local v395 = shortcut and (v380 + shortcut.distance) or (not p72 or v == "" or v == "Jump" or v == "Jump1" or v == "CoconutJump" or v == "MultiJump" or v == "Drop" or v == "Wait" or magnitude < 300) and v380 + (v394 - v391).magnitude or v380 + (p70 - v391).magnitude * 0.7
 
 												if t43[k] then
 													if v395 < t43[k][1] then
@@ -3036,6 +3121,82 @@ do
 					end
 
 					return handlers.Diamond(p116, p117)
+				end
+				local function followShortcut(ctx, exitPoint, shortcut)
+					local actor, root = Humanoid, HumanoidRootPart
+					local function stop()
+						if actor and actor.Parent then actor:Move(Vector3.zero, false) end
+					end
+					local function fail(index, reason)
+						stop()
+						if not interrupted(ctx, actor, root) then
+							shortcut.retryAfter = os.clock() + 120
+							debugLog("[" .. shortcut.label .. "]", reason, "step=", index, "from=", root.Position)
+						end
+					end
+					if interrupted(ctx, actor, root) then return end
+					if not t12.vars.jumpshortcuts or os.clock() < shortcut.retryAfter then return end
+					if shortcut.requiresGlider then
+						local ok, equipped = pcall(u60, ClientStatCache.Get, nil, "EquippedParachute")
+						if not t12.vars.glider or not ok or equipped ~= "Glider" then return fail(1, "glider unavailable") end
+					end
+					if (root.Position - u68[shortcut.entry]).Magnitude > 16 or Character:FindFirstChild("Glider") then
+						return fail(1, "start unavailable")
+					end
+					-- Recorded positions are root positions while standing on each support.
+					-- The last step joins the existing upper graph after the supplied support points.
+					for index = 1, #shortcut.points + 1 do
+						local target = shortcut.points[index] or exitPoint
+						local mode = shortcut.moves and (shortcut.moves[index] or "Walk") or "Jump"
+						local seconds = mode == "Jump" and 4
+							or math.min(30, 5 + (target - root.Position).Magnitude / math.max(1, actor.WalkSpeed) * 2)
+						local deadline, jumped, airborne, settled = os.clock() + seconds, false, false, nil
+						local sawGlider, launchedAt = false, nil
+						local reached = false
+						while os.clock() < deadline do
+							if interrupted(ctx, actor, root) then stop() return end
+							local delta = target - root.Position
+							local flat = Vector3.new(delta.X, 0, delta.Z)
+							local grounded = actor.FloorMaterial ~= Enum.Material.Air
+							local state = actor:GetState()
+							local gliding = Character:FindFirstChild("Glider")
+							if mode ~= "Glide" and gliding then return fail(index, "glider opened") end
+							if gliding then sawGlider = true end
+							if (jumped or launchedAt) and not grounded then airborne = true end
+							if flat.Magnitude <= 2 and math.abs(delta.Y) <= 2.5
+								and grounded and state ~= Enum.HumanoidStateType.Jumping
+								and math.abs(root.AssemblyLinearVelocity.Y) < 2
+								and (mode ~= "Glide" or sawGlider) then
+								stop()
+								settled = settled or os.clock()
+								if os.clock() - settled >= 0.12 then reached = true break end
+							else
+								settled = nil
+								if airborne and grounded and state ~= Enum.HumanoidStateType.Jumping
+									and (mode == "Glide" or root.Position.Y < target.Y - 3) then return fail(index, "missed support") end
+								if mode == "Glide" then
+									if not t12.vars.glider then return fail(index, "glider disabled") end
+									launchedAt = launchedAt or os.clock()
+									if not sawGlider and os.clock() - launchedAt > 2.5 then return fail(index, "glider did not open") end
+									if not sawGlider then glideStep(flat.Magnitude, 0, true, target) end
+								elseif mode == "Jump" and not jumped and grounded then
+									jumped = true
+									actor.Jump = true
+								end
+								actor:Move(flat.Magnitude > 0.6 and flat.Unit or Vector3.zero, false)
+							end
+							RunService.Heartbeat:Wait()
+						end
+						if not reached then return fail(index, "landing timed out") end
+					end
+					stop()
+					return true
+				end
+				for _, shortcut in ipairs(supportShortcuts) do
+					local route = shortcut
+					handlers[route.label] = function(ctx, exitPoint)
+						return followShortcut(ctx, exitPoint, route)
+					end
 				end
 				handlers.MultiJump = function(p118, p119)
 					local now2 = os.clock()

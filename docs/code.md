@@ -370,3 +370,90 @@ It batches writes for about one second and keeps one previous file at
 File access requires the executor folder and file APIs. Check
 `_G.AtlasLogWriteFailed` for write failures. Pending logs are bounded and
 can be lost on shutdown or prolonged failure. URLs are masked. Tasks queue status text for the UI Heartbeat listener. The queue holds up to 30 updates and merges consecutive quiet statuses.
+
+### Cactus climb shortcut
+
+`handlers.CactusClimb` adds one directed edge from node 625 to node 3189.
+`handlers.ZoneClimb` adds a second edge from node 2066 to node 2173, using
+the four supplied support positions near the 35-bee area. Both handlers use
+`followShortcut`; their retry timers are independent.
+It uses the six user-supplied root positions on the cactus supports in order,
+then joins the upper graph node. Original edges stay unchanged.
+`Use Jump Shortcuts` must be on. Actual jump height must be at least 18 studs for the cactus and 22.5 studs
+for the second climb (its largest rise is 20.536 studs).
+Custom route graphs do not get this edge. No reverse shortcut is added.
+
+Each step uses ordinary jump and movement input. It accepts a horizontal radius of 2 studs and a vertical error of 2.5 studs.
+This is an arrival tolerance; targets are not randomly shifted off narrow
+supports. It also checks ground contact, vertical speed and a 0.12 second settled
+period. Each step has a four-second limit. It never calls the glider helper
+or skips supports. Cancellation, death and character replacement stop it.
+A missed support, timeout or open glider stops movement and blocks this edge
+for 120 seconds. The next route search can use the original graph.
+
+Pending game checks: approach from Cactus Field; all six cactus landings, all four zone landings and each
+upper graph connector; low jump height; cancellation; a missed jump and the
+old-route retry. The supplied points and graph connectors need live validation.
+
+Validation: both extracted handlers ran against a Lua mock for ordered landings,
+upper connectors, accepted offsets, rejected wrong height and airborne arrival,
+independent timeout cooldowns, cancellation, death and stopping movement.
+The extracted graph gate passed jump-height, setting, cooldown and custom-graph checks.
+`git diff --check` passed. These checks do not simulate Roblox physics.
+
+### Wind Shrine route and exits
+
+`followShortcut` also runs recorded walk/glide routes. The supplied sequence
+starts at Wind Shrine Circle. The latest user correction requires flights
+from points 2, 3 and 4, each after a jump:
+
+| Segment | Action |
+| --- | --- |
+| 1 to 2 | Walk to the end of the Wind Shrine platform |
+| 2 to 3 | Jump, open Glider, reach the next platform |
+| 3 to 4 | Jump and Glider (latest user correction) |
+| 4 to 5 | Jump and Glider to the shared exit platform |
+
+All five recorded positions stay in `shrineShortcut.points`. Graph edge
+3606 to 3379 uses `ShrineGlide`. Point 5 is near the existing Mythic Meteor
+Shower area; existing graph links handle the final device approach. No
+new device activation or invented device position is added.
+
+Two directed exits start at node 3379 and first use the supplied point 5:
+
+- `GuildDescent`: via (-369.398, 65.208, -73.221), joins node 411 for
+  Badge Guild approaches. Existing shop and gate requirements still apply.
+- `PineApproach`: via (-429.890, 113.540, -70.887), joins node 3315 for
+  Sticker Stack, Pine Tree and Honey Bee routes. It does not claim a quest,
+  start farming or activate Sticker Stack on its own.
+
+The two exit segments use walking/descent. No extra flight is inferred for
+those directions. Their surface continuity needs an in-game check.
+Original graph edges remain. These additions have no reverse edges.
+The solver uses the full recorded polyline length, including graph connectors.
+It may pick an existing route when that route is shorter.
+
+All shortcuts need `Use Jump Shortcuts`. `ShrineGlide` also needs `Use Glider`,
+an equipped `Glider` (not a Parachute) and calculated jump height of at least
+23 studs. This vertical threshold does not prove flight range. Equipment is
+checked through ClientStatCache; unreadable data excludes the flight edge.
+
+Each flight uses the existing required `glideStep` input helper. It must
+observe the Glider and then a settled landing before advancing. Failed
+opening after 2.5 seconds, an early landing, a step timeout or a disabled
+Glider setting stops the route. The failed route is excluded for 120 seconds;
+other exits remain independent. Walking and flight steps use distance-based
+limits capped at 30 seconds. The earlier climb steps keep their four-second
+limit. All arrivals keep the 2-stud horizontal and 2.5-stud vertical tolerance.
+Cancellation, death and character replacement stop movement without adding
+a failure cooldown. No speed or position override is used.
+
+Validation: extracted Lua handler mocks cover the three flights in order,
+both exits, tolerated offsets, failed deployment, early landing, cancellation,
+death, disabling the Glider and independent cooldowns. Graph-gate mocks cover
+equipment, settings, unreadable cache and full route costs. A static graph
+search found the new Wind Shrine and Guild edges on shortest paths to their
+exits; existing Pine links can be shorter. No existing edges were overwritten.
+`git diff --check` passed. These are logic checks, not Roblox flight tests.
+Live checks must cover each launch and landing, especially the rising 3 to 4
+flight, both exit surfaces, device approaches and fallback routing.

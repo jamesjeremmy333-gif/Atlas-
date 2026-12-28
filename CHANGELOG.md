@@ -5,6 +5,20 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Added the supplied Wind Shrine route: walk from 1 to 2, then jump/glide
+  2 to 3, 3 to 4 and 4 to 5. Added separate Guild and Pine/Sticker Stack
+  exits from point 5. Flight needs an equipped Glider and enabled movement
+  settings. Routes wait for landings and keep independent fallback cooldowns.
+  The planner charges the full recorded path length for shortcut edges.
+
+- Added a second one-way climb from four supplied support positions near the
+  35-bee area. Both climbs share landing checks with a 2-stud horizontal
+  radius and 2.5-stud height tolerance. Each has its own retry cooldown.
+
+- Added a one-way cactus climb using six supplied support positions. Jump
+  Shortcuts enables it. Each step waits for a grounded landing; failed climbs
+  stop and disable this edge for 120 seconds so the old route stays available.
+
 - SF4 logs route endpoints, resets the character after four consecutive
   failures at one goal and uses Tunnel Portal after Tunnel Bear.
 
