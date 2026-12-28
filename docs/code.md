@@ -376,7 +376,7 @@ can be lost on shutdown or prolonged failure. URLs are masked. Tasks queue statu
 `handlers.CactusClimb` adds one directed edge from node 625 to node 3189.
 `handlers.ZoneClimb` adds a second edge from node 2066 to node 2173, using
 the four supplied support positions near the 35-bee area. Both handlers use
-`followShortcut`; their retry timers are independent.
+`shortcuts.follow`; their retry timers are independent.
 It uses the six user-supplied root positions on the cactus supports in order,
 then joins the upper graph node. Original edges stay unchanged.
 `Use Jump Shortcuts` must be on. Actual jump height must be at least 18 studs for the cactus and 22.5 studs
@@ -403,7 +403,7 @@ The extracted graph gate passed jump-height, setting, cooldown and custom-graph 
 
 ### Wind Shrine route and exits
 
-`followShortcut` also runs recorded walk/glide routes. The supplied sequence
+`shortcuts.follow` also runs recorded walk/glide routes. The supplied sequence
 starts at Wind Shrine Circle. The latest user correction requires flights
 from points 2, 3 and 4, each after a jump:
 
@@ -457,3 +457,30 @@ exits; existing Pine links can be shorter. No existing edges were overwritten.
 `git diff --check` passed. These are logic checks, not Roblox flight tests.
 Live checks must cover each launch and landing, especially the rising 3 to 4
 flight, both exit surfaces, device approaches and fallback routing.
+
+### Luau register limit on mobile
+
+Unoptimized compilation (`-O0`) of commit 4cd4128 failed while allocating
+`escapeDirection`, with "Out of local registers ... exceeded limit 200".
+The same file compiled at `-O1` and `-O2`, so optimized checks alone missed it.
+The older 94bb644 file also failed at `-O0` in Coconut Shield setup.
+
+Shortcut records and the label map now live in one outer `shortcuts` table.
+Their construction locals end inside a short `do` scope. The shared route
+handler is stored as `shortcuts.follow`, without another long-lived local.
+Coconut Shield setup runs in an immediately called function, giving its
+private locals a separate register frame. It still initializes synchronously,
+registers the same event listener and exposes the same `t3` callbacks.
+No global variables or movement behavior were added by this fix.
+
+Validation: compile the entire file with the Luau CLI, including `-O0`:
+
+```sh
+luau-compile --null -O0 atlas1.2.lua
+luau-compile --null -O1 atlas1.2.lua
+luau-compile --null -O2 atlas1.2.lua
+```
+
+All three checks passed after this fix. Extracted route handler and graph-gate
+mocks also passed. Compilation does not test mobile executor APIs or game
+movement; those still need a run on the user's device. `loader.lua` is unchanged.

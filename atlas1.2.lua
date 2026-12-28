@@ -229,61 +229,65 @@ do
 	local name_2, vector3, t26, v122, v123, v124, v125, u126
 	local handlers, t27, u129, u130, v132, v133, u134, t28, t29
 	local glideStep
-	local cactusShortcut = {
-		points = {
-			Vector3.new(-137.919, 75.000, -103.089),
-			Vector3.new(-122.896, 82.359, -101.230),
-			Vector3.new(-124.672, 98.594, -97.171),
-			Vector3.new(-124.664, 113.204, -107.985),
-			Vector3.new(-121.459, 119.890, -108.242),
-			Vector3.new(-114.916, 124.110, -102.295),
-		},
-		retryAfter = 0,
-	}
-	local zoneShortcut = {
-		points = {
-			Vector3.new(-324.077, 47.040, 399.635),
-			Vector3.new(-324.220, 67.576, 414.982),
-			Vector3.new(-323.242, 76.633, 418.956),
-			Vector3.new(-325.749, 78.431, 432.969),
-		},
-		retryAfter = 0,
-	}
-	cactusShortcut.entry, cactusShortcut.exit = 625, 3189
-	cactusShortcut.label, cactusShortcut.minJumpHeight = "CactusClimb", 18
-	zoneShortcut.entry, zoneShortcut.exit = 2066, 2173
-	zoneShortcut.label, zoneShortcut.minJumpHeight = "ZoneClimb", 22.5
-	local shrineShortcut = {
-		entry = 3606, exit = 3379, label = "ShrineGlide", minJumpHeight = 23,
-		requiresGlider = true, retryAfter = 0,
-		points = {
-			Vector3.new(-482.935, 138.509, 410.916),
-			Vector3.new(-460.636, 135.271, 371.550),
-			Vector3.new(-451.377, 120.703, 298.322),
-			Vector3.new(-428.943, 142.086, 216.588),
-			Vector3.new(-422.132, 113.540, 54.678),
-		},
-		moves = {"Walk", "Walk", "Glide", "Glide", "Glide"},
-	}
-	local guildShortcut = {
-		entry = 3379, exit = 411, label = "GuildDescent", minJumpHeight = 0,
-		retryAfter = 0, moves = {"Walk", "Walk"},
-		points = {
-			Vector3.new(-422.132, 113.540, 54.678),
-			Vector3.new(-369.398, 65.208, -73.221),
-		},
-	}
-	local pineShortcut = {
-		entry = 3379, exit = 3315, label = "PineApproach", minJumpHeight = 0,
-		retryAfter = 0, moves = {"Walk", "Walk"},
-		points = {
-			Vector3.new(-422.132, 113.540, 54.678),
-			Vector3.new(-429.890, 113.540, -70.887),
-		},
-	}
-	local supportShortcuts = {cactusShortcut, zoneShortcut, shrineShortcut, guildShortcut, pineShortcut}
-	local shortcutByLabel = {}
-	for _, shortcut in ipairs(supportShortcuts) do shortcutByLabel[shortcut.label] = shortcut end
+	local shortcuts
+	do
+		local cactusShortcut = {
+			points = {
+				Vector3.new(-137.919, 75.000, -103.089),
+				Vector3.new(-122.896, 82.359, -101.230),
+				Vector3.new(-124.672, 98.594, -97.171),
+				Vector3.new(-124.664, 113.204, -107.985),
+				Vector3.new(-121.459, 119.890, -108.242),
+				Vector3.new(-114.916, 124.110, -102.295),
+			},
+			retryAfter = 0,
+		}
+		local zoneShortcut = {
+			points = {
+				Vector3.new(-324.077, 47.040, 399.635),
+				Vector3.new(-324.220, 67.576, 414.982),
+				Vector3.new(-323.242, 76.633, 418.956),
+				Vector3.new(-325.749, 78.431, 432.969),
+			},
+			retryAfter = 0,
+		}
+		cactusShortcut.entry, cactusShortcut.exit = 625, 3189
+		cactusShortcut.label, cactusShortcut.minJumpHeight = "CactusClimb", 18
+		zoneShortcut.entry, zoneShortcut.exit = 2066, 2173
+		zoneShortcut.label, zoneShortcut.minJumpHeight = "ZoneClimb", 22.5
+		local shrineShortcut = {
+			entry = 3606, exit = 3379, label = "ShrineGlide", minJumpHeight = 23,
+			requiresGlider = true, retryAfter = 0,
+			points = {
+				Vector3.new(-482.935, 138.509, 410.916),
+				Vector3.new(-460.636, 135.271, 371.550),
+				Vector3.new(-451.377, 120.703, 298.322),
+				Vector3.new(-428.943, 142.086, 216.588),
+				Vector3.new(-422.132, 113.540, 54.678),
+			},
+			moves = {"Walk", "Walk", "Glide", "Glide", "Glide"},
+		}
+		local guildShortcut = {
+			entry = 3379, exit = 411, label = "GuildDescent", minJumpHeight = 0,
+			retryAfter = 0, moves = {"Walk", "Walk"},
+			points = {
+				Vector3.new(-422.132, 113.540, 54.678),
+				Vector3.new(-369.398, 65.208, -73.221),
+			},
+		}
+		local pineShortcut = {
+			entry = 3379, exit = 3315, label = "PineApproach", minJumpHeight = 0,
+			retryAfter = 0, moves = {"Walk", "Walk"},
+			points = {
+				Vector3.new(-422.132, 113.540, 54.678),
+				Vector3.new(-429.890, 113.540, -70.887),
+			},
+		}
+		local supportShortcuts = {cactusShortcut, zoneShortcut, shrineShortcut, guildShortcut, pineShortcut}
+		local shortcutByLabel = {}
+		for _, shortcut in ipairs(supportShortcuts) do shortcutByLabel[shortcut.label] = shortcut end
+		shortcuts = {routes = supportShortcuts, byLabel = shortcutByLabel}
+	end
 
 	local function interrupted(ctx, actor, root)
 		return (ctx and ctx.cancelled) or not actor or not root or actor ~= Humanoid
@@ -2152,7 +2156,7 @@ do
 								local jumpHeight = Humanoid.UseJumpPower
 									and Humanoid.JumpPower ^ 2 / (2 * math.max(1, workspace.Gravity)) or Humanoid.JumpHeight
 								local gliderReady
-								for _, shortcut in ipairs(supportShortcuts) do
+								for _, shortcut in ipairs(shortcuts.routes) do
 									if u69[shortcut.entry] and u68[shortcut.exit] then
 										local eligible = t12.vars.jumpshortcuts and jumpHeight >= shortcut.minJumpHeight
 											and os.clock() >= shortcut.retryAfter
@@ -2305,7 +2309,7 @@ do
 											local v394 = v359[k]
 
 											if not t44[k] then
-												local shortcut = not p73 and not p74 and shortcutByLabel[v]
+												local shortcut = not p73 and not p74 and shortcuts.byLabel[v]
 												local v395 = shortcut and (v380 + shortcut.distance) or (not p72 or v == "" or v == "Jump" or v == "Jump1" or v == "CoconutJump" or v == "MultiJump" or v == "Drop" or v == "Wait" or magnitude < 300) and v380 + (v394 - v391).magnitude or v380 + (p70 - v391).magnitude * 0.7
 
 												if t43[k] then
@@ -3122,7 +3126,7 @@ do
 
 					return handlers.Diamond(p116, p117)
 				end
-				local function followShortcut(ctx, exitPoint, shortcut)
+				shortcuts.follow = function(ctx, exitPoint, shortcut)
 					local actor, root = Humanoid, HumanoidRootPart
 					local function stop()
 						if actor and actor.Parent then actor:Move(Vector3.zero, false) end
@@ -3192,10 +3196,10 @@ do
 					stop()
 					return true
 				end
-				for _, shortcut in ipairs(supportShortcuts) do
+				for _, shortcut in ipairs(shortcuts.routes) do
 					local route = shortcut
 					handlers[route.label] = function(ctx, exitPoint)
-						return followShortcut(ctx, exitPoint, route)
+						return shortcuts.follow(ctx, exitPoint, route)
 					end
 				end
 				handlers.MultiJump = function(p118, p119)
@@ -45575,7 +45579,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						t6.error("Failed to equip", p264)
 					end
 				end
-				do
+				-- Keep shield setup locals in a separate register frame.
+				(function()
 					local canister = "Coconut Canister"
 					local retryAt = 0
 
@@ -45930,7 +45935,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						wait(0.25)
 						u60(ClientStatCache.Update)
 					end
-				end
+				end)()
 				v142 = function(p266, p267)
 					local combat = t12.combat
 					t3.coconutShield(p266)

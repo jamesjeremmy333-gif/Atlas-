@@ -5,6 +5,11 @@ When releasing, move entries under the version and release date.
 
 ## Unreleased
 
+- Fixed mobile executor compilation failures at Luau's 200-local-register
+  limit. Scoped shortcut records into one shared table and moved Coconut
+  Shield setup into its own function frame. Full-file compilation passes
+  at optimization levels 0, 1 and 2; route mock checks still pass.
+
 - Added the supplied Wind Shrine route: walk from 1 to 2, then jump/glide
   2 to 3, 3 to 4 and 4 to 5. Added separate Guild and Pine/Sticker Stack
   exits from point 5. Flight needs an equipped Glider and enabled movement
